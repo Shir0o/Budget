@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.7.0](https://github.com/Shir0o/Budget/compare/v1.6.0...v1.7.0) (2026-11-28)
+
+
+### Features
+
+* **business:** let a gift wait for its recipient ([#49](https://github.com/Shir0o/Budget/issues/49)) ([cea6121](https://github.com/Shir0o/Budget/commit/cea61214864af46567f71a9997df3792f40ae206))
+* **mcp:** run the cloud server on Workers Free with app summaries and queued edits ([#48](https://github.com/Shir0o/Budget/issues/48)) ([1a1ee8e](https://github.com/Shir0o/Budget/commit/1a1ee8eec6c1c9d04ab721a5f3e3f64c22743909))
+
+
+### Bug Fixes
+
+* keep bank sync on one device and share its balances ([#50](https://github.com/Shir0o/Budget/issues/50)) ([e5266de](https://github.com/Shir0o/Budget/commit/e5266dead4c8789b4fda8f42fd51392c24517fc3))
+* **orders:** skip Walmart's "You might also like" items ([#45](https://github.com/Shir0o/Budget/issues/45)) ([46758e3](https://github.com/Shir0o/Budget/commit/46758e35b5b4590df65b56c66d0f04311c2621e3))
+
 ## [1.6.0](https://github.com/Shir0o/Budget/compare/v1.5.0...v1.6.0) (2026-11-28)
 
 
