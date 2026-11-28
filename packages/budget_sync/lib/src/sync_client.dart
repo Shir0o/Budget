@@ -4,6 +4,7 @@ import 'package:budget_core/budget_core.dart';
 
 import 'drive.dart';
 import 'envelope.dart';
+import 'mcp_folder.dart';
 import 'merge.dart';
 import 'segment.dart';
 import 'sync_book.dart';
@@ -16,6 +17,7 @@ final class SyncOutcome {
     required this.pushed,
     required this.needsAttention,
     this.others = const [],
+    this.platforms = const [],
     this.error,
   });
 
@@ -35,6 +37,10 @@ final class SyncOutcome {
   /// `mac`, as their manifests say. Empty when nothing came from another
   /// device.
   final List<String> others;
+
+  /// The platform of every other device folder this run read, whether or
+  /// not it brought anything new: how a Mac knows a phone also syncs.
+  final List<String> platforms;
 
   /// What went wrong, or null when the run finished.
   final String? error;
@@ -112,18 +118,54 @@ final class SyncClient {
       final myFolder = await _folder(deviceId, budgetFolder);
       final deviceFolders = [
         for (final entry in await drive.list(budgetFolder))
-          if (entry.isFolder) entry,
+          if (entry.isFolder && entry.name != McpFolder.folderName) entry,
       ];
 
       // Pull: every other device's segments and snapshots, then merge.
       final batches = <SyncBatch>[];
+      final read = <String, List<DriveFile>>{};
       for (final folder in deviceFolders) {
         if (folder.name == deviceId) continue;
-        batches.add(await _readDevice(folder, budgetId, key));
+        final files = <DriveFile>[];
+        batches.add(await _readDevice(folder, budgetId, key, read: files));
+        read[folder.name] = files;
       }
       final merged = engine.merge([
         for (final batch in batches) ...batch.distinct,
       ]);
+
+      // The cloud MCP server no longer writes segments (it leaves edit
+      // requests instead), but older ones stay in its folder and every
+      // device would open each of them on every sync. Fold them into one
+      // snapshot of exactly what was just read, then delete the files read.
+      for (final (i, folder)
+          in deviceFolders.where((folder) => folder.name != deviceId).indexed) {
+        final batch = batches[i];
+        final files = read[folder.name]!
+            .where((file) => isEventFile(file.name))
+            .toList();
+        if (batch.platform != 'cloud' || files.length < 2) continue;
+        final events = batch.distinct.toList()
+          ..sort((a, b) => a.hlc.compareTo(b.hlc));
+        if (events.isEmpty) continue;
+        final snapshot = Snapshot(
+          budgetId: budgetId,
+          deviceId: folder.name,
+          covered: events.last.hlc,
+          events: events,
+        );
+        await _write(
+          budgetId,
+          folder.name,
+          folder.id,
+          snapshot.name,
+          snapshot.toJson(),
+          key,
+        );
+        for (final file in files) {
+          if (file.name != snapshot.name) await drive.delete(file.id);
+        }
+      }
 
       // Push: this device's own Events only, into its own folder only.
       final own = [
@@ -243,6 +285,10 @@ final class SyncClient {
             if (batch.events.isNotEmpty && batch.platform != null)
               batch.platform!,
         ],
+        platforms: [
+          for (final batch in batches)
+            if (batch.platform != null) batch.platform!,
+        ],
       );
     } on DriveException catch (error) {
       return _failed(book, error.message);
@@ -341,7 +387,7 @@ final class SyncClient {
       final events = <Event>[];
       var devices = 0;
       for (final folder in await drive.list(budgetFolder.id)) {
-        if (!folder.isFolder) continue;
+        if (!folder.isFolder || folder.name == McpFolder.folderName) continue;
         final batch = await _readDevice(folder, budgetId, key);
         if (batch.distinct.isEmpty) continue;
         events.addAll(batch.distinct);
@@ -540,16 +586,19 @@ final class SyncClient {
 
   /// Every device's order offers, as the bodies [writeOrderOffers] sealed;
   /// where a device has two files, the one whose `checkedAt` is later.
-  /// Empty when there are none.
+  /// Empty when there are none. With [deviceId], only that device's folder
+  /// is read, as the cloud server reads its own.
   Future<List<Map<String, Object?>>> readOrderOffers({
     required String budgetId,
     required BudgetKey key,
+    String? deviceId,
   }) async {
     final budgetFolder = await _find(budgetId, null);
     if (budgetFolder == null) return const [];
     final bodies = <Map<String, Object?>>[];
     for (final folder in await drive.list(budgetFolder.id)) {
-      if (!folder.isFolder) continue;
+      if (!folder.isFolder || folder.name == McpFolder.folderName) continue;
+      if (deviceId != null && folder.name != deviceId) continue;
       final files = [
         for (final file in await drive.list(folder.id))
           if (file.name == orderOffersFile) file,
@@ -590,14 +639,16 @@ final class SyncClient {
   Future<SyncBatch> _readDevice(
     DriveFile folder,
     String budgetId,
-    BudgetKey key,
-  ) async {
+    BudgetKey key, {
+    List<DriveFile>? read,
+  }) async {
     final events = <Event>[];
     String? platform;
     for (final file in await drive.list(folder.id)) {
       if (file.name != DeviceManifest.fileName && !isEventFile(file.name)) {
         continue;
       }
+      read?.add(file);
       final body = await SealedFile.open(
         name: _name(budgetId, folder.name, file.name),
         file: await drive.download(file.id),

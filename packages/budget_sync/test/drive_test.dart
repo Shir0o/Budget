@@ -57,7 +57,10 @@ void main() {
     expect(request.uri.host, 'www.googleapis.com');
     expect(request.uri.path, '/drive/v3/files');
     expect(request.uri.queryParameters['spaces'], 'appDataFolder');
-    expect(request.uri.queryParameters['q'], 'trashed = false');
+    expect(
+      request.uri.queryParameters['q'],
+      "'appDataFolder' in parents and trashed = false",
+    );
     expect(request.headers['authorization'], 'Bearer tok');
   });
 

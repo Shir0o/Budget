@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:budget_core/budget_core.dart';
+import 'package:budget_mcp/exchange.dart';
+import 'package:budget_sync/budget_sync.dart' show GzipMcpCodec;
 import 'package:budget_sync/core.dart';
 
 Future<void> main(List<String> args) async {
@@ -47,17 +49,22 @@ Future<void> main(List<String> args) async {
   final account = engine.state.accounts.single.id;
   final category = engine.state.categories.single.id;
   for (var i = 0; i < extra; i++) {
+    final cents = 100 + (i * 37) % 9000;
     engine.execute(
       CreateTransaction(
         accountId: account,
-        date: CivilDate(2024, 1, 1).addDays(i % 1000),
-        payee: 'Shop ${i % 50}',
-        amount: Money(-(100 + i % 900)),
+        // About 140 a month over three years, newest last.
+        date: CivilDate(2024, 1, 1).addDays((i * 1095) ~/ extra),
+        payee: 'Sample Shop ${i % 80}',
+        memo: i % 3 == 0 ? 'made-up memo number ${i % 17}' : '',
+        amount: Money(-cents),
         lines: [
           LineInput(
-            amount: Money(-(100 + i % 900)),
+            amount: Money(-cents),
             category: category,
-            business: const Personal(),
+            business: i % 5 == 0
+                ? const Business('Supplies')
+                : const Personal(),
           ),
         ],
       ),
@@ -68,6 +75,15 @@ Future<void> main(List<String> args) async {
   final outcome = await SyncClient(drive: drive)
       .sync(engine: engine, key: key, book: const SyncBook(enabled: true));
   if (outcome.error case final error?) throw StateError(error);
+  // The server's folder is in use, so the app leaves its summaries.
+  final budgetFolder = (await drive.list(null)).single.id;
+  await drive.createFolder(McpFolder.folderName, folderId: budgetFolder);
+  final exchange = await McpExchange(
+    drive: drive,
+    key: key,
+    codec: const GzipMcpCodec(),
+  ).run(engine: engine, platform: 'android');
+  if (exchange.error case final error?) throw StateError(error);
 
   final files = <Map<String, Object?>>[];
   Future<void> walk(String? parent) async {

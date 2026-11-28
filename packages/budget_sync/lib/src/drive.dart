@@ -101,30 +101,38 @@ final class GoogleDriveAppData implements DriveGateway {
 
   @override
   Future<List<DriveFile>> list(String? folderId) async {
-    final response = await _send(
-      'GET',
-      _api,
-      query: {
-        // Only the app data folder, never the person's own Drive. Omitting
-        // `spaces` defaults to `drive`, which a `drive.appdata`-only token
-        // may not read (HTTP 403), so it is always named.
-        'spaces': appDataFolder,
-        'q': folderId == null
-            ? 'trashed = false'
-            : "'$folderId' in parents and trashed = false",
-        'fields': 'files(id,name,mimeType)',
-        'pageSize': '1000',
-      },
-    );
-    final body = _json(response);
-    return [
-      for (final file in (body['files'] as List? ?? const []).cast<Map>())
-        DriveFile(
-          id: file['id'] as String,
-          name: file['name'] as String,
-          isFolder: file['mimeType'] == _folderMime,
-        ),
-    ];
+    final files = <DriveFile>[];
+    String? pageToken;
+    do {
+      final response = await _send(
+        'GET',
+        _api,
+        query: {
+          // Only the app data folder, never the person's own Drive. Omitting
+          // `spaces` defaults to `drive`, which a `drive.appdata`-only token
+          // may not read (HTTP 403), so it is always named.
+          'spaces': appDataFolder,
+          // The folder's own children only: the app data folder's are the
+          // budget folders, not every file under them.
+          'q': "'${folderId ?? appDataFolder}' in parents and trashed = false",
+          'fields': 'nextPageToken,files(id,name,mimeType)',
+          'pageSize': '1000',
+          'pageToken': ?pageToken,
+        },
+      );
+      final body = _json(response);
+      for (final file in (body['files'] as List? ?? const []).cast<Map>()) {
+        files.add(
+          DriveFile(
+            id: file['id'] as String,
+            name: file['name'] as String,
+            isFolder: file['mimeType'] == _folderMime,
+          ),
+        );
+      }
+      pageToken = body['nextPageToken'] as String?;
+    } while (pageToken != null && pageToken.isNotEmpty);
+    return files;
   }
 
   @override

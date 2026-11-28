@@ -1,4 +1,3 @@
-import 'package:budget_core/budget_core.dart';
 import 'package:budget_mcp/tools.dart';
 import 'package:budget_sync/core.dart';
 
@@ -74,34 +73,37 @@ final class CloudConfig {
   final String deviceId;
 }
 
-/// The MCP tools over the budget in Google Drive (ADR 0004). Every call
-/// reads every device's folder with the Budget Key and replays the Events,
-/// so it answers from what the phone and the Mac last synced. A write
-/// appends one Event group as `mcp:<client>` and uploads it to this
-/// server's own folder, the way another device would; nothing is kept
-/// between calls.
+/// The MCP tools over the budget in Google Drive (ADR 0004, amended). A
+/// call never opens the budget's Events: on Cloudflare's free plan a Worker
+/// has 10 ms of CPU, too little to replay a budget. A read opens the
+/// summaries the phone or the Mac left in the budget's `mcp` folder after
+/// its last sync, and a write leaves an edit request there, which the app
+/// applies through its own engine the next time it opens. Nothing is kept
+/// between calls, and a call makes a handful of Drive requests.
 final class CloudMcp {
   CloudMcp({
     required this.drive,
     required this.config,
+    this.codec,
     DateTime Function()? now,
-    this.nowMs,
   }) : _now = now ?? DateTime.now;
 
   final DriveGateway drive;
   final CloudConfig config;
+
+  /// Opens the app's compressed summaries; see [McpFolder.codec].
+  final McpCodec? codec;
   final DateTime Function() _now;
 
-  /// The clock Events are stamped with, for tests.
-  final int Function()? nowMs;
-
   /// The tools this server lists: every read tool, and in Read-write mode
-  /// the allowed write tools.
+  /// the allowed write tools and `list_requests`.
   List<ToolSpec> get tools => [
     if (config.mode.allowsRead) ...BudgetTools.specs,
-    if (config.mode.allowsWrite)
+    if (config.mode.allowsWrite) ...[
       for (final spec in BudgetTools.writeSpecs)
         if (config.writeTools.contains(spec.name)) spec,
+      listRequestsSpec,
+    ],
   ];
 
   /// [tools] as MCP's `tools/list` lists them.
@@ -109,7 +111,11 @@ final class CloudMcp {
     for (final spec in tools)
       {
         'name': spec.name,
-        'description': spec.description,
+        'description': spec.writes
+            ? '${spec.description} Saved for the Budget app, which applies '
+                  'it the next time it opens on the phone or the Mac; '
+                  'list_requests shows the outcome.'
+            : spec.description,
         'inputSchema': spec.inputSchema,
         'annotations': {
           'readOnlyHint': !spec.writes,
@@ -129,143 +135,126 @@ final class CloudMcp {
   }) async {
     final offered = tools.any((spec) => spec.name == name);
     if (!offered) {
-      if (BudgetTools.writeToolNames.contains(name)) {
+      if (BudgetTools.writeToolNames.contains(name) ||
+          name == listRequestsSpec.name) {
         return ToolResult.error(
           config.mode.allowsWrite
               ? 'This server doesn’t offer “$name”.'
               : 'This server is read-only.',
         );
       }
-      if (!BudgetTools.neverToolNames.contains(name)) {
-        return ToolResult.error('No tool named “$name”.');
+      if (BudgetTools.neverToolNames.contains(name)) {
+        return ToolResult.error(
+          'MCP can’t mark lines Reviewed or delete anything. Do it in the app.',
+        );
       }
-      // A tool that never exists gets BudgetTools' own refusal below.
+      return ToolResult.error('No tool named “$name”.');
     }
 
     final pairing = config.pairing;
-    final joined = await SyncClient(
-      drive: drive,
-      snapshotEvery: 0,
-    ).join(budgetId: pairing.budgetId, key: pairing.key);
-    if (joined.error case final error?) return ToolResult.error(error);
-
-    final log = InMemoryEventLog()..append(joined.events);
-    final state = BudgetState.replay(log.readAll());
-    final budget = McpBudget(
-      id: pairing.budgetId,
-      name: state.budget?.name ?? 'Budget',
-      store: cloudPlatform,
-      book: McpBook(mode: config.mode),
-      deviceId: config.deviceId,
-    );
-    final writes = _Writes(log, config.deviceId, nowMs);
-    final budgetTools = BudgetTools(
-      store: InMemoryMcpStore([budget]),
-      events: _Events(log),
-      writes: writes,
-      now: _now,
-    );
-    final result = await budgetTools.call(
-      ToolRequest(name, arguments),
-      client: McpClient(client),
-    );
-    if (!writes.wrote || result.isError) return result;
-
-    final saved = await _push(log, pairing, joined.events);
-    if (saved != null) {
+    final request = ToolRequest(name, arguments);
+    final writes = BudgetTools.writeToolNames.contains(name);
+    if (writes) {
+      if (checkMcpRequest(request, now: _now()) case final refusal?) {
+        return refusal;
+      }
+    }
+    if (name != 'list_budgets' && arguments['budgetId'] != pairing.budgetId) {
       return ToolResult.error(
-        'The change wasn’t saved to Google Drive, so nothing changed: '
-        '$saved',
+        arguments['budgetId'] is String
+            ? 'No budget with that id.'
+            : '“budgetId” is required.',
       );
     }
-    return result;
+    try {
+      return await _run(name, request, arguments, client);
+    } on SyncException catch (error) {
+      return ToolResult.error(error.message);
+    } on DriveException catch (error) {
+      return ToolResult.error(error.message);
+    }
   }
 
-  /// Uploads this server's new Events to its own folder. Returns why it
-  /// failed, or null. It doesn't pull again: the call just read every
-  /// folder, and a Worker has no memory to spare for a second copy.
-  Future<String?> _push(
-    EventLog log,
-    PairingPayload pairing,
-    List<Event> before,
+  Future<ToolResult> _run(
+    String name,
+    ToolRequest request,
+    Map<String, Object?> arguments,
+    String client,
   ) async {
-    final had = before.where((e) => e.deviceId == config.deviceId).length;
-    final own = [
-      for (final event in log.readAll())
-        if (event.deviceId == config.deviceId) event,
-    ];
-    return SyncClient(drive: drive, snapshotEvery: 0).push(
+    final pairing = config.pairing;
+    final writes = BudgetTools.writeToolNames.contains(name);
+    final listing = await McpFolder(
+      drive: drive,
       budgetId: pairing.budgetId,
-      deviceId: config.deviceId,
-      events: own.sublist(had),
-      afterSeq: await _latestSeq(pairing.budgetId),
-      eventCount: own.length,
       key: pairing.key,
-      platform: cloudPlatform,
-    );
-  }
-
-  /// The highest segment number in this server's own folder, 0 when it has
-  /// none, so a new segment never takes an existing file's name.
-  Future<int> _latestSeq(String budgetId) async {
-    final budgetFolder = await _find(budgetId, null);
-    if (budgetFolder == null) return 0;
-    final mine = await _find(config.deviceId, budgetFolder);
-    if (mine == null) return 0;
-    var latest = 0;
-    for (final file in await drive.list(mine)) {
-      final match = _segment.firstMatch(file.name);
-      if (match == null) continue;
-      final seq = int.parse(match.group(1)!);
-      if (seq > latest) latest = seq;
+      codec: codec,
+    ).open(create: true);
+    if (listing == null) {
+      return ToolResult.error('No synced budget uses that pairing code.');
     }
-    return latest;
-  }
 
-  Future<String?> _find(String name, String? parent) async {
-    for (final entry in await drive.list(parent)) {
-      if (entry.isFolder && entry.name == name) return entry.id;
+    if (writes) {
+      final id = await listing.writeRequest(
+        tool: name,
+        arguments: {
+          for (final entry in arguments.entries)
+            if (entry.key != 'budgetId') entry.key: entry.value,
+        },
+        client: McpClient(client).name,
+        now: _now(),
+      );
+      return ToolResult({
+        'budgetId': pairing.budgetId,
+        'requestId': id,
+        'tool': name,
+        'status': 'pending',
+        'note':
+            'Saved for the Budget app. It applies the next time Budget opens '
+            'on the phone or the Mac; list_requests shows the outcome.',
+      });
     }
-    return null;
-  }
 
-  static final _segment = RegExp(r'^seg-(\d+)\.bin$');
+    final index = await listing.readIndex();
+    if (name == listRequestsSpec.name) {
+      return ToolResult({
+        'budgetId': pairing.budgetId,
+        'pending': [
+          for (final pending in listing.pending.reversed)
+            {
+              'requestId': pending.id,
+              'tool': pending.tool,
+              'queuedAt': pending.queuedAt.toIso8601String(),
+            },
+        ],
+        'done': index?['requests'] ?? const [],
+        'asOf': ?index?['builtAt'],
+      });
+    }
+    return McpViewReads(
+      files: _ListingFiles(listing, index),
+      mode: config.mode,
+      now: _now(),
+    ).call(request);
+  }
 }
 
-final class _Events implements EventSource {
-  _Events(this._log);
+/// The summaries in one listing of the `mcp` folder, each opened at most
+/// once a call.
+final class _ListingFiles implements McpViewFiles {
+  _ListingFiles(this._listing, this.index);
 
-  final EventLog _log;
-
-  @override
-  Future<List<Event>> events(McpBudget budget) async => _log.readAll();
-}
-
-/// Runs a write tool's Command on the replayed log as this server's device,
-/// and remembers that something needs uploading.
-final class _Writes implements BudgetWrites {
-  _Writes(this._log, this._deviceId, this._nowMs);
-
-  final EventLog _log;
-  final String _deviceId;
-  final int Function()? _nowMs;
-  var wrote = false;
+  final McpListing _listing;
 
   @override
-  Future<CommandResult> write(
-    McpBudget budget,
-    Command command,
-    Actor actor,
-  ) async {
-    final result = BudgetEngine(
-      log: _log,
-      deviceId: _deviceId,
-      actor: actor,
-      nowMs: _nowMs,
-    ).execute(command);
-    if (result case Accepted(:final events) when events.isNotEmpty) {
-      wrote = true;
-    }
-    return result;
+  final Map<String, Object?>? index;
+
+  final _opened = <String, Map<String, Object?>?>{};
+
+  @override
+  Future<Map<String, Object?>?> open(String name) async {
+    if (_opened.containsKey(name)) return _opened[name];
+    final fileName = (index?['files'] as Map?)?[name];
+    final body = fileName is String ? await _listing.read(fileName) : null;
+    return _opened[name] = body;
   }
 }

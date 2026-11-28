@@ -16,6 +16,23 @@ external set _budgetMcp(JSFunction handler);
 @JS('console.error')
 external void _log(JSString message);
 
+@JS('budgetInflate')
+external JSPromise<JSUint8Array> _inflate(JSUint8Array bytes);
+
+/// gzip through the Worker's own DecompressionStream, which costs far less
+/// CPU than the pure Dart cipher spends on the bytes it saves.
+final class _StreamCodec implements McpCodec {
+  const _StreamCodec();
+
+  @override
+  Future<Uint8List> deflate(Uint8List bytes) =>
+      throw UnsupportedError('The server only reads summaries.');
+
+  @override
+  Future<Uint8List> inflate(Uint8List bytes) async =>
+      (await _inflate(bytes.toJS).toDart).toDart;
+}
+
 @JS('fetch')
 external JSPromise<_Response> _fetch(JSString url, _RequestInit init);
 
@@ -93,7 +110,11 @@ Future<String> _handle(String json) async {
       ]);
       return jsonEncode({'text': result.text, 'isError': result.isError});
     }
-    final cloud = CloudMcp(drive: drive, config: cloudConfig);
+    final cloud = CloudMcp(
+      drive: drive,
+      config: cloudConfig,
+      codec: const _StreamCodec(),
+    );
     if (request['method'] == 'list') {
       return jsonEncode({'tools': cloud.toolList});
     }

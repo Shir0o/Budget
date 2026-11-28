@@ -1,4 +1,5 @@
 import 'package:budget_core/budget_core.dart';
+import 'package:budget_mcp/exchange.dart';
 import 'package:budget_sync/budget_sync.dart';
 import 'package:flutter/material.dart';
 
@@ -97,25 +98,38 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       _busy = true;
       _message = [];
     });
-    final outcome = await syncNow(
-      engine: widget.engine,
-      services: widget.services,
-    );
+    final run = await syncNow(engine: widget.engine, services: widget.services);
     if (!mounted) return;
+    final outcome = run.sync;
     setState(() {
       _busy = false;
       _book = outcome.book;
       _attention = outcome.needsAttention;
-      _errors = [?outcome.error];
+      _errors = [?outcome.error, ?run.mcp.error];
       if (outcome.error == null) {
         _message = [
           outcome.pulled == 0 && outcome.pushed == 0
               ? 'Everything is up to date.'
               : '${_events(outcome.pulled)} from ${_from(outcome.others)}, '
                     '${_events(outcome.pushed)} from this one.',
+          ?_requests(run.mcp),
         ];
       }
     });
+  }
+
+  /// What the cloud MCP server's queued edits came to, or null when there
+  /// were none.
+  static String? _requests(McpExchangeOutcome mcp) {
+    final parts = [
+      if (mcp.applied > 0)
+        mcp.applied == 1
+            ? '1 edit from the cloud MCP server applied'
+            : '${mcp.applied} edits from the cloud MCP server applied',
+      if (mcp.refused > 0) '${mcp.refused} refused',
+      if (mcp.waiting > 0) '${mcp.waiting} left for the phone',
+    ];
+    return parts.isEmpty ? null : '${parts.join(', ')}.';
   }
 
   static String _events(int count) =>

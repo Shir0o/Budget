@@ -6,7 +6,7 @@
   "scripts": {
     "build:dart": "cd ../packages/budget_cloud && dart compile js -O2 web/main.dart -o ../../mcp/src/budget.dart.js",
     "check": "tsc --noEmit",
-    "smoke": "npm run build:dart && cd ../packages/budget_cloud && dart run tool/smoke_fixture.dart ../../mcp/test/.fixture.json && cd ../../mcp && node test/smoke.mjs",
+    "smoke": "npm run build:dart && cd ../packages/budget_cloud && dart run tool/smoke_fixture.dart ../../mcp/test/.fixture.json && cd ../../mcp && node --experimental-strip-types --disable-warning=ExperimentalWarning test/smoke.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
