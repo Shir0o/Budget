@@ -31,6 +31,9 @@ class ConnectBankScreen extends StatefulWidget {
 class _ConnectBankScreenState extends State<ConnectBankScreen> {
   final _token = TextEditingController();
   var _book = const SimpleFinBook();
+
+  /// What bank sync on another device shared on the last sync.
+  var _shared = const SharedBalances();
   var _loaded = false;
   var _busy = false;
   var _message = <String>[];
@@ -48,12 +51,20 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
     super.dispose();
   }
 
+  /// Whether this is the Mac, where bank sync normally doesn't run.
+  bool get _onMac => widget.engine.actor.value.endsWith('@mac');
+
   Future<void> _load() async {
     final book = await widget.services.prefs.readSimpleFinBook();
+    final budget = widget.engine.state.budget;
+    final shared = budget == null
+        ? const SharedBalances()
+        : await widget.services.prefs.readSharedBankBalances(budget.id);
     await syncBankSchedule(widget.services.scheduler, book);
     if (!mounted) return;
     setState(() {
       _book = book;
+      _shared = shared;
       _errors = [for (final error in book.errors) error.message];
       _loaded = true;
     });
@@ -72,7 +83,44 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
     }
   }
 
-  Future<void> _connect() => _run(() async {
+  /// Asks before a second device links SimpleFIN: each device that links
+  /// fetches on its own, which spends SimpleFIN's daily requests twice.
+  Future<bool> _confirmSecondLink() async {
+    if (_book.connected || _shared.isEmpty) return true;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: const ValueKey('bank-second-link'),
+        title: const Text('Another device runs bank sync'),
+        content: const Text(
+          'Your other device already fetches from SimpleFIN and shares its '
+          'balances here when sync is on. Linking this device too makes it '
+          'fetch on its own as well, using up SimpleFIN’s daily requests '
+          'twice. Bank transactions are only kept once either way.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('bank-second-link-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Link anyway'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
+  }
+
+  Future<void> _connect() async {
+    if (_token.text.trim().isNotEmpty && !await _confirmSecondLink()) return;
+    if (!mounted) return;
+    await _claim();
+  }
+
+  Future<void> _claim() => _run(() async {
     final token = _token.text.trim();
     if (token.isEmpty) {
       setState(
@@ -195,6 +243,11 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
                         ),
                         const SizedBox(height: 12),
                       ],
+                      if (!_book.connected)
+                        if (_elsewhere() case final note?) ...[
+                          note,
+                          const SizedBox(height: 12),
+                        ],
                       if (_book.connected) _connected() else _connectForm(),
                       if (_book.connected && _book.automaticPaused) ...[
                         const SizedBox(height: 12),
@@ -223,10 +276,11 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
                         ),
                       ],
                       const SizedBox(height: 12),
-                      const InfoNote(
-                        'The access URL is kept in this phone’s secure '
-                        'storage only. It is never written to the budget, to '
-                        'your other devices, or to the Event log.',
+                      InfoNote(
+                        'The access URL is kept in this '
+                        '${_onMac ? 'Mac' : 'phone'}’s secure storage only. '
+                        'It is never written to the budget, to your other '
+                        'devices, or to the Event log.',
                       ),
                     ],
                   ),
@@ -235,6 +289,37 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
       ),
     ),
   );
+
+  /// Where bank sync runs when it isn't here: on the device that shares its
+  /// balances, or on the phone, which the Mac follows.
+  Widget? _elsewhere() {
+    final shared = _shared;
+    if (!shared.isEmpty) {
+      final fetched = shared.lastFetch;
+      return _Banner(
+        key: const ValueKey('bank-sync-elsewhere'),
+        icon: Icons.sync,
+        background: Palette.summary,
+        foreground: Palette.inkSoft,
+        lines: [
+          'Bank sync runs on your other device'
+              '${fetched == null ? '' : ', which last fetched '
+                        '${formatDate(fetched)}'}. '
+              'Its bank balances show here after each sync, so there is '
+              'nothing to link on this device.',
+        ],
+      );
+    }
+    if (_onMac) {
+      return const Hint(
+        'Bank sync is meant to run on your phone. With sync on, the phone '
+        'shares its bank balances with this Mac. Connect here only if this '
+        'Mac is the only device you use.',
+        key: ValueKey('bank-sync-mac-note'),
+      );
+    }
+    return null;
+  }
 
   Widget _connectForm({bool relink = false}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,

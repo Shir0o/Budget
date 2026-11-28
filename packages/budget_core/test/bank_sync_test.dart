@@ -109,6 +109,74 @@ final class _Budget {
 }
 
 void main() {
+  group('two devices that both fetch', () {
+    /// The same budget on a second device, which fetches on its own.
+    BudgetEngine mac(_Budget phone) => BudgetEngine(
+      log: InMemoryEventLog(),
+      deviceId: 'device-b',
+      actor: Actor.bankSync,
+    )..merge(phone.log.readAll());
+
+    test('keep one transaction for the same bank id', () {
+      final phone = _Budget();
+      final other = mac(phone);
+      phone.fetch([phone.entry()]);
+      _accepted(
+        other.execute(ImportBankTransactions(entries: [phone.entry()])),
+      );
+
+      phone.engine().merge(other.events);
+      other.merge(phone.log.readAll());
+
+      expect(phone.bankTransactions, hasLength(1));
+      expect(
+        other.state.transactions.where((t) => t.bankId == 'sf-1'),
+        hasLength(1),
+      );
+      expect(
+        other.state.transactions.singleWhere((t) => t.bankId == 'sf-1').id,
+        phone.transaction('sf-1').id,
+      );
+      expect(
+        other.state.balance(phone.checking),
+        phone.state.balance(phone.checking),
+      );
+    });
+
+    test('keep the line a person matched over a second import', () {
+      final phone = _Budget();
+      final other = mac(phone);
+      _accepted(
+        other.execute(ImportBankTransactions(entries: [phone.entry()])),
+      );
+      // The phone had the charge entered by hand and confirms the match.
+      final hand = phone
+          .run(
+            CreateTransaction(
+              accountId: phone.checking,
+              date: _nov12,
+              amount: const Money(-4820),
+              payee: 'Corner Bistro',
+              lines: [
+                LineInput(
+                  amount: const Money(-4820),
+                  category: phone.diningOut,
+                  business: const Personal(),
+                ),
+              ],
+            ),
+          )
+          .single
+          .payload['transactionId'];
+      phone.fetch([phone.entry()]);
+      phone.run(ConfirmBankMatch(transactionId: hand as String));
+
+      phone.engine().merge(other.events);
+      expect(phone.bankTransactions, hasLength(1));
+      expect(phone.transaction('sf-1').id, hand);
+    });
+  });
+
   group('ImportBankTransactions', () {
     test('creates Unreviewed lines as one bank-sync group', () {
       final budget = _Budget();

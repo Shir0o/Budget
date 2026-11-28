@@ -53,6 +53,7 @@ class _DesktopShellState extends State<DesktopShell>
   var _month = thisMonth();
   var _syncBook = SyncBook.off;
   var _bankBook = const SimpleFinBook();
+  var _sharedBank = const SharedBalances();
   BudgetLibrary? _library;
   BudgetEngine? _engine;
   BudgetState? _state;
@@ -140,10 +141,14 @@ class _DesktopShellState extends State<DesktopShell>
     final sync = budget == null
         ? SyncBook.off
         : await services.prefs.readSyncBook(budget.id);
+    final shared = budget == null
+        ? const SharedBalances()
+        : await services.prefs.readSharedBankBalances(budget.id);
     if (!mounted) return;
     setState(() {
       _bankBook = bank;
       _syncBook = sync;
+      _sharedBank = shared;
     });
   }
 
@@ -264,7 +269,8 @@ class _DesktopShellState extends State<DesktopShell>
   /// `Synced 4:12 PM · Bank Oct 30`, or what is still off.
   String get _syncText {
     final last = _syncBook.lastSync;
-    final fetched = _bankBook.lastFetch;
+    // The phone's fetch counts too: its balances reach the Mac on each sync.
+    final fetched = latestBankFetch(_bankBook, _sharedBank);
     return [
       last == null ? 'Sync off' : 'Synced ${formatTime(last)}',
       fetched == null ? 'No bank fetch' : 'Bank ${formatDay(fetched)}',

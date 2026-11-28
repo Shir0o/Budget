@@ -555,6 +555,12 @@ final class SyncClient {
   /// device folder. It holds no Events, so sync and join pass over it.
   static const orderOffersFile = 'orders.json';
 
+  /// The sealed file the device that runs bank sync shares its last fetch's
+  /// balances in, inside its own device folder: app account ids, amounts and
+  /// dates only, never the SimpleFIN access URL. It holds no Events, so sync
+  /// and join pass over it.
+  static const bankBalancesFile = 'bank.json';
+
   /// Replaces [deviceId]'s order offers with [body], sealed with [key].
   /// Returns why it failed, or null.
   Future<String?> writeOrderOffers({
@@ -562,17 +568,60 @@ final class SyncClient {
     required String deviceId,
     required BudgetKey key,
     required Map<String, Object?> body,
-  }) async {
+  }) => _writeSide(budgetId, deviceId, key, orderOffersFile, body);
+
+  /// Every device's order offers, as the bodies [writeOrderOffers] sealed;
+  /// where a device has two files, the one whose `checkedAt` is later.
+  /// Empty when there are none. With [deviceId], only that device's folder
+  /// is read, as the cloud server reads its own.
+  Future<List<Map<String, Object?>>> readOrderOffers({
+    required String budgetId,
+    required BudgetKey key,
+    String? deviceId,
+  }) async => [
+    ...(await _readSide(
+      budgetId,
+      key,
+      orderOffersFile,
+      stamp: 'checkedAt',
+      only: deviceId,
+    )).values,
+  ];
+
+  /// Replaces [deviceId]'s shared bank balances with [body], sealed with
+  /// [key]. Returns why it failed, or null.
+  Future<String?> writeBankBalances({
+    required String budgetId,
+    required String deviceId,
+    required BudgetKey key,
+    required Map<String, Object?> body,
+  }) => _writeSide(budgetId, deviceId, key, bankBalancesFile, body);
+
+  /// The bank balances each device shared, by device id, as the bodies
+  /// [writeBankBalances] sealed; where a device has two files, the one whose
+  /// `sharedAt` is later. Empty when there are none.
+  Future<Map<String, Map<String, Object?>>> readBankBalances({
+    required String budgetId,
+    required BudgetKey key,
+  }) => _readSide(budgetId, key, bankBalancesFile, stamp: 'sharedAt');
+
+  Future<String?> _writeSide(
+    String budgetId,
+    String deviceId,
+    BudgetKey key,
+    String name,
+    Map<String, Object?> body,
+  ) async {
     try {
       final budgetFolder = await _folder(budgetId, null);
       final folder = await _folder(deviceId, budgetFolder);
       final old = [
         for (final file in await drive.list(folder))
-          if (file.name == orderOffersFile) file,
+          if (file.name == name) file,
       ];
-      await _write(budgetId, deviceId, folder, orderOffersFile, body, key);
+      await _write(budgetId, deviceId, folder, name, body, key);
       // Delete the old copies only once the new one is in, so a failed
-      // upload never loses the offers.
+      // upload never loses what was there.
       for (final file in old) {
         await drive.delete(file.id);
       }
@@ -584,39 +633,37 @@ final class SyncClient {
     }
   }
 
-  /// Every device's order offers, as the bodies [writeOrderOffers] sealed;
-  /// where a device has two files, the one whose `checkedAt` is later.
-  /// Empty when there are none. With [deviceId], only that device's folder
-  /// is read, as the cloud server reads its own.
-  Future<List<Map<String, Object?>>> readOrderOffers({
-    required String budgetId,
-    required BudgetKey key,
-    String? deviceId,
+  Future<Map<String, Map<String, Object?>>> _readSide(
+    String budgetId,
+    BudgetKey key,
+    String name, {
+    required String stamp,
+    String? only,
   }) async {
     final budgetFolder = await _find(budgetId, null);
-    if (budgetFolder == null) return const [];
-    final bodies = <Map<String, Object?>>[];
+    if (budgetFolder == null) return const {};
+    final bodies = <String, Map<String, Object?>>{};
     for (final folder in await drive.list(budgetFolder.id)) {
       if (!folder.isFolder || folder.name == McpFolder.folderName) continue;
-      if (deviceId != null && folder.name != deviceId) continue;
+      if (only != null && folder.name != only) continue;
       final files = [
         for (final file in await drive.list(folder.id))
-          if (file.name == orderOffersFile) file,
+          if (file.name == name) file,
       ];
       Map<String, Object?>? newest;
       for (final file in files) {
         final body = await SealedFile.open(
-          name: _name(budgetId, folder.name, orderOffersFile),
+          name: _name(budgetId, folder.name, name),
           file: await drive.download(file.id),
           key: key,
         );
-        final at = body['checkedAt'] as String? ?? '';
+        final at = body[stamp] as String? ?? '';
         if (newest == null ||
-            at.compareTo(newest['checkedAt'] as String? ?? '') > 0) {
+            at.compareTo(newest[stamp] as String? ?? '') > 0) {
           newest = body;
         }
       }
-      if (newest != null) bodies.add(newest);
+      if (newest != null) bodies[folder.name] = newest;
     }
     return bodies;
   }
