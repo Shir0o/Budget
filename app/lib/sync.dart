@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:budget_core/budget_core.dart';
 import 'package:budget_mcp/exchange.dart';
+import 'package:budget_simplefin/budget_simplefin.dart';
 import 'package:budget_sync/budget_sync.dart';
 
 import 'budget_library.dart';
@@ -64,6 +67,13 @@ Future<SyncRun> _syncOnce(BudgetEngine engine, AppServices services) async {
   book = outcome.book;
   await services.prefs.writeSyncBook(budget.id, book);
   if (outcome.error != null || !book.enabled) return SyncRun(sync: outcome);
+  await _shareBankBalances(
+    client: client,
+    services: services,
+    budgetId: budget.id,
+    deviceId: engine.deviceId,
+    key: key,
+  );
 
   final mcp =
       await McpExchange(
@@ -90,6 +100,54 @@ Future<SyncRun> _syncOnce(BudgetEngine engine, AppServices services) async {
         },
       );
   return SyncRun(sync: outcome, mcp: mcp);
+}
+
+/// Bank sync runs on the one device that holds the SimpleFIN access URL.
+/// That device shares its last fetch's balances (app account ids, amounts
+/// and dates, never the access URL) in its own sealed file; every device
+/// keeps what the others shared, so the Mac shows the same badges as the
+/// phone without linking SimpleFIN again. A device that no longer has a
+/// connection empties its file, so its old balances stop showing. A failure
+/// here never fails the sync.
+Future<void> _shareBankBalances({
+  required SyncClient client,
+  required AppServices services,
+  required String budgetId,
+  required String deviceId,
+  required BudgetKey key,
+}) async {
+  try {
+    final shares = await client.readBankBalances(budgetId: budgetId, key: key);
+    final mine = SharedBalances.fromBook(
+      await services.prefs.readSimpleFinBook(),
+    ).toJson();
+    final held = shares[deviceId];
+    final heldJson = held == null
+        ? null
+        : SharedBalances.fromJson(held).toJson();
+    final changed = held == null
+        ? (mine['balances'] as List).isNotEmpty || mine['lastFetch'] != null
+        : jsonEncode(heldJson) != jsonEncode(mine);
+    if (changed) {
+      await client.writeBankBalances(
+        budgetId: budgetId,
+        deviceId: deviceId,
+        key: key,
+        body: {'sharedAt': DateTime.now().toUtc().toIso8601String(), ...mine},
+      );
+    }
+    await services.prefs.writeSharedBankBalances(
+      budgetId,
+      SharedBalances.merge([
+        for (final MapEntry(key: device, value: body) in shares.entries)
+          if (device != deviceId) SharedBalances.fromJson(body),
+      ]),
+    );
+  } on Object {
+    // Drive, a file that won't open or one in an older shape: the balances
+    // wait for the next sync.
+    return;
+  }
 }
 
 /// Syncs on its own when the app opens or comes back: only when sync is on,

@@ -163,6 +163,24 @@ final class SecureDevicePrefs implements DevicePrefs {
       _storage.write(key: _simpleFin, value: jsonEncode(book.toJson()));
 
   @override
+  Future<SharedBalances> readSharedBankBalances(String budgetId) async {
+    final json = await _storage.read(key: 'shared-bank:$budgetId');
+    if (json == null) return const SharedBalances();
+    return SharedBalances.fromJson(
+      (jsonDecode(json) as Map).cast<String, Object?>(),
+    );
+  }
+
+  @override
+  Future<void> writeSharedBankBalances(
+    String budgetId,
+    SharedBalances balances,
+  ) => _storage.write(
+    key: 'shared-bank:$budgetId',
+    value: jsonEncode(balances.toJson()),
+  );
+
+  @override
   Future<SyncBook> readSyncBook(String budgetId) async {
     final json = await _storage.read(key: 'sync-book:$budgetId');
     if (json == null) return SyncBook.off;

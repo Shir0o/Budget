@@ -402,6 +402,57 @@ void main() {
   });
 
   group('Drive layout', () {
+    test('bank balances go in the sharing device’s folder, sealed, and '
+        'another device reads them', () async {
+      final error = await client.writeBankBalances(
+        budgetId: budgetId,
+        deviceId: 'device-b',
+        key: key,
+        body: {
+          'sharedAt': '2026-11-02T08:00:00Z',
+          'balances': [
+            {'accountId': 'acct-1', 'bankBalanceCents': 421055},
+          ],
+        },
+      );
+      expect(error, isNull);
+      // A second share replaces the first rather than piling up.
+      await client.writeBankBalances(
+        budgetId: budgetId,
+        deviceId: 'device-b',
+        key: key,
+        body: {'sharedAt': '2026-11-03T08:00:00Z', 'balances': const []},
+      );
+      expect(
+        drive.filesAt([budgetId, 'device-b']),
+        contains(SyncClient.bankBalancesFile),
+      );
+      expect(
+        drive
+            .filesAt([budgetId, 'device-b'])
+            .where((name) => name == SyncClient.bankBalancesFile),
+        hasLength(1),
+      );
+      final text = utf8.decode(
+        drive.readBytes(
+          path: [budgetId, 'device-b'],
+          name: SyncClient.bankBalancesFile,
+        )!,
+        allowMalformed: true,
+      );
+      expect(text, isNot(contains('sharedAt')));
+
+      final shared = await client.readBankBalances(
+        budgetId: budgetId,
+        key: key,
+      );
+      expect(shared.keys, ['device-b']);
+      expect(shared['device-b']!['sharedAt'], '2026-11-03T08:00:00Z');
+      // Sync passes over the file.
+      await sync(a);
+      await sync(b);
+    });
+
     test('each device writes only its own folder, and names are ids', () async {
       final macFolder = drive.folderAt([budgetId, 'device-a']);
       final phoneFolder = drive.folderAt([budgetId, 'device-b']);

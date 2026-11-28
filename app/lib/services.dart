@@ -47,6 +47,15 @@ abstract interface class DevicePrefs {
   Future<SimpleFinBook> readSimpleFinBook();
   Future<void> writeSimpleFinBook(SimpleFinBook book);
 
+  /// The bank balances another device shared for [budgetId], read on the
+  /// last sync, so this device shows the same badges without linking
+  /// SimpleFIN itself. Empty when no other device runs bank sync.
+  Future<SharedBalances> readSharedBankBalances(String budgetId);
+  Future<void> writeSharedBankBalances(
+    String budgetId,
+    SharedBalances balances,
+  );
+
   /// This device's sync state for [budgetId] (ticket 12). It is not an
   /// Event, so it never syncs, and sync is off until it says otherwise.
   Future<SyncBook> readSyncBook(String budgetId);
@@ -272,6 +281,7 @@ final class InMemoryDevicePrefs implements DevicePrefs {
   final _automationMonths = <String, CalendarMonth>{};
   final _syncBooks = <String, SyncBook>{};
   SimpleFinBook _simpleFin = const SimpleFinBook();
+  final _sharedBalances = <String, SharedBalances>{};
 
   @override
   Future<bool> readAppLockEnabled() async => _appLock;
@@ -314,6 +324,16 @@ final class InMemoryDevicePrefs implements DevicePrefs {
   @override
   Future<void> writeSimpleFinBook(SimpleFinBook book) async =>
       _simpleFin = book;
+
+  @override
+  Future<SharedBalances> readSharedBankBalances(String budgetId) async =>
+      _sharedBalances[budgetId] ?? const SharedBalances();
+
+  @override
+  Future<void> writeSharedBankBalances(
+    String budgetId,
+    SharedBalances balances,
+  ) async => _sharedBalances[budgetId] = balances;
 
   @override
   Future<SyncBook> readSyncBook(String budgetId) async =>

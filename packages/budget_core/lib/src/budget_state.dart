@@ -324,6 +324,19 @@ final class BudgetState {
 
   BudgetState._();
 
+  /// The id of the transaction, live or deleted, that holds [bankId] in
+  /// [accountId], or null.
+  String? _holdsBankId(String accountId, String bankId) {
+    final id = _bankIds['$accountId/$bankId'];
+    if (id == null) return null;
+    final holder = _transactions[id] ?? _removedTransactions[id];
+    return holder != null &&
+            holder.accountId == accountId &&
+            holder.bankId == bankId
+        ? id
+        : null;
+  }
+
   Budget? _budget;
   final _accounts = <String, Account>{};
   final _transactions = <String, Transaction>{};
@@ -331,6 +344,12 @@ final class BudgetState {
 
   /// Ids of transactions a one-time import created (actor `import`).
   final _imported = <String>{};
+
+  /// The transaction that holds each bank id, by `account/bankId`, live or
+  /// deleted, and the ids bank sync itself created: two devices that both
+  /// fetch can import the same bank transaction, and only one is kept.
+  final _bankIds = <String, String>{};
+  final _fetched = <String>{};
   final _groups = <String, CategoryGroup>{};
   final _categories = <String, Category>{};
 
@@ -587,10 +606,20 @@ final class BudgetState {
       case EventType.transactionCreated:
         final id = p['transactionId'] as String;
         if (_deleted.contains(id)) return;
+        final accountId = p['accountId'] as String;
+        final bankId = p['bankId'] as String?;
+        if (bankId != null && event.actor.kind == ActorKind.bankSync) {
+          // Another device's fetch already brought this bank transaction in
+          // (or it was matched to one entered by hand): keep that one. This
+          // one, and every later change to it, is left out on every device.
+          if (_holdsBankId(accountId, bankId) != null) return;
+          _fetched.add(id);
+        }
+        if (bankId != null) _bankIds['$accountId/$bankId'] = id;
         if (event.actor.kind == ActorKind.import) _imported.add(id);
         _transactions[id] = Transaction(
           id: id,
-          accountId: p['accountId'] as String,
+          accountId: accountId,
           date: CivilDate.parse(p['date'] as String),
           payee: p['payee'] as String,
           memo: p['memo'] as String? ?? '',
@@ -610,6 +639,15 @@ final class BudgetState {
         final transaction = _transactions[id];
         if (transaction == null) return;
         final fields = (p['fields'] as Map).cast<String, Object?>();
+        if (fields['bankId'] case final String bankId) {
+          // A bank transaction matched to this one. If bank sync on another
+          // device imported it on its own, this one is kept instead.
+          final other = _holdsBankId(transaction.accountId, bankId);
+          if (other != null && other != id && _fetched.contains(other)) {
+            _transactions.remove(other);
+          }
+          _bankIds['${transaction.accountId}/$bankId'] = id;
+        }
         final date = fields['date'] as String?;
         final cleared = fields['cleared'] as String?;
         _transactions[id] = transaction._copyWith(

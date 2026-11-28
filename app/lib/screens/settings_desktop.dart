@@ -72,6 +72,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
   var _pane = SettingsPane.budgets;
   var _syncBook = SyncBook.off;
   var _bankBook = const SimpleFinBook();
+  var _sharedBank = const SharedBalances();
   var _mcpMode = McpMode.off;
   var _loaded = false;
 
@@ -87,6 +88,9 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     final sync = budget == null
         ? SyncBook.off
         : await widget.services.prefs.readSyncBook(budget.id);
+    final shared = budget == null
+        ? const SharedBalances()
+        : await widget.services.prefs.readSharedBankBalances(budget.id);
     final mcp = widget.services.mcp;
     final mode = budget == null || mcp == null
         ? McpMode.off
@@ -95,6 +99,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
     setState(() {
       _bankBook = bank;
       _syncBook = sync;
+      _sharedBank = shared;
       _mcpMode = mode;
       _loaded = true;
     });
@@ -224,6 +229,9 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
 
   List<Widget> _bank() {
     final book = _bankBook;
+    final shared = _sharedBank;
+    // Another device (the phone) runs bank sync and shares its balances.
+    final elsewhere = !shared.isEmpty;
     final problems = [
       for (final error in book.errors) error.message,
       if (book.automaticPaused)
@@ -242,8 +250,19 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
           rows: [
             SettingsRow(
               label: 'Status',
-              value: book.connected ? 'Connected' : 'Not connected',
+              value: book.connected
+                  ? 'Connected'
+                  : elsewhere
+                  ? 'Runs on your phone'
+                  : 'Not connected',
             ),
+            if (!book.connected && elsewhere)
+              SettingsRow(
+                label: 'Phone’s last fetch',
+                value: shared.lastFetch == null
+                    ? 'Never'
+                    : formatDate(shared.lastFetch!),
+              ),
             if (book.connected) ...[
               SettingsRow(
                 label: 'Linked accounts',
@@ -280,9 +299,16 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
           ],
         ),
       ),
-      const Hint(
-        'The access URL is kept in this Mac’s secure storage only. It is '
-        'never written to the budget, your other devices, or the Event log.',
+      Hint(
+        book.connected
+            ? 'The access URL is kept in this Mac’s secure storage only. It '
+                  'is never written to the budget, your other devices, or the '
+                  'Event log.'
+            : 'Bank sync is meant to run on your phone. With sync on, the '
+                  'phone shares its bank balances with this Mac, so the '
+                  'accounts show the same badges. Connect here only if this '
+                  'Mac is the only device you use.',
+        key: const ValueKey('settings-bank-note'),
       ),
     ];
   }

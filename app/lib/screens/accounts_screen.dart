@@ -28,6 +28,9 @@ class AccountsScreen extends StatefulWidget {
 class _AccountsScreenState extends State<AccountsScreen> {
   /// The last fetch's balances, to compare with the app's.
   var _book = const SimpleFinBook();
+
+  /// What bank sync on another device shared, for the same badges.
+  var _shared = const SharedBalances();
   var _bookRead = false;
 
   @override
@@ -39,8 +42,18 @@ class _AccountsScreenState extends State<AccountsScreen> {
   }
 
   Future<void> _readBook() async {
-    final book = await AppServicesScope.of(context).prefs.readSimpleFinBook();
-    if (mounted) setState(() => _book = book);
+    final prefs = AppServicesScope.of(context).prefs;
+    final budget = widget.engine.state.budget;
+    final book = await prefs.readSimpleFinBook();
+    final shared = budget == null
+        ? const SharedBalances()
+        : await prefs.readSharedBankBalances(budget.id);
+    if (mounted) {
+      setState(() {
+        _book = book;
+        _shared = shared;
+      });
+    }
   }
 
   Future<void> _open(Widget screen) async {
@@ -76,7 +89,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
       for (final a in state.accounts)
         if (!a.type.onBudget) a,
     ];
-    final discrepancies = _book.discrepancies(state);
+    final discrepancies = bankDiscrepancies(state, _book, _shared);
 
     Widget section(String title, List<Account> accounts) => _Section(
       title: title,
