@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.0](https://github.com/Shir0o/Budget/compare/v1.7.0...v1.8.0) (2026-11-28)
+
+
+### Features
+
+* in-app updates on the Mac, Amazon's newer order export and cloud-server wording ([#51](https://github.com/Shir0o/Budget/issues/51)) ([fb9e058](https://github.com/Shir0o/Budget/commit/fb9e05896e00daed472f045ce0a999ad3dbb30f5))
+
 ## [1.7.0](https://github.com/Shir0o/Budget/compare/v1.6.0...v1.7.0) (2026-11-28)
 
 
