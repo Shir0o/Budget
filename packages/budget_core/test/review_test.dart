@@ -847,6 +847,33 @@ void main() {
       expect(budget.state.reviewQueue, isEmpty);
     });
 
+    test('a gift part can wait for its recipient', () {
+      final budget = _Budget();
+      final id = budget.spend(
+        1000,
+        category: budget.diningOut,
+        business: const Personal(),
+      );
+      budget.run(
+        SplitLine(
+          transactionId: id,
+          lineId: budget.line(id).id,
+          parts: const [
+            LinePart(amount: Money(-600), business: gift, recipient: 'Sam'),
+            LinePart(
+              amount: Money(-400),
+              business: gift,
+              recipientNeeded: true,
+            ),
+          ],
+        ),
+        mcp,
+      );
+      final lines = budget.state.transaction(id)!.lines;
+      expect(lines.map((line) => line.recipient), ['Sam', null]);
+      expect(lines.every((line) => line.reviewed), isTrue);
+    });
+
     test('refuses parts that leave a Reviewed line needing something', () {
       final budget = _Budget();
       final id = budget.spend(
@@ -934,11 +961,13 @@ void main() {
       String id,
       BusinessStatus business, {
       String? recipient,
+      bool recipientNeeded = false,
     }) => RetagLine(
       transactionId: id,
       lineId: budget.line(id).id,
       business: business,
       recipient: recipient,
+      recipientNeeded: recipientNeeded,
     );
 
     test('changes a Reviewed line, which stays Reviewed', () {
@@ -998,6 +1027,33 @@ void main() {
       // Leaving Gifts drops the recipient.
       budget.run(retag(budget, id, const Personal()));
       expect(budget.line(id).recipient, isNull);
+    });
+
+    test('a gift can wait for its recipient, at \$0 on the report', () {
+      final budget = _Budget();
+      final id = budget.spend(
+        2000,
+        category: budget.diningOut,
+        business: const Personal(),
+      );
+
+      budget.run(
+        retag(budget, id, const Business(giftsTag), recipientNeeded: true),
+      );
+      expect(budget.line(id).business, const Business(giftsTag));
+      expect(budget.line(id).recipient, isNull);
+      expect(budget.line(id).reviewed, isTrue);
+      expect(budget.state.reviewQueue, isEmpty);
+      var report = budget.state.businessReport(_nov12.year);
+      final waiting = report.warnings.whereType<GiftWithoutRecipient>().single;
+      expect(waiting.line.line.id, budget.line(id).id);
+      expect(report.lines.single.deductible, Money.zero);
+
+      // Naming the recipient later counts it, up to the cap.
+      budget.run(retag(budget, id, const Business(giftsTag), recipient: 'Sam'));
+      report = budget.state.businessReport(_nov12.year);
+      expect(report.warnings.whereType<GiftWithoutRecipient>(), isEmpty);
+      expect(report.lines.single.deductible, const Money(2000));
     });
 
     test('refuses a transfer, an empty tag and no change', () {

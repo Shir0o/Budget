@@ -239,15 +239,17 @@ final class SuggestReview extends Command {
 /// Changes one line's business status, and a gift's recipient, when the
 /// person asks for it outside the app, such as in an AI chat (ADR 0003,
 /// amended). Unlike [SuggestReview] it works on a Reviewed line, which
-/// stays Reviewed; its Category and Review state never change. A Reviewed
-/// line can't be left needing something, so a gift on one needs a
-/// recipient.
+/// stays Reviewed; its Category and Review state never change. A gift on a
+/// Reviewed line needs a recipient, unless [recipientNeeded] says the person
+/// will name one later: until then the Business report counts it as $0 and
+/// lists it to fill in.
 final class RetagLine extends Command {
   const RetagLine({
     required this.transactionId,
     required this.lineId,
     required this.business,
     this.recipient,
+    this.recipientNeeded = false,
   });
 
   final String transactionId;
@@ -256,6 +258,9 @@ final class RetagLine extends Command {
 
   /// For a gift. Null keeps the line's own recipient.
   final String? recipient;
+
+  /// Lets a Reviewed line become a gift with no recipient yet.
+  final bool recipientNeeded;
 }
 
 /// One part of a [SplitLine].
@@ -265,6 +270,7 @@ final class LinePart {
     required this.business,
     this.recipient,
     this.memo,
+    this.recipientNeeded = false,
   });
 
   /// Same sign as the line, and not 0.00.
@@ -276,13 +282,17 @@ final class LinePart {
 
   /// Null keeps the line's memo.
   final String? memo;
+
+  /// Lets a gift part of a Reviewed line have no recipient yet, as
+  /// [RetagLine.recipientNeeded] does.
+  final bool recipientNeeded;
 }
 
 /// Splits one line into [parts] when the person asks for it outside the
 /// app, such as in an AI chat (ADR 0003, amended). Every part keeps the
 /// line's Category and Review state, and the first keeps its id. The parts
-/// must add up to the line's amount. A Reviewed line can't be left needing
-/// something, so on one each gift part needs a recipient.
+/// must add up to the line's amount. On a Reviewed line each gift part needs
+/// a recipient, unless its [LinePart.recipientNeeded] is set.
 final class SplitLine extends Command {
   const SplitLine({
     required this.transactionId,

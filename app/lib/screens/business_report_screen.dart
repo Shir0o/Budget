@@ -131,6 +131,14 @@ class _BusinessReportScreenState extends State<BusinessReportScreen> {
                                     ),
                                   ),
                                 ),
+                                if (warning case GiftWithoutRecipient(
+                                  :final line,
+                                ))
+                                  GiftRecipientButton(
+                                    engine: widget.engine,
+                                    line: line,
+                                    onNamed: () => setState(() {}),
+                                  ),
                               ],
                             ),
                         ],
@@ -231,6 +239,94 @@ class _BusinessReportScreenState extends State<BusinessReportScreen> {
       ),
     );
   }
+}
+
+/// Names the recipient of a gift that has none, so the $25 cap applies to
+/// it: a gift an AI app tagged with the recipient left for later, or one
+/// that came in that way.
+class GiftRecipientButton extends StatelessWidget {
+  const GiftRecipientButton({
+    super.key,
+    required this.engine,
+    required this.line,
+    required this.onNamed,
+  });
+
+  final BudgetEngine engine;
+  final BusinessLine line;
+  final VoidCallback onNamed;
+
+  Future<void> _name(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => const _RecipientDialog(),
+    );
+    if (name == null || name.trim().isEmpty) return;
+    final result = engine.execute(
+      RetagLine(
+        transactionId: line.transaction.id,
+        lineId: line.line.id,
+        business: line.line.business ?? const Business(giftsTag),
+        recipient: name.trim(),
+      ),
+    );
+    if (result is Rejected) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Could not save the recipient')),
+      );
+      return;
+    }
+    onNamed();
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    key: ValueKey('gift-recipient-${line.line.id}'),
+    onPressed: () => _name(context),
+    child: const Text('Add recipient'),
+  );
+}
+
+class _RecipientDialog extends StatefulWidget {
+  const _RecipientDialog();
+
+  @override
+  State<_RecipientDialog> createState() => _RecipientDialogState();
+}
+
+class _RecipientDialogState extends State<_RecipientDialog> {
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Who was the gift for?'),
+    content: TextField(
+      key: const ValueKey('gift-recipient-name'),
+      controller: _name,
+      autofocus: true,
+      textCapitalization: TextCapitalization.words,
+      decoration: const InputDecoration(hintText: 'Name'),
+      onSubmitted: (value) => Navigator.of(context).pop(value),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      TextButton(
+        key: const ValueKey('gift-recipient-save'),
+        onPressed: () => Navigator.of(context).pop(_name.text),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }
 
 /// What a Business warning says, in a sentence. The desktop report shows the
