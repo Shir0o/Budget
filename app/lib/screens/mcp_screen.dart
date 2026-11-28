@@ -120,18 +120,23 @@ class _McpScreenState extends State<McpScreen> {
                 children: [
                   Text(
                     onThisMac
-                        ? 'Let an AI app read this budget and, in Read-write, '
-                              'add and change transactions and Assignments '
-                              'through a local server on this Mac. It can’t '
-                              'delete anything or mark a line Reviewed.'
-                        : 'AI apps reach this budget only through the local '
-                              'server on a Mac. This screen shows their access '
-                              'and what they changed.',
+                        ? 'Let an AI app on this Mac read this budget and, in '
+                              'Read-write, add and change transactions and '
+                              'Assignments through a local server. It can’t '
+                              'delete anything or mark a line Reviewed. The '
+                              'cloud server works through Encrypted sync '
+                              'instead and doesn’t use this setting.'
+                        : 'AI apps reach this budget through the cloud '
+                              'server, which works through Encrypted sync, or '
+                              'through the local server on a Mac. This screen '
+                              'shows what they changed.',
                     style: const TextStyle(fontSize: 14, height: 1.45),
                   ),
                   const SizedBox(height: 16),
                   LabeledField(
-                    label: 'Access for this budget',
+                    label: onThisMac
+                        ? 'Local server for this budget'
+                        : 'Cloud server',
                     child: onThisMac
                         ? Segmented<McpMode>(
                             options: const [
@@ -142,9 +147,9 @@ class _McpScreenState extends State<McpScreen> {
                             selected: _mode,
                             onChanged: _setMode,
                           )
-                        : Text(
-                            McpMode.off.label,
-                            style: const TextStyle(
+                        : const Text(
+                            'Works through Encrypted sync',
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                             ),
@@ -226,13 +231,15 @@ class _McpScreenState extends State<McpScreen> {
                   const SizedBox(height: 12),
                   InfoNote(
                     !onThisMac
-                        ? 'The server runs on a Mac only. Every card and '
-                              'account number is redacted before a result '
-                              'leaves it, and account names keep at most the '
-                              'last four digits.'
+                        ? 'Every card and account number is redacted before '
+                              'a summary or result leaves this device, and '
+                              'account names keep at most the last four '
+                              'digits.'
                         : _mode == McpMode.off
-                        ? 'Off is the default. Nothing leaves this Mac.'
-                        : 'The server runs on this Mac only. Every card and '
+                        ? 'Off is the default. The local server shares '
+                              'nothing.'
+                        : 'The local server runs on this Mac only. Every card '
+                              'and '
                               'account number is redacted before a result '
                               'leaves the app, and account names keep at most '
                               'the last four digits.',
@@ -248,8 +255,9 @@ class _McpScreenState extends State<McpScreen> {
 
   String get _modeExplanation {
     if (widget.services.mcp == null) {
-      return 'AI apps connect through the Mac app, where Off, Read-only or '
-          'Read-write is chosen per budget. This device runs no server.';
+      return 'When this device syncs, it answers the cloud server’s requests '
+          'and shares a summary for it. The local server is set per budget in '
+          'the Mac app.';
     }
     return switch (_mode) {
       McpMode.off => 'Nothing is shared.',

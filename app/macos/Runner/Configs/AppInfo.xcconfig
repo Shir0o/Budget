@@ -12,3 +12,10 @@ PRODUCT_BUNDLE_IDENTIFIER = io.github.shir0o.budget
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 io.github.shir0o. All rights reserved.
+
+// In-app updates (Sparkle). The public half of the EdDSA key that signs each
+// release. Empty here, which leaves the updater off for local builds; the
+// release workflow writes Updates.xcconfig with the key from the
+// SPARKLE_PUBLIC_ED_KEY repository variable (see RELEASING.md).
+SPARKLE_PUBLIC_ED_KEY =
+#include? "Updates.xcconfig"

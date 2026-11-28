@@ -1,0 +1,92 @@
+name: macOS build
+
+# Builds the Mac app when its Xcode project, native code or release workflow
+# changes, since the main CI runs on Linux and never compiles the Swift side.
+# It turns the updater on with a made-up public key, then checks that Sparkle
+# is embedded, that the key reached Info.plist, that the bundle signs the way
+# the release signs it, and that the app launches.
+on:
+  pull_request:
+    paths:
+      - 'app/macos/**'
+      - '.github/workflows/macos.yml'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the Mac app
+    runs-on: macos-latest
+    timeout-minutes: 45
+    env:
+      # Not a real key: 32 zero bytes in base64, only to switch the updater on.
+      TEST_PUBLIC_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Turn on in-app updates with a test key
+        run: |
+          printf 'SPARKLE_PUBLIC_ED_KEY = %s\n' "$TEST_PUBLIC_KEY" \
+            > app/macos/Runner/Configs/Updates.xcconfig
+
+      - name: Build release macOS app
+        working-directory: app
+        run: flutter build macos --release --no-tree-shake-icons
+
+      - name: Check the updater is in the bundle
+        run: |
+          set -euo pipefail
+          app_path="app/build/macos/Build/Products/Release/Budget.app"
+          test -d "$app_path/Contents/Frameworks/Sparkle.framework"
+          key=$(plutil -extract SUPublicEDKey raw "$app_path/Contents/Info.plist")
+          if [ "$key" != "$TEST_PUBLIC_KEY" ]; then
+            echo "::error::SUPublicEDKey is '$key', not the test key."
+            exit 1
+          fi
+          plutil -extract SUFeedURL raw "$app_path/Contents/Info.plist"
+
+      # The release's signing step with an ad-hoc identity: the same XPC
+      # removal and --deep signing, then a strict verify.
+      - name: Sign the bundle like the release does
+        run: |
+          set -euo pipefail
+          app_path="app/build/macos/Build/Products/Release/Budget.app"
+          sparkle="$app_path/Contents/Frameworks/Sparkle.framework"
+          rm -rf "$sparkle/Versions/Current/XPCServices"
+          rm -f "$sparkle/XPCServices"
+          codesign --force --deep --options runtime \
+            --entitlements app/macos/Runner/Release.entitlements \
+            --sign - "$app_path"
+          codesign --verify --deep --strict --verbose=2 "$app_path"
+
+      - name: Launch the app
+        run: |
+          set -euo pipefail
+          app_path="app/build/macos/Build/Products/Release/Budget.app"
+          "$app_path/Contents/MacOS/Budget" > launch.log 2>&1 &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::The app quit within 20 seconds of launching."
+            cat launch.log
+            exit 1
+          fi
+          kill "$pid" || true
+          echo "The app stayed up for 20 seconds."

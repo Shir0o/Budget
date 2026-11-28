@@ -600,10 +600,14 @@ Command _retagLine(ToolRequest request, CalendarMonth thisMonth) => RetagLine(
   recipientNeeded: _flag(request.arguments['recipientNeeded']),
 );
 
-/// An optional true or false.
+/// An optional true or false. The words `true` and `false` count too: an AI
+/// app that read the tool list before recipientNeeded existed sends the flag
+/// as text.
 bool _flag(Object? value) => switch (value) {
   null => false,
   final bool flag => flag,
+  'true' => true,
+  'false' => false,
   _ => throw const _Refusal('“recipientNeeded” must be true or false.'),
 };
 

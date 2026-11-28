@@ -5,3 +5,6 @@
 # Xcode-related
 **/dgph
 **/xcuserdata/
+
+# Written by the release workflow (in-app updates key).
+Runner/Configs/Updates.xcconfig
