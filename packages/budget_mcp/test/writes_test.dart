@@ -500,6 +500,28 @@ void main() {
         'lineId': lineId,
       });
       expect(missing.isError, isTrue);
+
+      // Unless the person will name the recipient later in the app.
+      final waiting = await _call(seed, 'retag_line', {
+        'transactionId': seed.reviewed,
+        'lineId': lineId,
+        'business': 'business',
+        'businessTag': 'Gifts',
+        'recipientNeeded': true,
+      });
+      expect(waiting.isError, isFalse, reason: waiting.text);
+      line = seed.state.transaction(seed.reviewed)!.lines.single;
+      expect(line.business, const Business('Gifts'));
+      expect(line.recipient, isNull);
+      expect(line.reviewed, isTrue);
+
+      final wrongType = await _call(seed, 'retag_line', {
+        'transactionId': seed.reviewed,
+        'lineId': lineId,
+        'business': 'personal',
+        'recipientNeeded': 'yes',
+      });
+      expect(wrongType.isError, isTrue);
     });
 
     test(

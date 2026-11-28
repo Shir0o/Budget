@@ -195,6 +195,54 @@ void main() {
       expect(find.text(businessReportFooter), findsOneWidget);
     });
 
+    testWidgets('names a gift whose recipient was left for later', (
+      tester,
+    ) async {
+      final engine = _studio();
+      final lunch = engine.state.transactions.firstWhere(
+        (t) => t.payee == 'Corner Bistro',
+      );
+      final line = lunch.lines.single;
+      expect(line.reviewed, isTrue);
+      expect(
+        engine.execute(
+          RetagLine(
+            transactionId: lunch.id,
+            lineId: line.id,
+            business: const Business(giftsTag),
+            recipientNeeded: true,
+          ),
+          as: const Actor.fromValue('mcp:Claude'),
+        ),
+        isA<Accepted>(),
+      );
+      await tester.pumpWidget(BudgetApp(engine: engine));
+      await _open(tester, 'Business report');
+
+      expect(find.textContaining('has no recipient'), findsOneWidget);
+      await tester.tap(find.byKey(ValueKey('gift-recipient-${line.id}')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('gift-recipient-name')),
+        'Sam',
+      );
+      await tester.tap(find.byKey(const ValueKey('gift-recipient-save')));
+      await tester.pumpAndSettle();
+
+      final named = engine.state.transaction(lunch.id)!.lines.single;
+      expect(named.recipient, 'Sam');
+      expect(named.reviewed, isTrue);
+      expect(find.textContaining('has no recipient'), findsNothing);
+      expect(
+        engine.state
+            .businessReport(2026)
+            .lines
+            .firstWhere((l) => l.line.id == line.id)
+            .deductible,
+        const Money(2500),
+      );
+    });
+
     testWidgets('clears the missing business-use warning once it is set', (
       tester,
     ) async {

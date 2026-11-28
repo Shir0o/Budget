@@ -162,6 +162,8 @@ class _DesktopBusinessReportScreenState
                       : const ValueKey('business-review-flag'),
                   warnings: report.warnings,
                   year: report.year,
+                  engine: widget.engine,
+                  onNamed: () => setState(() {}),
                 ),
               ),
             Expanded(
@@ -213,10 +215,18 @@ class _DesktopBusinessReportScreenState
 
 /// The warnings that would make the report wrong, in one strip.
 class _Warnings extends StatelessWidget {
-  const _Warnings({super.key, required this.warnings, required this.year});
+  const _Warnings({
+    super.key,
+    required this.warnings,
+    required this.year,
+    required this.engine,
+    required this.onNamed,
+  });
 
   final List<BusinessWarning> warnings;
   final int year;
+  final BudgetEngine engine;
+  final VoidCallback onNamed;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -244,13 +254,26 @@ class _Warnings extends StatelessWidget {
             spacing: 4,
             children: [
               for (final warning in warnings)
-                Text(
-                  businessWarningText(warning, year),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Palette.problemText,
-                    height: 1.4,
-                  ),
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        businessWarningText(warning, year),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Palette.problemText,
+                          height: 1.4,
+                        ),
+                      ),
+                    ),
+                    if (warning case GiftWithoutRecipient(:final line))
+                      GiftRecipientButton(
+                        engine: engine,
+                        line: line,
+                        onNamed: onNamed,
+                      ),
+                  ],
                 ),
             ],
           ),

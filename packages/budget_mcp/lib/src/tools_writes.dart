@@ -138,6 +138,12 @@ const _part = {
     },
     'businessTag': {'type': 'string'},
     'recipient': {'type': 'string', 'description': 'For a gift part.'},
+    'recipientNeeded': {
+      'type': 'boolean',
+      'description':
+          'For a gift part whose recipient the person will name later in the '
+          'app. It counts as \$0 on the Business report until then.',
+    },
     'memo': {
       'type': 'string',
       'description': 'Left out, the part keeps the line’s memo.',
@@ -375,7 +381,8 @@ final writeTools = <WriteTool>[
         'Changes a line’s Personal or Business status and Business Tag, and a '
         'gift’s recipient, when the person asks for it. It works on a '
         'Reviewed line, which stays Reviewed; the Category stays as it is. A '
-        'gift on a Reviewed line needs a recipient.',
+        'gift on a Reviewed line needs a recipient, or recipientNeeded when '
+        'the person will name one later in the app.',
     arguments: {
       'budgetId': BudgetTools._budgetId,
       'transactionId': {'type': 'string'},
@@ -386,6 +393,12 @@ final writeTools = <WriteTool>[
       },
       'businessTag': {'type': 'string'},
       'recipient': {'type': 'string', 'description': 'For a gift line.'},
+      'recipientNeeded': {
+        'type': 'boolean',
+        'description':
+            'For a gift whose recipient the person will name later in the '
+            'app. It counts as \$0 on the Business report until then.',
+      },
     },
     required: ['budgetId', 'transactionId', 'lineId', 'business'],
     build: _retagLine,
@@ -398,7 +411,7 @@ final writeTools = <WriteTool>[
         'Personal or Business status and, for a gift, recipient; the parts '
         'must add up to the line’s amount. Every part keeps the line’s '
         'Category, and a Reviewed line’s parts stay Reviewed, so each gift '
-        'part on one needs a recipient.',
+        'part on one needs a recipient or recipientNeeded.',
     arguments: {
       'budgetId': BudgetTools._budgetId,
       'transactionId': {'type': 'string'},
@@ -584,7 +597,15 @@ Command _retagLine(ToolRequest request, CalendarMonth thisMonth) => RetagLine(
       _business(request) ??
       (throw const _Refusal('“business” must be personal or business.')),
   recipient: request.text('recipient'),
+  recipientNeeded: _flag(request.arguments['recipientNeeded']),
 );
+
+/// An optional true or false.
+bool _flag(Object? value) => switch (value) {
+  null => false,
+  final bool flag => flag,
+  _ => throw const _Refusal('“recipientNeeded” must be true or false.'),
+};
 
 Command _splitLine(ToolRequest request, CalendarMonth thisMonth) {
   final parts = request.arguments['parts'];
@@ -614,6 +635,7 @@ LinePart _linePart(Map<String, Object?> part) {
           'Each part needs “business”: personal or business.',
         )),
     recipient: line.recipient,
+    recipientNeeded: _flag(part['recipientNeeded']),
     memo: switch (part['memo']) {
       final String memo => memo,
       null => null,

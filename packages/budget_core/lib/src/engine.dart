@@ -854,6 +854,7 @@ CommandResult _retagLine(RetagLine command, BudgetState state, _Stamp stamp) {
         }
       : null;
   if (line.reviewed &&
+      !command.recipientNeeded &&
       reviewNeed(
             category: line.category,
             business: business,
@@ -930,13 +931,14 @@ CommandResult _splitLine(SplitLine command, BudgetState state, _Stamp stamp) {
         : null;
     final memo = part.memo?.trim() ?? line.memo;
     if (_checkText([recipient, memo]) case final rejected?) return rejected;
+    final need = reviewNeed(
+      category: line.category,
+      business: business,
+      recipient: recipient,
+    );
     if (line.reviewed &&
-        reviewNeed(
-              category: line.category,
-              business: business,
-              recipient: recipient,
-            ) !=
-            null) {
+        need != null &&
+        !(need == ReviewNeed.recipient && part.recipientNeeded)) {
       return Rejected(
         business == const Business(giftsTag) && recipient == null
             ? Rejection.recipientRequired
