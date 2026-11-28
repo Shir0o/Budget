@@ -56,10 +56,12 @@ final _walmartHtml = '''
 <html><head><style>p{margin:0}</style></head><body>
 <p>Order date: Sat, Nov 7, 2026</p>
 <p>Order number:</p><p>#2000000-11111111</p>
+<p>Sample Paper Towels 6...</p>
 <img src="x.png" alt="quantity 1 item Sample Paper Towels 6 Rolls">
 <img src="y.png" alt="quantity 2 item Sample Bananas">
 <p>Order total</p><p>Includes all fees, taxes and discounts</p><p>&#36;12.42</p>
-<p>You might also like</p><img alt="Something else">
+<p>You might also like</p><img alt="quantity 1 item Sample Desk Lamp">
+<img alt="Something else">
 </body></html>''';
 
 final _aliHtml = '''
@@ -134,7 +136,7 @@ void main() {
       expect(order.total, const Money(1634));
     });
 
-    test('reads Walmart items from picture alt text', () {
+    test('reads Walmart items from picture alt text, not suggestions', () {
       final order = charges.firstWhere((c) => c.store == Store.walmart);
       expect(order.orderId, '2000000-11111111');
       expect(order.date, CivilDate(2026, 11, 7));
