@@ -1,47 +1,166 @@
 import 'package:flutter/material.dart';
 
-/// The "original" canvas style.
-abstract final class Palette {
-  static const background = Color(0xFFF2F3F0);
-  static const card = Color(0xFFFFFFFF);
-  static const cardBorder = Color(0xFFE1E3DE);
-  static const divider = Color(0xFFEEF0EC);
-  static const fieldBorder = Color(0xFFC9CDC6);
-  static const ink = Color(0xFF17191B);
-  static const inkSoft = Color(0xFF3E4348);
-  static const muted = Color(0xFF5B6066);
-  static const teal = Color(0xFF0A6B5C);
-  static const problemText = Color(0xFF8F3F09);
-  static const heroLabel = Color(0xFFB9BEB8);
+/// The app's colors: [light] is the "original" canvas style, [dark] is true
+/// black with a blue accent. Widgets read the one for the current theme with
+/// `context.palette`.
+@immutable
+final class Palette extends ThemeExtension<Palette> {
+  const Palette({
+    required this.background,
+    required this.card,
+    required this.cardBorder,
+    required this.divider,
+    required this.fieldBorder,
+    required this.ink,
+    required this.inkSoft,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.problemText,
+    required this.hero,
+    required this.onHero,
+    required this.heroLabel,
+    required this.problemOnDark,
+    required this.onDarkAccent,
+    required this.positivePill,
+    required this.positiveText,
+    required this.zeroPill,
+    required this.problemPill,
+    required this.mcpPill,
+    required this.mcpText,
+    required this.bankPill,
+    required this.bankText,
+    required this.problemBorder,
+    required this.summary,
+    required this.heroAccent,
+    required this.onHeroAccent,
+  });
 
-  /// A light orange that reads on [ink], for problems on the hero card.
-  static const problemOnDark = Color(0xFFF4B183);
+  static const light = Palette(
+    background: Color(0xFFF2F3F0),
+    card: Color(0xFFFFFFFF),
+    cardBorder: Color(0xFFE1E3DE),
+    divider: Color(0xFFEEF0EC),
+    fieldBorder: Color(0xFFC9CDC6),
+    ink: Color(0xFF17191B),
+    inkSoft: Color(0xFF3E4348),
+    muted: Color(0xFF5B6066),
+    accent: Color(0xFF0A6B5C),
+    onAccent: Color(0xFFFFFFFF),
+    problemText: Color(0xFF8F3F09),
+    hero: Color(0xFF17191B),
+    onHero: Color(0xFFF2F3F0),
+    heroLabel: Color(0xFFB9BEB8),
+    problemOnDark: Color(0xFFF4B183),
+    onDarkAccent: Color(0xFF7FD4C1),
+    positivePill: Color(0xFFDDEFEA),
+    positiveText: Color(0xFF0A5A4D),
+    zeroPill: Color(0xFFECEDEA),
+    problemPill: Color(0xFFFBE8DA),
+    mcpPill: Color(0xFFE6E1F5),
+    mcpText: Color(0xFF4B3A99),
+    bankPill: Color(0xFFE3EBF7),
+    bankText: Color(0xFF24508F),
+    problemBorder: Color(0xFFF3D3BC),
+    summary: Color(0xFFE7E9E4),
+    heroAccent: Color(0xFF7FD4C1),
+    onHeroAccent: Color(0xFF0B2B25),
+  );
 
-  /// A light teal that reads on [ink], for the Go back to a date bar.
-  static const onDarkAccent = Color(0xFF7FD4C1);
+  static const dark = Palette(
+    background: Color(0xFF000000),
+    card: Color(0xFF111214),
+    cardBorder: Color(0xFF1F2226),
+    divider: Color(0xFF1A1C1F),
+    fieldBorder: Color(0xFF33373C),
+    ink: Color(0xFFECEEEA),
+    inkSoft: Color(0xFFC4C8C3),
+    muted: Color(0xFF9AA09B),
+    accent: Color(0xFF6CB4FF),
+    onAccent: Color(0xFF031A33),
+    problemText: Color(0xFFF4B183),
+    hero: Color(0xFF0A1626),
+    onHero: Color(0xFFECEEEA),
+    heroLabel: Color(0xFF9DB3CC),
+    problemOnDark: Color(0xFFF4B183),
+    onDarkAccent: Color(0xFF6CB4FF),
+    positivePill: Color(0xFF0D2340),
+    positiveText: Color(0xFF8CC4FF),
+    zeroPill: Color(0xFF1C1E21),
+    problemPill: Color(0xFF3A2416),
+    mcpPill: Color(0xFF241E3D),
+    mcpText: Color(0xFFC7B8F5),
+    bankPill: Color(0xFF0F1E33),
+    bankText: Color(0xFF8CB8F2),
+    problemBorder: Color(0xFF5A3820),
+    summary: Color(0xFF1A1C1F),
+    heroAccent: Color(0xFF6CB4FF),
+    onHeroAccent: Color(0xFF031A33),
+  );
+
+  final Color background;
+  final Color card;
+  final Color cardBorder;
+  final Color divider;
+  final Color fieldBorder;
+  final Color ink;
+  final Color inkSoft;
+  final Color muted;
+
+  /// The brand color: teal in light, blue in dark.
+  final Color accent;
+
+  /// Text and icons on [accent].
+  final Color onAccent;
+  final Color problemText;
+
+  /// The hero card behind Ready to Assign and the Go back to a date bar.
+  final Color hero;
+
+  /// Text on [hero].
+  final Color onHero;
+  final Color heroLabel;
+
+  /// A light orange that reads on [hero], for problems on the hero card.
+  final Color problemOnDark;
+
+  /// A light accent that reads on [hero], for the Go back to a date bar.
+  final Color onDarkAccent;
 
   /// Available pills: positive, zero and negative.
-  static const positivePill = Color(0xFFDDEFEA);
-  static const positiveText = Color(0xFF0A5A4D);
-  static const zeroPill = Color(0xFFECEDEA);
-  static const problemPill = Color(0xFFFBE8DA);
+  final Color positivePill;
+  final Color positiveText;
+  final Color zeroPill;
+  final Color problemPill;
 
   /// Actor badges in Change History. Each also has its own icon.
-  static const mcpPill = Color(0xFFE6E1F5);
-  static const mcpText = Color(0xFF4B3A99);
-  static const bankPill = Color(0xFFE3EBF7);
-  static const bankText = Color(0xFF24508F);
+  final Color mcpPill;
+  final Color mcpText;
+  final Color bankPill;
+  final Color bankText;
 
   /// The border of the orange "depends on" box on Revert conflicts.
-  static const problemBorder = Color(0xFFF3D3BC);
+  final Color problemBorder;
 
   /// The grey "after" summary card on Move money.
-  static const summary = Color(0xFFE7E9E4);
+  final Color summary;
 
-  /// The light teal on the dark hero card: the Assign button and the
+  /// The light accent on the hero card: the Assign button and the
   /// "after this batch" amount.
-  static const heroAccent = Color(0xFF7FD4C1);
-  static const onHeroAccent = Color(0xFF0B2B25);
+  final Color heroAccent;
+  final Color onHeroAccent;
+
+  @override
+  Palette copyWith() => this;
+
+  @override
+  Palette lerp(Palette? other, double t) =>
+      other == null || t < 0.5 ? this : other;
+}
+
+extension PaletteOf on BuildContext {
+  /// The [Palette] of the current theme ([Palette.light] when none is set).
+  Palette get palette => Theme.of(this).extension<Palette>() ?? Palette.light;
 }
 
 const sansFamily = 'IBMPlexSans';
@@ -60,7 +179,7 @@ TextStyle amountStyle({
   color: color,
 );
 
-ThemeData buildTheme() {
+ThemeData buildTheme(Palette palette, Brightness brightness) {
   const pill = StadiumBorder();
   const buttonText = TextStyle(
     fontFamily: sansFamily,
@@ -74,24 +193,34 @@ ThemeData buildTheme() {
 
   return ThemeData(
     useMaterial3: true,
+    brightness: brightness,
+    extensions: [palette],
     fontFamily: sansFamily,
-    scaffoldBackgroundColor: Palette.background,
-    colorScheme: const ColorScheme.light(
-      primary: Palette.teal,
-      onPrimary: Colors.white,
-      surface: Palette.card,
-      onSurface: Palette.ink,
-      error: Palette.problemText,
-    ),
-    textTheme: ThemeData.light().textTheme.apply(
+    scaffoldBackgroundColor: palette.background,
+    colorScheme: brightness == Brightness.dark
+        ? ColorScheme.dark(
+            primary: palette.accent,
+            onPrimary: palette.onAccent,
+            surface: palette.card,
+            onSurface: palette.ink,
+            error: palette.problemText,
+          )
+        : ColorScheme.light(
+            primary: palette.accent,
+            onPrimary: palette.onAccent,
+            surface: palette.card,
+            onSurface: palette.ink,
+            error: palette.problemText,
+          ),
+    textTheme: ThemeData(brightness: brightness).textTheme.apply(
       fontFamily: sansFamily,
-      bodyColor: Palette.ink,
-      displayColor: Palette.ink,
+      bodyColor: palette.ink,
+      displayColor: palette.ink,
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: Palette.teal,
-        foregroundColor: Colors.white,
+        backgroundColor: palette.accent,
+        foregroundColor: palette.onAccent,
         minimumSize: const Size.fromHeight(48),
         shape: pill,
         textStyle: buttonText,
@@ -99,24 +228,24 @@ ThemeData buildTheme() {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        backgroundColor: Palette.card,
-        foregroundColor: Palette.ink,
+        backgroundColor: palette.card,
+        foregroundColor: palette.ink,
         minimumSize: const Size.fromHeight(48),
-        side: const BorderSide(color: Palette.fieldBorder),
+        side: BorderSide(color: palette.fieldBorder),
         shape: pill,
         textStyle: buttonText.copyWith(fontWeight: FontWeight.w500),
       ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Palette.card,
+      fillColor: palette.card,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      enabledBorder: fieldBorder(Palette.fieldBorder),
-      focusedBorder: fieldBorder(Palette.teal),
-      errorBorder: fieldBorder(Palette.problemText),
-      focusedErrorBorder: fieldBorder(Palette.problemText),
-      errorStyle: const TextStyle(color: Palette.problemText, fontSize: 12),
+      enabledBorder: fieldBorder(palette.fieldBorder),
+      focusedBorder: fieldBorder(palette.accent),
+      errorBorder: fieldBorder(palette.problemText),
+      focusedErrorBorder: fieldBorder(palette.problemText),
+      errorStyle: TextStyle(color: palette.problemText, fontSize: 12),
     ),
   );
 }

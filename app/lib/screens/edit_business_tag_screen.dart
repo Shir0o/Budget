@@ -121,7 +121,10 @@ class _EditBusinessTagScreenState extends State<EditBusinessTagScreen> {
                       key: const ValueKey('business-line'),
                       initialValue: _line,
                       isExpanded: true,
-                      style: const TextStyle(fontSize: 15, color: Palette.ink),
+                      style: TextStyle(
+                        fontSize: 15,
+                        color: context.palette.ink,
+                      ),
                       items: [
                         for (final line in scheduleCLines)
                           DropdownMenuItem(

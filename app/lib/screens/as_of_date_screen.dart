@@ -102,8 +102,10 @@ class _AsOfDateScreenState extends State<AsOfDateScreen> {
                                 right: 10,
                               ),
                               decoration: BoxDecoration(
-                                color: Palette.card,
-                                border: Border.all(color: Palette.fieldBorder),
+                                color: context.palette.card,
+                                border: Border.all(
+                                  color: context.palette.fieldBorder,
+                                ),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Row(
@@ -133,10 +135,13 @@ class _AsOfDateScreenState extends State<AsOfDateScreen> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Flexible(
+                      Flexible(
                         child: Text(
                           'Ready to Assign',
-                          style: TextStyle(fontSize: 13, color: Palette.muted),
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: context.palette.muted,
+                          ),
                         ),
                       ),
                       Text(
@@ -155,13 +160,16 @@ class _AsOfDateScreenState extends State<AsOfDateScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.fromLTRB(16, 10, 16, 6),
                         child: _Columns(
                           name: Text('Category'),
                           assigned: Text('Assigned'),
                           available: Text('Available'),
-                          style: TextStyle(fontSize: 12, color: Palette.muted),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.palette.muted,
+                          ),
                         ),
                       ),
                       if (categories.isEmpty)
@@ -173,9 +181,9 @@ class _AsOfDateScreenState extends State<AsOfDateScreen> {
                         Container(
                           constraints: const BoxConstraints(minHeight: 48),
                           padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             border: Border(
-                              top: BorderSide(color: Palette.divider),
+                              top: BorderSide(color: context.palette.divider),
                             ),
                           ),
                           alignment: Alignment.center,
@@ -188,7 +196,7 @@ class _AsOfDateScreenState extends State<AsOfDateScreen> {
                               state.assigned(category.id, month).format(),
                               style: amountStyle(
                                 fontSize: 14,
-                                color: Palette.muted,
+                                color: context.palette.muted,
                               ),
                             ),
                             available: Text(
@@ -204,9 +212,11 @@ class _AsOfDateScreenState extends State<AsOfDateScreen> {
             ),
           ),
           DecoratedBox(
-            decoration: const BoxDecoration(
-              color: Palette.card,
-              border: Border(top: BorderSide(color: Palette.cardBorder)),
+            decoration: BoxDecoration(
+              color: context.palette.card,
+              border: Border(
+                top: BorderSide(color: context.palette.cardBorder),
+              ),
             ),
             child: SafeArea(
               top: false,
@@ -223,9 +233,9 @@ class _AsOfDateScreenState extends State<AsOfDateScreen> {
                     Text(
                       hint,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                         height: 1.4,
                       ),
                     ),
@@ -254,7 +264,7 @@ class _ReadOnlyBar extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: ColoredBox(
-      color: Palette.ink,
+      color: context.palette.hero,
       child: SafeArea(
         bottom: false,
         child: Padding(
@@ -262,13 +272,17 @@ class _ReadOnlyBar extends StatelessWidget {
           child: Row(
             spacing: 10,
             children: [
-              const Icon(Icons.schedule, size: 18, color: Palette.onDarkAccent),
+              Icon(
+                Icons.schedule,
+                size: 18,
+                color: context.palette.onDarkAccent,
+              ),
               Expanded(
                 child: Text.rich(
                   TextSpan(
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 14,
-                      color: Palette.background,
+                      color: context.palette.onHero,
                     ),
                     children: [
                       const TextSpan(text: 'Viewing '),
@@ -284,7 +298,7 @@ class _ReadOnlyBar extends StatelessWidget {
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.onDarkAccent,
+                  foregroundColor: context.palette.onDarkAccent,
                   minimumSize: const Size(44, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   textStyle: const TextStyle(

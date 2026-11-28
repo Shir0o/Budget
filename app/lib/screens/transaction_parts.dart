@@ -189,8 +189,8 @@ class SplitLinesCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     color: left == Money.zero
-                        ? Palette.positiveText
-                        : Palette.problemText,
+                        ? context.palette.positiveText
+                        : context.palette.problemText,
                   ),
                 ),
               ],
@@ -207,20 +207,20 @@ class SplitLinesCard extends StatelessWidget {
             onTap: onAdd,
             child: Container(
               constraints: const BoxConstraints(minHeight: 48),
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: Palette.divider)),
+              decoration: BoxDecoration(
+                border: Border(top: BorderSide(color: context.palette.divider)),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 spacing: 6,
                 children: [
-                  Icon(Icons.add, size: 16, color: Palette.teal),
+                  Icon(Icons.add, size: 16, color: context.palette.accent),
                   Text(
                     'Add line',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Palette.teal,
+                      color: context.palette.accent,
                     ),
                   ),
                 ],
@@ -253,8 +253,8 @@ class _LineRow extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Palette.divider)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,8 +269,8 @@ class _LineRow extends StatelessWidget {
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                       color: line.category == null
-                          ? Palette.problemText
-                          : Palette.ink,
+                          ? context.palette.problemText
+                          : context.palette.ink,
                     ),
                   ),
                 ),
@@ -287,37 +287,37 @@ class _LineRow extends StatelessWidget {
                 switch (business) {
                   Business(:final tag) when tag.isNotEmpty => _Tag(
                     'Business · $tag',
-                    background: Palette.ink,
-                    foreground: Palette.background,
+                    background: context.palette.ink,
+                    foreground: context.palette.background,
                   ),
-                  Personal() => const _Tag(
+                  Personal() => _Tag(
                     'Personal',
-                    background: Palette.zeroPill,
-                    foreground: Palette.inkSoft,
+                    background: context.palette.zeroPill,
+                    foreground: context.palette.inkSoft,
                   ),
-                  _ => const _Tag(
+                  _ => _Tag(
                     'No business status',
-                    background: Palette.problemPill,
-                    foreground: Palette.problemText,
+                    background: context.palette.problemPill,
+                    foreground: context.palette.problemText,
                   ),
                 },
                 line.complete
-                    ? const _Tag(
+                    ? _Tag(
                         'Reviewed',
-                        background: Palette.positivePill,
-                        foreground: Palette.positiveText,
+                        background: context.palette.positivePill,
+                        foreground: context.palette.positiveText,
                       )
-                    : const _Tag(
+                    : _Tag(
                         'Unreviewed',
-                        background: Palette.problemPill,
-                        foreground: Palette.problemText,
+                        background: context.palette.problemPill,
+                        foreground: context.palette.problemText,
                       ),
               ],
             ),
             if (line.memo.isNotEmpty)
               Text(
                 'Memo: ${line.memo}',
-                style: const TextStyle(fontSize: 12, color: Palette.muted),
+                style: TextStyle(fontSize: 12, color: context.palette.muted),
               ),
           ],
         ),
@@ -514,9 +514,9 @@ class _LineEditorState extends State<_LineEditor> {
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                 error,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Palette.problemText,
+                  color: context.palette.problemText,
                 ),
               ),
             ),
@@ -531,9 +531,9 @@ class _LineEditorState extends State<_LineEditor> {
                 hintText: 'Optional',
                 errorText: _memoError,
                 helperText: _memoError == null ? accountNumberMessage : null,
-                helperStyle: const TextStyle(
+                helperStyle: TextStyle(
                   fontSize: 12,
-                  color: Palette.muted,
+                  color: context.palette.muted,
                 ),
               ),
             ),
@@ -545,7 +545,7 @@ class _LineEditorState extends State<_LineEditor> {
               onPressed: () => Navigator.of(context).pop((line: null)),
               style: TextButton.styleFrom(
                 minimumSize: const Size.fromHeight(44),
-                foregroundColor: Palette.problemText,
+                foregroundColor: context.palette.problemText,
               ),
               child: const Text('Remove line'),
             ),

@@ -507,9 +507,9 @@ class _Toolbar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     height: 60,
     padding: const EdgeInsets.symmetric(horizontal: 16),
-    decoration: const BoxDecoration(
-      color: Palette.card,
-      border: Border(bottom: BorderSide(color: Palette.cardBorder)),
+    decoration: BoxDecoration(
+      color: context.palette.card,
+      border: Border(bottom: BorderSide(color: context.palette.cardBorder)),
     ),
     // The search field gives up width first, so the toolbar still fits just
     // above the desktop breakpoint.
@@ -545,7 +545,7 @@ class _Toolbar extends StatelessWidget {
             onPressed: onSettings,
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
-            color: Palette.inkSoft,
+            color: context.palette.inkSoft,
             iconSize: 22,
             constraints: const BoxConstraints.tightFor(width: 40, height: 40),
           ),
@@ -681,7 +681,10 @@ class _SearchResult extends StatelessWidget {
                       account,
                       if (needsReview) 'To review',
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.muted,
+                    ),
                   ),
                 ],
               ),
@@ -705,7 +708,7 @@ class _SearchNote extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
     child: Text(
       text,
-      style: const TextStyle(fontSize: 13, color: Palette.muted),
+      style: TextStyle(fontSize: 13, color: context.palette.muted),
     ),
   );
 }
@@ -755,9 +758,9 @@ class _Sidebar extends StatelessWidget {
     return Container(
       key: const ValueKey('sidebar'),
       width: 240,
-      decoration: const BoxDecoration(
-        color: Palette.card,
-        border: Border(right: BorderSide(color: Palette.cardBorder)),
+      decoration: BoxDecoration(
+        color: context.palette.card,
+        border: Border(right: BorderSide(color: context.palette.cardBorder)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -802,13 +805,15 @@ class _Sidebar extends StatelessWidget {
           ),
           Container(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Palette.cardBorder)),
+            decoration: BoxDecoration(
+              border: Border(
+                top: BorderSide(color: context.palette.cardBorder),
+              ),
             ),
             child: Text(
               sync,
               key: const ValueKey('sync-status'),
-              style: const TextStyle(fontSize: 11, color: Palette.muted),
+              style: TextStyle(fontSize: 11, color: context.palette.muted),
             ),
           ),
         ],
@@ -847,7 +852,7 @@ class _SectionRow extends StatelessWidget {
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: selected ? Palette.zeroPill : null,
+          color: selected ? context.palette.zeroPill : null,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
@@ -856,7 +861,7 @@ class _SectionRow extends StatelessWidget {
             Icon(
               section.icon,
               size: 18,
-              color: selected ? Palette.ink : Palette.muted,
+              color: selected ? context.palette.ink : context.palette.muted,
             ),
             Expanded(
               child: Text(
@@ -864,7 +869,7 @@ class _SectionRow extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: Palette.ink,
+                  color: context.palette.ink,
                 ),
               ),
             ),
@@ -875,7 +880,7 @@ class _SectionRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: Palette.problemText,
+                  color: context.palette.problemText,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 // The pill grows with the text scale, so the count has to
@@ -887,7 +892,7 @@ class _SectionRow extends StatelessWidget {
                     style: amountStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: Colors.white,
+                      color: context.palette.card,
                     ),
                   ),
                 ),
@@ -930,10 +935,10 @@ class _AccountGroup extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 0.88,
-                    color: Palette.muted,
+                    color: context.palette.muted,
                   ),
                 ),
               ),
@@ -944,7 +949,7 @@ class _AccountGroup extends StatelessWidget {
                   style: amountStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
-                    color: Palette.muted,
+                    color: context.palette.muted,
                   ),
                 ),
             ],
@@ -992,14 +997,16 @@ class _AccountRow extends StatelessWidget {
               account.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: Palette.inkSoft),
+              style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
             ),
           ),
           Text(
             balance.format(),
             style: amountStyle(
               fontSize: 12,
-              color: problem ? Palette.problemText : Palette.ink,
+              color: problem
+                  ? context.palette.problemText
+                  : context.palette.ink,
             ),
           ),
         ],
@@ -1023,13 +1030,13 @@ class _AddAccountRow extends StatelessWidget {
       child: Row(
         spacing: 10,
         children: [
-          const Icon(Icons.add, size: 16, color: Palette.teal),
-          const Text(
+          Icon(Icons.add, size: 16, color: context.palette.accent),
+          Text(
             'Add account',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: Palette.teal,
+              color: context.palette.accent,
             ),
           ),
         ],

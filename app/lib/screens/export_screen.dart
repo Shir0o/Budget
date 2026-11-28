@@ -108,8 +108,8 @@ class _ExportScreenState extends State<ExportScreen> {
                 children: [
                   Container(
                     decoration: BoxDecoration(
-                      color: Palette.card,
-                      border: Border.all(color: Palette.cardBorder),
+                      color: context.palette.card,
+                      border: Border.all(color: context.palette.cardBorder),
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Column(
@@ -207,7 +207,7 @@ class _ExportRow extends StatelessWidget {
     decoration: BoxDecoration(
       border: first
           ? null
-          : const Border(top: BorderSide(color: Palette.divider)),
+          : Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       spacing: 12,
@@ -262,8 +262,8 @@ class _ChipButton extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Palette.card,
-              border: Border.all(color: Palette.fieldBorder),
+              color: context.palette.card,
+              border: Border.all(color: context.palette.fieldBorder),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(label, style: const TextStyle(fontSize: 13)),

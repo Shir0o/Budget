@@ -81,7 +81,7 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   Expanded(
                     child: Text(
@@ -159,10 +159,10 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
                                   style: const TextStyle(fontSize: 14),
                                 ),
                               ),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right,
                                 size: 18,
-                                color: Palette.muted,
+                                color: context.palette.muted,
                               ),
                             ],
                           ),
@@ -180,9 +180,11 @@ class _ReconcileScreenState extends State<ReconcileScreen> {
               ),
             ),
             Container(
-              decoration: const BoxDecoration(
-                color: Palette.card,
-                border: Border(top: BorderSide(color: Palette.cardBorder)),
+              decoration: BoxDecoration(
+                color: context.palette.card,
+                border: Border(
+                  top: BorderSide(color: context.palette.cardBorder),
+                ),
               ),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: Column(
@@ -226,12 +228,12 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = problem ? Palette.problemText : null;
+    final color = problem ? context.palette.problemText : null;
     return Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: problem ? Palette.problemPill : null,
+        color: problem ? context.palette.problemPill : null,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(

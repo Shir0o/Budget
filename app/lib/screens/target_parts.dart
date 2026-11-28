@@ -187,9 +187,9 @@ class TargetSection extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              const Text(
+              Text(
                 'Automation',
-                style: TextStyle(fontSize: 13, color: Palette.muted),
+                style: TextStyle(fontSize: 13, color: context.palette.muted),
               ),
               Segmented<AutomationMode>(
                 options: const [
@@ -246,8 +246,8 @@ class _Progress extends StatelessWidget {
           child: LinearProgressIndicator(
             value: fraction,
             minHeight: 6,
-            backgroundColor: Palette.divider,
-            color: Palette.teal,
+            backgroundColor: context.palette.divider,
+            color: context.palette.accent,
           ),
         ),
         Text(
@@ -259,8 +259,8 @@ class _Progress extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             color: underfunded.isPositive
-                ? Palette.problemText
-                : Palette.positiveText,
+                ? context.palette.problemText
+                : context.palette.positiveText,
           ),
         ),
       ],

@@ -53,7 +53,7 @@ class _PossibleMatchScreenState extends State<PossibleMatchScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   const Expanded(
                     child: Text(
@@ -67,9 +67,9 @@ class _PossibleMatchScreenState extends State<PossibleMatchScreen> {
                   if (matches.length > 1)
                     Text(
                       '${matches.length} waiting',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                 ],
@@ -80,7 +80,7 @@ class _PossibleMatchScreenState extends State<PossibleMatchScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   if (matches.isEmpty)
-                    const CardBox(
+                    CardBox(
                       padding: EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,7 +97,7 @@ class _PossibleMatchScreenState extends State<PossibleMatchScreen> {
                             'Every bank charge has been sorted out.',
                             style: TextStyle(
                               fontSize: 14,
-                              color: Palette.muted,
+                              color: context.palette.muted,
                             ),
                           ),
                         ],
@@ -172,7 +172,7 @@ class _MatchCard extends StatelessWidget {
             detail: '${formatDay(match.date)} · $account',
             amount: match.amount,
           ),
-          const Divider(height: 1, color: Palette.divider),
+          Divider(height: 1, color: context.palette.divider),
           _Side(
             label: 'You entered',
             payee: transaction.payee.isEmpty ? 'No payee' : transaction.payee,
@@ -225,10 +225,10 @@ class _Side extends StatelessWidget {
     children: [
       Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
-          color: Palette.muted,
+          color: context.palette.muted,
         ),
       ),
       Row(
@@ -249,7 +249,7 @@ class _Side extends StatelessWidget {
                 ),
                 Text(
                   detail,
-                  style: const TextStyle(fontSize: 13, color: Palette.muted),
+                  style: TextStyle(fontSize: 13, color: context.palette.muted),
                 ),
               ],
             ),

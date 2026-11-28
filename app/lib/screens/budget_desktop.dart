@@ -41,8 +41,8 @@ class ReadyToAssignCard extends StatelessWidget {
       final button = FilledButton(
         onPressed: onAssign,
         style: FilledButton.styleFrom(
-          backgroundColor: Palette.heroAccent,
-          foregroundColor: Palette.onHeroAccent,
+          backgroundColor: context.palette.heroAccent,
+          foregroundColor: context.palette.onHeroAccent,
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 20),
         ),
@@ -51,7 +51,7 @@ class ReadyToAssignCard extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
         decoration: BoxDecoration(
-          color: Palette.ink,
+          color: context.palette.hero,
           borderRadius: BorderRadius.circular(16),
         ),
         child: stacked
@@ -59,7 +59,7 @@ class ReadyToAssignCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 12,
                 children: [
-                  _amount(),
+                  _amount(context),
                   Align(alignment: Alignment.centerRight, child: button),
                 ],
               )
@@ -67,7 +67,7 @@ class ReadyToAssignCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 spacing: 12,
                 children: [
-                  Expanded(child: _amount()),
+                  Expanded(child: _amount(context)),
                   button,
                 ],
               ),
@@ -75,19 +75,19 @@ class ReadyToAssignCard extends StatelessWidget {
     },
   );
 
-  Widget _amount() {
+  Widget _amount(BuildContext context) {
     final month = this.month;
     final overspending = this.overspending;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 4,
       children: [
-        const Text(
+        Text(
           'READY TO ASSIGN',
           style: TextStyle(
             fontSize: 12,
             letterSpacing: 0.96,
-            color: Palette.heroLabel,
+            color: context.palette.heroLabel,
           ),
         ),
         FittedBox(
@@ -100,18 +100,18 @@ class ReadyToAssignCard extends StatelessWidget {
               fontSize: 34,
               fontWeight: FontWeight.w600,
               color: amount.isNegative
-                  ? Palette.problemOnDark
-                  : Palette.background,
+                  ? context.palette.problemOnDark
+                  : context.palette.onHero,
             ).copyWith(letterSpacing: -0.68),
           ),
         ),
         if (amount.isNegative)
-          const Text(
+          Text(
             'Over-assigned',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: Palette.problemOnDark,
+              color: context.palette.problemOnDark,
             ),
           ),
         if (month != null && overspending != null && overspending.isPositive)
@@ -119,10 +119,10 @@ class ReadyToAssignCard extends StatelessWidget {
             '${overspending.formatDollars()} of Overspending comes out of '
             '${monthName(month.next)}’s Ready to Assign',
             key: const ValueKey('rta-overspending'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
-              color: Palette.problemOnDark,
+              color: context.palette.problemOnDark,
             ),
           ),
       ],
@@ -352,15 +352,15 @@ class _CategoryTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(
+    final label = TextStyle(
       fontSize: 11,
       letterSpacing: 0.88,
-      color: Palette.muted,
+      color: context.palette.muted,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(12, 6, 12, 6),
           child: Row(
             children: [
@@ -396,8 +396,8 @@ class _CategoryTable extends StatelessWidget {
           Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: Palette.card,
-              border: Border.all(color: Palette.cardBorder),
+              color: context.palette.card,
+              border: Border.all(color: context.palette.cardBorder),
               borderRadius: BorderRadius.circular(14),
             ),
             child: Material(
@@ -486,10 +486,10 @@ class _GroupTotals extends StatelessWidget {
         Expanded(
           child: Text(
             name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Palette.muted,
+              color: context.palette.muted,
             ),
           ),
         ),
@@ -501,7 +501,7 @@ class _GroupTotals extends StatelessWidget {
             style: amountStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Palette.inkSoft,
+              color: context.palette.inkSoft,
             ),
           ),
         ),
@@ -513,7 +513,7 @@ class _GroupTotals extends StatelessWidget {
             style: amountStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Palette.inkSoft,
+              color: context.palette.inkSoft,
             ),
           ),
         ),
@@ -554,8 +554,8 @@ class _CategoryTableRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? Palette.zeroPill : null,
-          border: const Border(top: BorderSide(color: Palette.divider)),
+          color: selected ? context.palette.zeroPill : null,
+          border: Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -575,7 +575,10 @@ class _CategoryTableRow extends StatelessWidget {
                   child: Text(
                     state.assigned(category.id, month).format(),
                     textAlign: TextAlign.right,
-                    style: amountStyle(fontSize: 13, color: Palette.muted),
+                    style: amountStyle(
+                      fontSize: 13,
+                      color: context.palette.muted,
+                    ),
                   ),
                 ),
                 SizedBox(
@@ -583,7 +586,10 @@ class _CategoryTableRow extends StatelessWidget {
                   child: Text(
                     state.activity(category.id, month).format(),
                     textAlign: TextAlign.right,
-                    style: amountStyle(fontSize: 13, color: Palette.inkSoft),
+                    style: amountStyle(
+                      fontSize: 13,
+                      color: context.palette.inkSoft,
+                    ),
                   ),
                 ),
                 SizedBox(
@@ -600,7 +606,9 @@ class _CategoryTableRow extends StatelessWidget {
               key: ValueKey('status-${category.id}'),
               style: TextStyle(
                 fontSize: 12,
-                color: problem ? Palette.problemText : Palette.muted,
+                color: problem
+                    ? context.palette.problemText
+                    : context.palette.muted,
               ),
             ),
           ],
@@ -680,7 +688,7 @@ class _CategoryPanel extends StatelessWidget {
                     onPressed: onClose,
                     tooltip: 'Close panel',
                     icon: const Icon(Icons.close, size: 20),
-                    color: Palette.muted,
+                    color: context.palette.muted,
                     constraints: const BoxConstraints.tightFor(
                       width: 40,
                       height: 40,
@@ -691,15 +699,15 @@ class _CategoryPanel extends StatelessWidget {
               Text(
                 '${state.categoryGroup(category.groupId)?.name} · '
                 '${formatMonth(month)}',
-                style: const TextStyle(fontSize: 12, color: Palette.muted),
+                style: TextStyle(fontSize: 12, color: context.palette.muted),
               ),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 'AVAILABLE',
                 style: TextStyle(
                   fontSize: 11,
                   letterSpacing: 0.88,
-                  color: Palette.muted,
+                  color: context.palette.muted,
                 ),
               ),
               Text(
@@ -709,10 +717,10 @@ class _CategoryPanel extends StatelessWidget {
                   fontSize: 30,
                   fontWeight: FontWeight.w600,
                   color: available.isNegative
-                      ? Palette.problemText
+                      ? context.palette.problemText
                       : available.isPositive
-                      ? Palette.positiveText
-                      : Palette.ink,
+                      ? context.palette.positiveText
+                      : context.palette.ink,
                 ).copyWith(letterSpacing: -0.6),
               ),
             ],
@@ -773,8 +781,8 @@ class _PanelActivityRow extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 48),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: Palette.divider)),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       children: [
@@ -785,7 +793,7 @@ class _PanelActivityRow extends StatelessWidget {
               Text(payee, style: const TextStyle(fontSize: 14)),
               Text(
                 detail,
-                style: const TextStyle(fontSize: 12, color: Palette.muted),
+                style: TextStyle(fontSize: 12, color: context.palette.muted),
               ),
             ],
           ),

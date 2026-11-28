@@ -261,11 +261,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SettingsCard(section: section),
                     const SizedBox(height: 12),
                   ],
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.symmetric(horizontal: 4),
                     child: Text(
                       'No telemetry. Your data stays on your devices.',
-                      style: TextStyle(fontSize: 12, color: Palette.muted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.palette.muted,
+                      ),
                     ),
                   ),
                 ],

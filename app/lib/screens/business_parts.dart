@@ -44,10 +44,10 @@ class BusinessYearPicker extends StatelessWidget {
         value: year,
         underline: const SizedBox.shrink(),
         borderRadius: BorderRadius.circular(12),
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: sansFamily,
           fontSize: 15,
-          color: Palette.ink,
+          color: context.palette.ink,
         ),
         items: [
           for (final year in years)

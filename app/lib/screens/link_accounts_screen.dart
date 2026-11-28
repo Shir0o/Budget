@@ -146,9 +146,9 @@ class _LinkAccountsScreenState extends State<LinkAccountsScreen> {
                         if (account.institution.isNotEmpty) account.institution,
                         account.balance.formatDollars(),
                       ].join(' · '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ],
@@ -157,7 +157,10 @@ class _LinkAccountsScreenState extends State<LinkAccountsScreen> {
               if (account.transactions.isNotEmpty)
                 Text(
                   '${account.transactions.length} new',
-                  style: amountStyle(fontSize: 12, color: Palette.muted),
+                  style: amountStyle(
+                    fontSize: 12,
+                    color: context.palette.muted,
+                  ),
                 ),
             ],
           ),
@@ -259,7 +262,7 @@ class _Choice extends StatelessWidget {
             style: const TextStyle(fontSize: 15),
           ),
         ),
-        const Icon(Icons.keyboard_arrow_down, size: 18, color: Palette.ink),
+        Icon(Icons.keyboard_arrow_down, size: 18, color: context.palette.ink),
       ],
     ),
   );

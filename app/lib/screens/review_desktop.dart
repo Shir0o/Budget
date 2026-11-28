@@ -289,7 +289,7 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
               ? '$count ${count == 1 ? 'line' : 'lines'}'
               : '$count to review',
           key: const ValueKey('review-count'),
-          style: const TextStyle(fontSize: 13, color: Palette.muted),
+          style: TextStyle(fontSize: 13, color: context.palette.muted),
         ),
         const Spacer(),
         if (_state.proposedTransfers.length case final transfers
@@ -343,11 +343,11 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
     key: const ValueKey('review-list'),
     padding: EdgeInsets.zero,
     child: rows.isEmpty
-        ? const Padding(
+        ? Padding(
             padding: EdgeInsets.all(18),
             child: Text(
               'Nothing to review.',
-              style: TextStyle(fontSize: 14, color: Palette.muted),
+              style: TextStyle(fontSize: 14, color: context.palette.muted),
             ),
           )
         : ListView.builder(
@@ -362,7 +362,7 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
           ),
   );
 
-  Widget _caughtUp() => const CardBox(
+  Widget _caughtUp() => CardBox(
     padding: EdgeInsets.all(18),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,7 +374,7 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
         ),
         Text(
           'Every line has been reviewed.',
-          style: TextStyle(fontSize: 14, color: Palette.muted),
+          style: TextStyle(fontSize: 14, color: context.palette.muted),
         ),
       ],
     ),
@@ -424,9 +424,9 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                           'line ${transaction.lines.indexOf(line) + 1} '
                               'of ${transaction.lines.length}',
                       ].join(' · '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ],
@@ -455,8 +455,8 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                   side: BorderSide(
                     color: _category == null
-                        ? Palette.problemText
-                        : Palette.fieldBorder,
+                        ? context.palette.problemText
+                        : context.palette.fieldBorder,
                     width: _category == null ? 1.5 : 1,
                   ),
                   shape: RoundedRectangleBorder(
@@ -474,8 +474,8 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                           fontSize: 15,
                           fontWeight: FontWeight.w400,
                           color: _category == null
-                              ? Palette.muted
-                              : Palette.ink,
+                              ? context.palette.muted
+                              : context.palette.ink,
                         ),
                       ),
                     ),
@@ -509,9 +509,9 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                     helperText:
                         'Deductible gifts are capped at \$25 per '
                         'recipient each tax year.',
-                    helperStyle: const TextStyle(
+                    helperStyle: TextStyle(
                       fontSize: 12,
-                      color: Palette.muted,
+                      color: context.palette.muted,
                     ),
                   ),
                 ),
@@ -536,7 +536,7 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                     onPressed: () => _openSplit(row),
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 48),
-                      foregroundColor: Palette.teal,
+                      foregroundColor: context.palette.accent,
                       textStyle: const TextStyle(
                         fontFamily: sansFamily,
                         fontSize: 13,
@@ -573,7 +573,10 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                   'Add who received the gift to finish this line',
               },
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12, color: Palette.problemText),
+              style: TextStyle(
+                fontSize: 12,
+                color: context.palette.problemText,
+              ),
             ),
         ],
       ),
@@ -583,25 +586,25 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
   Widget _bankNote(String note) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     decoration: BoxDecoration(
-      color: Palette.problemPill,
+      color: context.palette.problemPill,
       borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
       children: [
-        const Icon(
+        Icon(
           Icons.change_circle_outlined,
           size: 18,
-          color: Palette.problemText,
+          color: context.palette.problemText,
         ),
         Expanded(
           child: Text(
             note,
             key: const ValueKey('review-bank-note'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Palette.problemText,
+              color: context.palette.problemText,
               height: 1.35,
             ),
           ),
@@ -614,15 +617,15 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
     key: const ValueKey('review-possible-match'),
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     decoration: BoxDecoration(
-      color: Palette.problemPill,
-      border: Border.all(color: Palette.problemBorder),
+      color: context.palette.problemPill,
+      border: Border.all(color: context.palette.problemBorder),
       borderRadius: BorderRadius.circular(14),
     ),
     child: Row(
       spacing: 10,
       children: [
-        const Icon(Icons.compare_arrows, size: 20, color: Palette.bankText),
-        const Expanded(
+        Icon(Icons.compare_arrows, size: 20, color: context.palette.bankText),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 2,
@@ -633,7 +636,7 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
               ),
               Text(
                 'A bank charge looks like this line.',
-                style: TextStyle(fontSize: 13, color: Palette.inkSoft),
+                style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
               ),
             ],
           ),
@@ -660,18 +663,18 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
       children: [
         Row(
           spacing: 8,
-          children: const [
+          children: [
             Icon(
               Icons.check_circle_outline,
               size: 18,
-              color: Palette.positiveText,
+              color: context.palette.positiveText,
             ),
             Text(
               'Reviewed',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Palette.positiveText,
+                color: context.palette.positiveText,
               ),
             ),
           ],
@@ -732,8 +735,8 @@ class _ListRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 62),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? Palette.zeroPill : null,
-          border: const Border(top: BorderSide(color: Palette.divider)),
+          color: selected ? context.palette.zeroPill : null,
+          border: Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Row(
           spacing: 10,
@@ -757,7 +760,10 @@ class _ListRow extends StatelessWidget {
                     '${state.account(transaction.accountId)?.name ?? ''}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.muted,
+                    ),
                   ),
                 ],
               ),
@@ -771,14 +777,20 @@ class _ListRow extends StatelessWidget {
                   style: amountStyle(fontSize: 13),
                 ),
                 if (row.pending)
-                  const Text(
+                  Text(
                     'Possible match',
-                    style: TextStyle(fontSize: 11, color: Palette.bankText),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.palette.bankText,
+                    ),
                   )
                 else if (row.line.reviewed)
-                  const Text(
+                  Text(
                     'Reviewed',
-                    style: TextStyle(fontSize: 11, color: Palette.positiveText),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: context.palette.positiveText,
+                    ),
                   ),
               ],
             ),
@@ -805,7 +817,7 @@ class _ReadOnlyRow extends StatelessWidget {
         width: 150,
         child: Text(
           label,
-          style: const TextStyle(fontSize: 13, color: Palette.muted),
+          style: TextStyle(fontSize: 13, color: context.palette.muted),
         ),
       ),
       Expanded(child: Text(value, style: const TextStyle(fontSize: 14))),
@@ -952,7 +964,10 @@ class _SplitSheetState extends State<_SplitSheet> {
             Text(
               error,
               key: const ValueKey('split-error'),
-              style: const TextStyle(fontSize: 13, color: Palette.problemText),
+              style: TextStyle(
+                fontSize: 13,
+                color: context.palette.problemText,
+              ),
             ),
           Row(
             spacing: 8,

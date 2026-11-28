@@ -145,7 +145,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   Expanded(
                     child: Column(
@@ -154,9 +154,9 @@ class _CategoryScreenState extends State<CategoryScreen> {
                         Text(
                           '${state.categoryGroup(category.groupId)?.name} · '
                           '${formatMonth(month)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: Palette.muted,
+                            color: context.palette.muted,
                           ),
                         ),
                         Text(
@@ -171,7 +171,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                   ),
                   PopupMenuButton<VoidCallback>(
                     tooltip: 'Category options',
-                    icon: const Icon(Icons.more_vert, color: Palette.muted),
+                    icon: Icon(Icons.more_vert, color: context.palette.muted),
                     onSelected: (action) => action(),
                     itemBuilder: (_) => [
                       PopupMenuItem(
@@ -201,12 +201,12 @@ class _CategoryScreenState extends State<CategoryScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           spacing: 2,
                           children: [
-                            const Text(
+                            Text(
                               'AVAILABLE',
                               style: TextStyle(
                                 fontSize: 12,
                                 letterSpacing: 0.96,
-                                color: Palette.muted,
+                                color: context.palette.muted,
                               ),
                             ),
                             Text(
@@ -215,10 +215,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                 fontSize: 36,
                                 fontWeight: FontWeight.w600,
                                 color: available.isNegative
-                                    ? Palette.problemText
+                                    ? context.palette.problemText
                                     : available.isPositive
-                                    ? Palette.positiveText
-                                    : Palette.ink,
+                                    ? context.palette.positiveText
+                                    : context.palette.ink,
                               ).copyWith(letterSpacing: -0.72),
                             ),
                           ],
@@ -250,8 +250,8 @@ class _CategoryScreenState extends State<CategoryScreen> {
                             final assign = FilledButton(
                               onPressed: _assign,
                               style: FilledButton.styleFrom(
-                                backgroundColor: Palette.ink,
-                                foregroundColor: Palette.background,
+                                backgroundColor: context.palette.ink,
+                                foregroundColor: context.palette.background,
                                 minimumSize: const Size.fromHeight(48),
                               ),
                               child: const Text('Assign'),
@@ -345,7 +345,7 @@ class _Breakdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(fontSize: 14, color: Palette.muted);
+    final label = TextStyle(fontSize: 14, color: context.palette.muted);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
@@ -360,8 +360,8 @@ class _Breakdown extends StatelessWidget {
           ),
         Container(
           padding: const EdgeInsets.only(top: 8),
-          decoration: const BoxDecoration(
-            border: Border(top: BorderSide(color: Palette.cardBorder)),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: context.palette.cardBorder)),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -397,8 +397,8 @@ class _ActivityRow extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 52),
     padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: Palette.divider)),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       children: [
@@ -409,7 +409,7 @@ class _ActivityRow extends StatelessWidget {
               Text(payee, style: const TextStyle(fontSize: 15)),
               Text(
                 detail,
-                style: const TextStyle(fontSize: 12, color: Palette.muted),
+                style: TextStyle(fontSize: 12, color: context.palette.muted),
               ),
             ],
           ),
@@ -431,7 +431,7 @@ Future<void> showAssignSheet(
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Palette.card,
+  backgroundColor: context.palette.card,
   builder: (_) => _AssignSheet(
     engine: engine,
     categoryId: categoryId,

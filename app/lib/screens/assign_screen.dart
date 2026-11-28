@@ -153,7 +153,11 @@ class _AssignScreenState extends State<AssignScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.close, size: 22, color: Palette.ink),
+                    icon: Icon(
+                      Icons.close,
+                      size: 22,
+                      color: context.palette.ink,
+                    ),
                   ),
                   Text(
                     'Assign · ${monthName(month)}',
@@ -225,10 +229,12 @@ class _AssignScreenState extends State<AssignScreen> {
                         else
                           Container(
                             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                            decoration: const BoxDecoration(
+                            decoration: BoxDecoration(
                               color: Color(0xFFF7F8F5),
                               border: Border(
-                                top: BorderSide(color: Palette.cardBorder),
+                                top: BorderSide(
+                                  color: context.palette.cardBorder,
+                                ),
                               ),
                             ),
                             child: Row(
@@ -259,19 +265,19 @@ class _AssignScreenState extends State<AssignScreen> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       decoration: BoxDecoration(
-                        color: Palette.problemPill,
+                        color: context.palette.problemPill,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 10,
                         children: [
-                          const Text(
+                          Text(
                             'Not covered by this batch',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Palette.problemText,
+                              color: context.palette.problemText,
                             ),
                           ),
                           ...uncovered,
@@ -291,9 +297,11 @@ class _AssignScreenState extends State<AssignScreen> {
               ),
             ),
             Container(
-              decoration: const BoxDecoration(
-                color: Palette.card,
-                border: Border(top: BorderSide(color: Palette.cardBorder)),
+              decoration: BoxDecoration(
+                color: context.palette.card,
+                border: Border(
+                  top: BorderSide(color: context.palette.cardBorder),
+                ),
               ),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: Column(
@@ -326,10 +334,13 @@ class _AssignScreenState extends State<AssignScreen> {
                       ),
                     ],
                   ),
-                  const Text(
+                  Text(
                     'Saved to Change History as yours',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.muted,
+                    ),
                   ),
                 ],
               ),
@@ -391,7 +402,7 @@ class _Hero extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
     decoration: BoxDecoration(
-      color: Palette.ink,
+      color: context.palette.hero,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
@@ -401,12 +412,12 @@ class _Hero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 2,
           children: [
-            const Text(
+            Text(
               'READY TO ASSIGN',
               style: TextStyle(
                 fontSize: 12,
                 letterSpacing: 0.96,
-                color: Palette.heroLabel,
+                color: context.palette.heroLabel,
               ),
             ),
             Text(
@@ -416,8 +427,8 @@ class _Hero extends StatelessWidget {
                 fontSize: 26,
                 fontWeight: FontWeight.w600,
                 color: readyToAssign.isNegative
-                    ? Palette.problemOnDark
-                    : Palette.background,
+                    ? context.palette.problemOnDark
+                    : context.palette.onHero,
               ),
             ),
           ],
@@ -426,9 +437,9 @@ class _Hero extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           spacing: 2,
           children: [
-            const Text(
+            Text(
               'After this batch',
-              style: TextStyle(fontSize: 12, color: Palette.heroLabel),
+              style: TextStyle(fontSize: 12, color: context.palette.heroLabel),
             ),
             Text(
               after.formatDollars(),
@@ -437,8 +448,8 @@ class _Hero extends StatelessWidget {
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
                 color: after.isNegative
-                    ? Palette.problemOnDark
-                    : Palette.heroAccent,
+                    ? context.palette.problemOnDark
+                    : context.palette.heroAccent,
               ),
             ),
           ],
@@ -473,8 +484,8 @@ class _LineRow extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 56),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Palette.divider)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Row(
           spacing: 12,
@@ -482,7 +493,7 @@ class _LineRow extends StatelessWidget {
             Checkbox(
               value: checked,
               onChanged: (value) => onChanged(value ?? false),
-              activeColor: Palette.teal,
+              activeColor: context.palette.accent,
             ),
             Expanded(
               child: Column(
@@ -493,7 +504,9 @@ class _LineRow extends StatelessWidget {
                     detail,
                     style: TextStyle(
                       fontSize: 12,
-                      color: partial ? Palette.problemText : Palette.muted,
+                      color: partial
+                          ? context.palette.problemText
+                          : context.palette.muted,
                     ),
                   ),
                 ],
@@ -531,7 +544,10 @@ class _Uncovered extends StatelessWidget {
             Text(name, style: const TextStyle(fontSize: 14)),
             Text(
               detail,
-              style: const TextStyle(fontSize: 12, color: Palette.problemText),
+              style: TextStyle(
+                fontSize: 12,
+                color: context.palette.problemText,
+              ),
             ),
           ],
         ),
@@ -541,7 +557,7 @@ class _Uncovered extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 14),
-          foregroundColor: Palette.problemText,
+          foregroundColor: context.palette.problemText,
           side: const BorderSide(color: Color(0xFFA84B0C)),
           textStyle: const TextStyle(
             fontFamily: sansFamily,

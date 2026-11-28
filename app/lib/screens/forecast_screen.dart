@@ -41,12 +41,12 @@ class ForecastScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: 2,
                       children: [
-                        const Text(
+                        Text(
                           'STARTING BALANCE',
                           style: TextStyle(
                             fontSize: 12,
                             letterSpacing: 0.96,
-                            color: Palette.muted,
+                            color: context.palette.muted,
                           ),
                         ),
                         Text(
@@ -55,8 +55,8 @@ class ForecastScreen extends StatelessWidget {
                             fontSize: 30,
                             fontWeight: FontWeight.w600,
                             color: forecast.startingBalance.isNegative
-                                ? Palette.problemText
-                                : Palette.ink,
+                                ? context.palette.problemText
+                                : context.palette.ink,
                           ).copyWith(letterSpacing: -0.6),
                         ),
                         const Hint(
@@ -72,7 +72,7 @@ class ForecastScreen extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       decoration: BoxDecoration(
-                        color: Palette.problemPill,
+                        color: context.palette.problemPill,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
@@ -81,10 +81,10 @@ class ForecastScreen extends StatelessWidget {
                                   'its scheduled bills.'
                             : '${short.length} months cannot cover their '
                                   'scheduled bills.',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: Palette.problemText,
+                          color: context.palette.problemText,
                         ),
                       ),
                     ),
@@ -95,7 +95,7 @@ class ForecastScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Padding(
+                        Padding(
                           padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
                           child: Row(
                             children: [
@@ -105,7 +105,7 @@ class ForecastScreen extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 11,
                                     letterSpacing: 0.88,
-                                    color: Palette.muted,
+                                    color: context.palette.muted,
                                   ),
                                 ),
                               ),
@@ -117,7 +117,7 @@ class ForecastScreen extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 11,
                                     letterSpacing: 0.88,
-                                    color: Palette.muted,
+                                    color: context.palette.muted,
                                   ),
                                 ),
                               ),
@@ -169,8 +169,8 @@ class _MonthRow extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 60),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Palette.divider)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -185,7 +185,7 @@ class _MonthRow extends StatelessWidget {
                 ),
                 Text(
                   spending,
-                  style: const TextStyle(fontSize: 12, color: Palette.muted),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
                 ),
                 if (categories.isNotEmpty)
                   Text(
@@ -193,15 +193,18 @@ class _MonthRow extends StatelessWidget {
                       for (final (name, amount) in categories)
                         '$name ${amount.format()}',
                     ].join(' · '),
-                    style: const TextStyle(fontSize: 12, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.muted,
+                    ),
                   ),
                 if (short)
                   Text(
                     'Short by ${Money(month.balance.cents.abs()).format()}',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
-                      color: Palette.problemText,
+                      color: context.palette.problemText,
                     ),
                   ),
               ],

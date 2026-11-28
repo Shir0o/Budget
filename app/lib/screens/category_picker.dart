@@ -17,7 +17,7 @@ Future<String?> showCategoryPicker(
 }) => showModalBottomSheet<String>(
   context: context,
   isScrollControlled: true,
-  backgroundColor: Palette.card,
+  backgroundColor: context.palette.card,
   builder: (_) => _CategoryPicker(
     state: state,
     month: month,
@@ -69,11 +69,11 @@ class _CategoryPickerState extends State<_CategoryPicker> {
       padding: const EdgeInsets.only(top: 12),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           letterSpacing: 0.72,
-          color: Palette.muted,
+          color: context.palette.muted,
         ),
       ),
     );
@@ -88,8 +88,8 @@ class _CategoryPickerState extends State<_CategoryPicker> {
       onTap: () => Navigator.of(context).pop(id),
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
-        decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Palette.divider)),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: context.palette.divider)),
         ),
         child: Row(
           children: [
@@ -98,14 +98,14 @@ class _CategoryPickerState extends State<_CategoryPicker> {
                 name,
                 style: TextStyle(
                   fontSize: 15,
-                  color: primary ? Palette.teal : Palette.ink,
+                  color: primary ? context.palette.accent : context.palette.ink,
                   fontWeight: primary ? FontWeight.w500 : FontWeight.w400,
                 ),
               ),
             ),
             Text(
               amount.format(),
-              style: amountStyle(fontSize: 13, color: Palette.muted),
+              style: amountStyle(fontSize: 13, color: context.palette.muted),
             ),
           ],
         ),

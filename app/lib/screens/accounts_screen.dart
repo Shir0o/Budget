@@ -145,7 +145,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
                         ),
                         tooltip: 'Settings',
                         icon: const Icon(Icons.settings_outlined),
-                        color: Palette.inkSoft,
+                        color: context.palette.inkSoft,
                         iconSize: 22,
                         constraints: const BoxConstraints.tightFor(
                           width: 44,
@@ -163,12 +163,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
                           style: amountStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
-                            color: Palette.ink,
+                            color: context.palette.ink,
                           ),
                         ),
                       ],
                     ),
-                    style: const TextStyle(fontSize: 13, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.palette.muted,
+                    ),
                   ),
                 ],
               ),
@@ -223,16 +226,16 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(
+    final style = TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w600,
-      color: Palette.muted,
+      color: context.palette.muted,
     );
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: Palette.card,
-        border: Border.all(color: Palette.cardBorder),
+        color: context.palette.card,
+        border: Border.all(color: context.palette.cardBorder),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Material(
@@ -255,7 +258,7 @@ class _Section extends StatelessWidget {
                     style: amountStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: Palette.muted,
+                      color: context.palette.muted,
                     ),
                   ),
                 ],
@@ -295,8 +298,8 @@ class _AccountRow extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Palette.divider)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -310,7 +313,9 @@ class _AccountRow extends StatelessWidget {
                   detail.text,
                   style: TextStyle(
                     fontSize: 12,
-                    color: detail.problem ? Palette.problemText : Palette.muted,
+                    color: detail.problem
+                        ? context.palette.problemText
+                        : context.palette.muted,
                   ),
                 ),
                 if (discrepancy case final found?)
@@ -351,17 +356,17 @@ class _DiscrepancyBadge extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 32),
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
-          color: Palette.problemPill,
+          color: context.palette.problemPill,
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           spacing: 6,
           children: [
-            const Icon(
+            Icon(
               Icons.sync_problem,
               size: 14,
-              color: Palette.problemText,
+              color: context.palette.problemText,
             ),
             Flexible(
               child: Text(
@@ -371,14 +376,14 @@ class _DiscrepancyBadge extends StatelessWidget {
                 style: amountStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Palette.problemText,
+                  color: context.palette.problemText,
                 ),
               ),
             ),
-            const Icon(
+            Icon(
               Icons.chevron_right,
               size: 14,
-              color: Palette.problemText,
+              color: context.palette.problemText,
             ),
           ],
         ),

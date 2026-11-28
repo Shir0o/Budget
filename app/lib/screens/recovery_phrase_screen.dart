@@ -160,15 +160,15 @@ class _Words extends StatelessWidget {
           child: Text(
             '${index + 1}',
             textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 12, color: Palette.muted),
+            style: TextStyle(fontSize: 12, color: context.palette.muted),
           ),
         ),
         Text(
           words[index],
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'IBMPlexMono',
             fontSize: 14,
-            color: Palette.ink,
+            color: context.palette.ink,
           ),
         ),
       ],

@@ -56,7 +56,7 @@ class _PossibleTransferScreenState extends State<PossibleTransferScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   const Expanded(
                     child: Text(
@@ -70,9 +70,9 @@ class _PossibleTransferScreenState extends State<PossibleTransferScreen> {
                   if (proposals.length > 1)
                     Text(
                       '${proposals.length} waiting',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                 ],
@@ -83,11 +83,14 @@ class _PossibleTransferScreenState extends State<PossibleTransferScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
                   if (proposals.isEmpty)
-                    const CardBox(
+                    CardBox(
                       padding: EdgeInsets.all(18),
                       child: Text(
                         'No bank lines look like a transfer.',
-                        style: TextStyle(fontSize: 14, color: Palette.muted),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: context.palette.muted,
+                        ),
                       ),
                     )
                   else
@@ -105,7 +108,7 @@ class _PossibleTransferScreenState extends State<PossibleTransferScreen> {
                               label: 'Left',
                               transaction: proposal.outflow,
                             ),
-                            const Divider(height: 1, color: Palette.divider),
+                            Divider(height: 1, color: context.palette.divider),
                             TransferSide(
                               state: _state,
                               label: 'Arrived',
@@ -161,10 +164,10 @@ class TransferSide extends StatelessWidget {
       children: [
         Text(
           '$label · $account',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Palette.muted,
+            color: context.palette.muted,
           ),
         ),
         Row(
@@ -185,7 +188,10 @@ class TransferSide extends StatelessWidget {
                   ),
                   Text(
                     formatDay(transaction.date),
-                    style: const TextStyle(fontSize: 13, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.palette.muted,
+                    ),
                   ),
                 ],
               ),
@@ -227,7 +233,7 @@ class PossibleTransfersLink extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              const Icon(Icons.swap_horiz, size: 20, color: Palette.bankText),
+              Icon(Icons.swap_horiz, size: 20, color: context.palette.bankText),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,14 +248,17 @@ class PossibleTransfersLink extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'Two bank lines look like one transfer',
-                      style: TextStyle(fontSize: 12, color: Palette.muted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.palette.muted,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 18, color: Palette.muted),
+              Icon(Icons.chevron_right, size: 18, color: context.palette.muted),
             ],
           ),
         ),
@@ -270,7 +279,7 @@ Future<bool> pickTransferPartner(
   final picked = await showModalBottomSheet<Transaction>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Palette.card,
+    backgroundColor: context.palette.card,
     builder: (context) => SafeArea(
       child: ListView(
         shrinkWrap: true,
@@ -284,9 +293,9 @@ Future<bool> pickTransferPartner(
           const Hint('Pick the other side, in another account.'),
           const SizedBox(height: 8),
           if (partners.isEmpty)
-            const Text(
+            Text(
               'No line in another account has the opposite amount.',
-              style: TextStyle(fontSize: 14, color: Palette.muted),
+              style: TextStyle(fontSize: 14, color: context.palette.muted),
             ),
           for (final partner in partners)
             InkWell(

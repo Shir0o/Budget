@@ -105,7 +105,7 @@ class _MoveMoneyScreenState extends State<MoveMoneyScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   const Text(
                     'Move money',
@@ -124,7 +124,7 @@ class _MoveMoneyScreenState extends State<MoveMoneyScreen> {
                       children: [
                         _EndRow(
                           label: 'From',
-                          name: Text(_name(from), style: _endName),
+                          name: Text(_name(from), style: _endName(context)),
                           amount: fromAvailable,
                         ),
                         _EndRow(
@@ -142,7 +142,7 @@ class _MoveMoneyScreenState extends State<MoveMoneyScreen> {
                                     to == null
                                         ? 'Choose a Category'
                                         : _name(to),
-                                    style: _endName,
+                                    style: _endName(context),
                                   ),
                                   const Icon(Icons.expand_more, size: 18),
                                 ],
@@ -201,7 +201,7 @@ class _MoveMoneyScreenState extends State<MoveMoneyScreen> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       decoration: BoxDecoration(
-                        color: Palette.summary,
+                        color: context.palette.summary,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Column(
@@ -242,9 +242,11 @@ class _MoveMoneyScreenState extends State<MoveMoneyScreen> {
               ),
             ),
             Container(
-              decoration: const BoxDecoration(
-                color: Palette.card,
-                border: Border(top: BorderSide(color: Palette.cardBorder)),
+              decoration: BoxDecoration(
+                color: context.palette.card,
+                border: Border(
+                  top: BorderSide(color: context.palette.cardBorder),
+                ),
               ),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: FilledButton(
@@ -259,10 +261,10 @@ class _MoveMoneyScreenState extends State<MoveMoneyScreen> {
   }
 }
 
-const _endName = TextStyle(
+TextStyle _endName(BuildContext context) => TextStyle(
   fontSize: 16,
   fontWeight: FontWeight.w500,
-  color: Palette.ink,
+  color: context.palette.ink,
 );
 
 class _EndRow extends StatelessWidget {
@@ -286,7 +288,7 @@ class _EndRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       decoration: BoxDecoration(
         border: divided
-            ? const Border(top: BorderSide(color: Palette.divider))
+            ? Border(top: BorderSide(color: context.palette.divider))
             : null,
       ),
       child: Row(
@@ -303,7 +305,7 @@ class _EndRow extends StatelessWidget {
               amount.format(),
               style: amountStyle(
                 fontSize: 15,
-                color: amount.isNegative ? Palette.problemText : null,
+                color: amount.isNegative ? context.palette.problemText : null,
               ),
             ),
         ],

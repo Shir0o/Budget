@@ -112,10 +112,10 @@ class _MatchNamesScreenState extends State<MatchNamesScreen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
             title.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Palette.muted,
+              color: context.palette.muted,
               letterSpacing: 0.72,
             ),
           ),
@@ -126,7 +126,7 @@ class _MatchNamesScreenState extends State<MatchNamesScreen> {
             decoration: BoxDecoration(
               border: i == 0
                   ? null
-                  : const Border(top: BorderSide(color: Palette.divider)),
+                  : Border(top: BorderSide(color: context.palette.divider)),
             ),
             child: Row(
               spacing: 12,
@@ -142,7 +142,7 @@ class _MatchNamesScreenState extends State<MatchNamesScreen> {
                   value,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
-                  style: const TextStyle(fontSize: 13, color: Palette.muted),
+                  style: TextStyle(fontSize: 13, color: context.palette.muted),
                 ),
               ],
             ),

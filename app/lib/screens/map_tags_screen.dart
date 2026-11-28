@@ -118,14 +118,14 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: Palette.problemPill,
+                        color: context.palette.problemPill,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Text(
                         _error,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Palette.problemText,
+                          color: context.palette.problemText,
                           height: 1.4,
                         ),
                       ),
@@ -188,10 +188,10 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
           padding: const EdgeInsets.only(bottom: 4),
           child: Text(
             title.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Palette.muted,
+              color: context.palette.muted,
               letterSpacing: 0.72,
             ),
           ),
@@ -202,7 +202,7 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
             decoration: BoxDecoration(
               border: i == 0
                   ? null
-                  : const Border(top: BorderSide(color: Palette.divider)),
+                  : Border(top: BorderSide(color: context.palette.divider)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,9 +220,9 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
                     ),
                     Text(
                       '${mapping.count}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ],
@@ -231,8 +231,8 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   constraints: const BoxConstraints(minHeight: 44),
                   decoration: BoxDecoration(
-                    color: Palette.card,
-                    border: Border.all(color: Palette.fieldBorder),
+                    color: context.palette.card,
+                    border: Border.all(color: context.palette.fieldBorder),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: DropdownButtonHideUnderline(
@@ -303,7 +303,7 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
             decoration: BoxDecoration(
               border: i == 0
                   ? null
-                  : const Border(top: BorderSide(color: Palette.divider)),
+                  : Border(top: BorderSide(color: context.palette.divider)),
             ),
             child: Row(
               spacing: 12,
@@ -322,8 +322,8 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     color: label == 'Balances' && report.balancesMatch
-                        ? Palette.teal
-                        : Palette.muted,
+                        ? context.palette.accent
+                        : context.palette.muted,
                   ),
                 ),
               ],
@@ -336,7 +336,7 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
   Widget _warnings(List<String> warnings) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     decoration: BoxDecoration(
-      color: Palette.summary,
+      color: context.palette.summary,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
@@ -346,9 +346,9 @@ class _MapTagsScreenState extends State<MapTagsScreen> {
         for (final warning in warnings)
           Text(
             warning,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Palette.inkSoft,
+              color: context.palette.inkSoft,
               height: 1.4,
             ),
           ),

@@ -45,7 +45,7 @@ class _RedactScreenState extends State<RedactScreen> {
               TextButton(
                 onPressed: () => Navigator.of(context).pop(true),
                 style: TextButton.styleFrom(
-                  foregroundColor: Palette.problemText,
+                  foregroundColor: context.palette.problemText,
                 ),
                 child: const Text('Redact'),
               ),
@@ -91,7 +91,7 @@ class _RedactScreenState extends State<RedactScreen> {
                     width: 44,
                     height: 44,
                   ),
-                  icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                  icon: Icon(Icons.chevron_left, color: context.palette.ink),
                 ),
                 const Expanded(
                   child: Text(
@@ -111,10 +111,10 @@ class _RedactScreenState extends State<RedactScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 10,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.lock_outline,
                         size: 18,
-                        color: Palette.problemText,
+                        color: context.palette.problemText,
                       ),
                       Expanded(
                         child: Text(
@@ -122,10 +122,10 @@ class _RedactScreenState extends State<RedactScreen> {
                           'stored by mistake. The value becomes '
                           '$redactedValue in every past change and on your '
                           'other devices. It can’t be undone.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             height: 1.4,
-                            color: Palette.problemText,
+                            color: context.palette.problemText,
                           ),
                         ),
                       ),
@@ -165,8 +165,8 @@ class _RedactScreenState extends State<RedactScreen> {
             child: FilledButton(
               onPressed: _chosen == null ? null : _redact,
               style: FilledButton.styleFrom(
-                backgroundColor: Palette.ink,
-                foregroundColor: Palette.background,
+                backgroundColor: context.palette.ink,
+                foregroundColor: context.palette.background,
                 minimumSize: const Size(0, 48),
               ),
               child: const Text('Redact field'),
@@ -210,7 +210,9 @@ class _CandidateRow extends StatelessWidget {
                     ? Icons.radio_button_checked
                     : Icons.radio_button_unchecked,
                 size: 20,
-                color: selected ? Palette.teal : Palette.muted,
+                color: selected
+                    ? context.palette.accent
+                    : context.palette.muted,
               ),
               Expanded(
                 child: Column(
@@ -219,10 +221,10 @@ class _CandidateRow extends StatelessWidget {
                   children: [
                     Text(
                       candidate.label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
-                        color: Palette.inkSoft,
+                        color: context.palette.inkSoft,
                       ),
                     ),
                     Text(

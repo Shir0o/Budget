@@ -141,9 +141,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           ),
                         ],
                       ),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                 ],
@@ -168,7 +168,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               const SizedBox(height: 12),
             ],
             if (item == null)
-              const CardBox(
+              CardBox(
                 padding: EdgeInsets.all(18),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -183,7 +183,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     ),
                     Text(
                       'Every line has been reviewed.',
-                      style: TextStyle(fontSize: 14, color: Palette.muted),
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.palette.muted,
+                      ),
                     ),
                   ],
                 ),
@@ -247,9 +250,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                           'line ${transaction.lines.indexOf(item.line) + 1} '
                               'of ${transaction.lines.length}',
                       ].join(' · '),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ],
@@ -278,25 +281,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: Palette.problemPill,
+                color: context.palette.problemPill,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 8,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.change_circle_outlined,
                     size: 18,
-                    color: Palette.problemText,
+                    color: context.palette.problemText,
                   ),
                   Expanded(
                     child: Text(
                       note,
                       key: const ValueKey('review-bank-note'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.problemText,
+                        color: context.palette.problemText,
                         height: 1.35,
                       ),
                     ),
@@ -322,8 +325,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 side: BorderSide(
                   color: _category == null
-                      ? Palette.problemText
-                      : Palette.fieldBorder,
+                      ? context.palette.problemText
+                      : context.palette.fieldBorder,
                   width: _category == null ? 1.5 : 1,
                 ),
                 shape: RoundedRectangleBorder(
@@ -340,7 +343,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w400,
-                        color: _category == null ? Palette.muted : Palette.ink,
+                        color: _category == null
+                            ? context.palette.muted
+                            : context.palette.ink,
                       ),
                     ),
                   ),
@@ -381,9 +386,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       'Add who received the gift to finish this line',
                   },
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Palette.problemText,
+                    color: context.palette.problemText,
                   ),
                 ),
             ],
@@ -437,7 +442,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   onPressed: () => setState(() => _allTags = true),
                   style: TextButton.styleFrom(
                     minimumSize: const Size(0, 44),
-                    foregroundColor: Palette.teal,
+                    foregroundColor: context.palette.accent,
                     textStyle: const TextStyle(
                       fontFamily: sansFamily,
                       fontSize: 13,
@@ -461,7 +466,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   ),
                 ],
               ),
-              style: const TextStyle(fontSize: 12, color: Palette.muted),
+              style: TextStyle(fontSize: 12, color: context.palette.muted),
             ),
           if (tag == giftsTag)
             LabeledField(
@@ -477,9 +482,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
                   helperText:
                       'Deductible gifts are capped at \$25 per '
                       'recipient each tax year.',
-                  helperStyle: const TextStyle(
+                  helperStyle: TextStyle(
                     fontSize: 12,
-                    color: Palette.muted,
+                    color: context.palette.muted,
                   ),
                 ),
               ),
@@ -525,7 +530,7 @@ class _HintChip extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
           children: [
-            const Icon(Icons.history, size: 16, color: Palette.muted),
+            Icon(Icons.history, size: 16, color: context.palette.muted),
             Flexible(child: Text(label, style: const TextStyle(fontSize: 13))),
           ],
         ),
@@ -547,14 +552,14 @@ class _UpNext extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Text(
             'Up next',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w600,
-              color: Palette.muted,
+              color: context.palette.muted,
             ),
           ),
         ),
@@ -562,8 +567,8 @@ class _UpNext extends StatelessWidget {
           Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Palette.divider)),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: context.palette.divider)),
             ),
             child: Row(
               children: [
@@ -580,9 +585,9 @@ class _UpNext extends StatelessWidget {
                       Text(
                         '${formatDay(item.transaction.date)} · '
                         '${state.account(item.transaction.accountId)?.name ?? ''}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Palette.muted,
+                          color: context.palette.muted,
                         ),
                       ),
                     ],
@@ -623,10 +628,10 @@ class _PossibleMatches extends StatelessWidget {
           child: Row(
             spacing: 12,
             children: [
-              const Icon(
+              Icon(
                 Icons.compare_arrows,
                 size: 20,
-                color: Palette.bankText,
+                color: context.palette.bankText,
               ),
               Expanded(
                 child: Column(
@@ -642,14 +647,17 @@ class _PossibleMatches extends StatelessWidget {
                         fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const Text(
+                    Text(
                       'A bank charge looks like one of your lines',
-                      style: TextStyle(fontSize: 12, color: Palette.muted),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: context.palette.muted,
+                      ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right, size: 18, color: Palette.muted),
+              Icon(Icons.chevron_right, size: 18, color: context.palette.muted),
             ],
           ),
         ),
@@ -670,7 +678,7 @@ class _NeedsAttention extends StatelessWidget {
     key: const ValueKey('review-needs-attention'),
     padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
     decoration: BoxDecoration(
-      color: Palette.problemPill,
+      color: context.palette.problemPill,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
@@ -680,19 +688,19 @@ class _NeedsAttention extends StatelessWidget {
         Row(
           spacing: 8,
           children: [
-            const Icon(
+            Icon(
               Icons.report_outlined,
               size: 18,
-              color: Palette.problemText,
+              color: context.palette.problemText,
             ),
             Text(
               items.length == 1
                   ? 'Needs attention'
                   : '${items.length} need attention',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
-                color: Palette.problemText,
+                color: context.palette.problemText,
               ),
             ),
           ],
@@ -700,9 +708,9 @@ class _NeedsAttention extends StatelessWidget {
         for (final item in items)
           Text(
             item.message,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Palette.problemText,
+              color: context.palette.problemText,
               height: 1.4,
             ),
           ),
