@@ -273,11 +273,15 @@ jobs:
           SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
         run: |
           set -euo pipefail
-          if ! printf '%s' "$SPARKLE_PUBLIC_ED_KEY" | grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
-            echo "::error::SPARKLE_PUBLIC_ED_KEY doesn't look like a Sparkle public key (44 base64 characters)."
+          # Accept the key alone or pasted with the Info.plist lines that
+          # generate_keys prints around it.
+          key=$(printf '%s' "$SPARKLE_PUBLIC_ED_KEY" \
+            | grep -Eo '[A-Za-z0-9+/]{43}=' | head -n 1 || true)
+          if [ -z "$key" ]; then
+            echo "::error::SPARKLE_PUBLIC_ED_KEY doesn't hold a Sparkle public key (44 base64 characters). Set it with: gh variable set SPARKLE_PUBLIC_ED_KEY --body \"\$(./bin/generate_keys -p)\""
             exit 1
           fi
-          printf 'SPARKLE_PUBLIC_ED_KEY = %s\n' "$SPARKLE_PUBLIC_ED_KEY" \
+          printf 'SPARKLE_PUBLIC_ED_KEY = %s\n' "$key" \
             > app/macos/Runner/Configs/Updates.xcconfig
 
       # Google sign-in for Drive sync (docs/setup/google-drive-sign-in.md).
