@@ -22,5 +22,12 @@
     // the Worker linked to it after that, so no account id lives in git.
     { "binding": "OAUTH_KV" }
   ],
-  "observability": { "enabled": true }
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": { "enabled": false }
+  }
 }
