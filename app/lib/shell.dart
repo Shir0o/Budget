@@ -15,6 +15,7 @@ import 'screens/new_transaction_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'services.dart';
+import 'sync.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -32,7 +33,8 @@ class DesktopShell extends StatefulWidget {
   State<DesktopShell> createState() => _DesktopShellState();
 }
 
-class _DesktopShellState extends State<DesktopShell> {
+class _DesktopShellState extends State<DesktopShell>
+    with WidgetsBindingObserver {
   /// The content area's Navigator: what a section and the screens it opens
   /// run in.
   final _contentKey = GlobalKey<NavigatorState>();
@@ -64,6 +66,24 @@ class _DesktopShellState extends State<DesktopShell> {
     // frame compares the state object it replayed: a new one means a change.
     _watchNextFrame();
     HardwareKeyboard.instance.addHandler(_onKey);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Coming back to the app syncs when the last sync is a while ago, so the
+  /// cloud MCP server's queued edits apply without a trip to Settings.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncIfDue();
+  }
+
+  Future<void> _syncIfDue() async {
+    final engine = _library?.current;
+    if (engine == null || !mounted) return;
+    final run = await syncIfDue(
+      engine: engine,
+      services: AppServicesScope.of(context),
+    );
+    if (run != null && mounted) await _readBooks();
   }
 
   void _watchNextFrame() {
@@ -77,6 +97,7 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
+    WidgetsBinding.instance.removeObserver(this);
     // A window that another one replaced leaves the menu bar to it.
     if (_commands?.run == _run) _commands!.run = null;
     _searchFocus.dispose();
@@ -93,7 +114,7 @@ class _DesktopShellState extends State<DesktopShell> {
     }
     if (_booksRead) return;
     _booksRead = true;
-    _readBooks();
+    _readBooks().then((_) => _syncIfDue());
   }
 
   /// A context inside the content area, for the flows the window itself opens.

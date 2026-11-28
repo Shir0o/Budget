@@ -1,25 +1,25 @@
 # Cloud MCP server
 
-A Cloudflare Worker that lets AI apps (Claude on the web, phone or desktop, or any MCP client) read your budget from anywhere, and in read-write mode make the few safe changes listed below. It joins your encrypted Google Drive sync as one more device, `cloud-mcp`, and keeps no copy of the budget between calls. Why it works this way: [ADR 0004](../docs/adr/0004-cloud-mcp-server.md).
+A Cloudflare Worker that lets AI apps (Claude on the web, phone or desktop, or any MCP client) read your budget from anywhere, and in read-write mode make the few safe changes listed below. It reads compact, encrypted summaries that your phone or Mac leave in Google Drive after each sync, and saves each change you ask for as an encrypted request that the app applies the next time it syncs. It keeps no copy of the budget between calls. Why it works this way: [ADR 0004](../docs/adr/0004-cloud-mcp-server.md).
 
 > **Before you start:** the server reads what your phone or Mac has synced to Drive, so Drive sync has to be running in the app first. The Worker's Google client must live in the **same Google Cloud project** as the app's, because each project gets its own hidden app folder.
 
 ## What it can do
 
 - **Read:** every read tool of [ticket 13](../docs/wayfinder/tickets/13-mcp-tools-redaction.md), with the same redaction of card and account numbers.
-- **Write (only with `MCP_MODE=read-write`):** by default `suggest_review` (fills a line's Category and Personal/Business; the line stays Unreviewed until you confirm it in the app), `update_transaction` (payee, date, memo, cleared) and `revert_change` (undoes a change made through MCP). Change `MCP_WRITE_TOOLS` to offer fewer, or other tools from ticket 13.
+- **Write (only with `MCP_MODE=read-write`):** each change is saved as a request and answers `pending`; the phone or Mac applies it the next time the app opens or syncs (a Mac leaves it to the phone for 10 minutes when both sync), and `list_requests` shows which are pending, applied or refused. By default `suggest_review` (fills a line's Category and Personal/Business; the line stays Unreviewed until you confirm it in the app), `update_transaction` (payee, date, memo, cleared) and `revert_change` (undoes a change made through MCP). Change `MCP_WRITE_TOOLS` to offer fewer, or other tools from ticket 13.
 - **Retag a Reviewed line:** `retag_line` changes a line's Personal or Business status and Business Tag (and a gift's recipient) when you ask for it in an AI chat, for example to move a meal from Other business expense to Meals. The line stays Reviewed and keeps its Category. It's in the `MCP_WRITE_TOOLS` this repo ships; take it out to turn it off.
 - **Split a line:** `split_line` splits one line into two or more parts when you ask for it in an AI chat, for example a gift for two people, each part with its own amount, Personal or Business status and recipient. The parts keep the line's Category, and a Reviewed line's parts stay Reviewed. It's in the `MCP_WRITE_TOOLS` this repo ships; take it out to turn it off.
 - **Clear an old import from Review (opt-in):** add `mark_imported_reviewed` to `MCP_WRITE_TOOLS` to let an AI app mark Reviewed, as one change you can revert, the Unreviewed lines an Actual import brought in before imports arrived Reviewed. It only touches imported lines that already have a Category and Personal or Business (and a recipient for a gift). Take it out of the list again once you've used it.
 - **Never:** delete anything, mark a line Reviewed that you entered, bank sync fetched or an AI app added, or touch sync, keys or bank connections.
 
-Every change shows in the app's Change History as `Cloud · mcp:<client name>` and can be reverted there.
+Every change shows in the app's Change History as `mcp:<client name>`, on the device that applied it, and can be reverted there.
 
 ## Costs and limits
 
-- **Workers Paid** (US$5 a month at the time of writing) is needed: each call replays the whole history, which takes about 1.5 s of CPU for a made-up budget of 10,000 transactions and about 3 s for a write. The free plan allows 10 ms.
-- A Worker has 128 MB of memory, and each call replays the whole budget into it. A write uploads only the new change instead of reading Drive a second time, so it needs little more memory than a read. An AI app should still send writes one at a time.
-- Answers are as fresh as the last sync from your phone or Mac.
+- **Workers Free is enough.** A read opens the summary index and the one or two summary files it needs (4 to 8 Drive requests with the Google token refresh), and a change uploads one request (4). Free allows 50 outbound requests and 10 ms of CPU a call. With a made-up budget of 5,000 transactions, warm calls took 2 to 10 ms of CPU in testing; the first call after the Worker starts takes about 100 ms while its code compiles.
+- **Answers are as fresh as the last sync** from your phone or Mac, which now also runs when the app opens or comes back after 5 minutes. Each answer carries `asOf`, when the summaries were made. A search with a payee, memo or amount filter looks through the newest 300 transactions in the range and says so when there may be more.
+- **Changes wait for the app.** Open it (with Encrypted sync on) to apply what an AI app asked for.
 
 ## Set up
 
@@ -52,7 +52,7 @@ You need Node 20 or newer and the Dart SDK (the build compiles the budget logic 
 
 ## Daily order-email check (optional)
 
-Once a day at 15:00 UTC the Worker can look in your Gmail for new order confirmations from Amazon, Walmart and AliExpress, read each order's number, items and total with plain code (no AI), and leave them as offers in a sealed file in its own Drive folder. Under *Settings › Store item names* the app matches them to bank lines by store, amount and date, and nothing changes until you tap *Add item names* or *Split by item*. It reads the last 3 days each time; set `"ORDER_EMAIL_DAYS"` under `vars` (1 to 30) to look further back. Newer Amazon emails name only the items' departments, so those orders show as, say, "Toys & Games, Books".
+Once a day at 15:00 UTC the Worker can look in your Gmail for new order confirmations from Amazon, Walmart and AliExpress, read each order's number, items and total with plain code (no AI), and leave them as offers in a sealed file in its own Drive folder. Under *Settings › Store item names* the app matches them to bank lines by store, amount and date, and nothing changes until you tap *Add item names* or *Split by item*. It reads the newest 20 matching emails from the last 3 days each time (so a run stays under Free's 50 requests), cut down to their text before the budget code reads them; set `"ORDER_EMAIL_DAYS"` under `vars` (1 to 30) to look further back. Newer Amazon emails name only the items' departments, so those orders show as, say, "Toys & Games, Books".
 
 To turn it on:
 
@@ -80,6 +80,6 @@ Set `"MCP_MODE": "read-write"` in `wrangler.jsonc` and deploy. AI apps you appro
 
 ```sh
 npm run check   # TypeScript
-npm run smoke   # builds the Dart code and runs the tools against a fake Drive with made-up data
+npm run smoke   # builds the Dart code and runs the tools against a fake Drive with made-up data (Node 22.6 or newer)
 npm run dev     # local Worker; put the secrets in mcp/.dev.vars (ignored by git)
 ```

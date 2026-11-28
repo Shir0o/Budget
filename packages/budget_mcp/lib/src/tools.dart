@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:budget_core/budget_core.dart';
 
+import 'book.dart';
 import 'budgets.dart';
 import 'page.dart';
 
+part 'tools_views.dart';
 part 'tools_writes.dart';
 
 /// One tool call: its name and arguments, as a client sent them.
@@ -674,24 +676,23 @@ final class BudgetTools {
     return {
       'budgetId': budget.id,
       ..._pageMeta(page),
-      'lines': [
-        for (final item in page.items)
-          {
-            'transactionId': item.transaction.id,
-            'lineId': item.line.id,
-            'date': item.transaction.date.toIso(),
-            'payee': item.transaction.payee,
-            'account': _accountName(state, item.transaction.accountId),
-            'amountCents': item.line.amount.cents,
-            'needs': reviewNeed(
-              category: item.line.category,
-              business: item.line.business,
-              recipient: item.line.recipient,
-            )?.name,
-          },
-      ],
+      'lines': [for (final item in page.items) _reviewItemJson(state, item)],
     };
   }
+
+  Map<String, Object?> _reviewItemJson(BudgetState state, ReviewItem item) => {
+    'transactionId': item.transaction.id,
+    'lineId': item.line.id,
+    'date': item.transaction.date.toIso(),
+    'payee': item.transaction.payee,
+    'account': _accountName(state, item.transaction.accountId),
+    'amountCents': item.line.amount.cents,
+    'needs': reviewNeed(
+      category: item.line.category,
+      business: item.line.business,
+      recipient: item.line.recipient,
+    )?.name,
+  };
 
   Map<String, Object?> _targets(
     BudgetState state,
@@ -766,6 +767,25 @@ final class BudgetTools {
       page: request.integer('page') ?? 1,
       limit: request.integer('limit') ?? defaultPageSize,
     );
+    final summary = _businessSummary(budget, year, report);
+    return {
+      for (final entry in summary.entries)
+        if (entry.key != 'warnings' && entry.key != 'footer')
+          entry.key: entry.value,
+      ..._pageMeta(page),
+      'lines': [for (final line in page.items) _businessLineJson(line)],
+      'warnings': summary['warnings'],
+      'footer': summary['footer'],
+    };
+  }
+
+  /// The report's totals, rows, warnings and footer: everything but its
+  /// lines.
+  Map<String, Object?> _businessSummary(
+    McpBudget budget,
+    int year,
+    BusinessReport report,
+  ) {
     return {
       'budgetId': budget.id,
       'year': year,
@@ -782,27 +802,24 @@ final class BudgetTools {
             'deductibleCents': row.deductible.cents,
           },
       ],
-      ..._pageMeta(page),
-      'lines': [
-        for (final line in page.items)
-          {
-            'date': line.transaction.date.toIso(),
-            'payee': line.transaction.payee,
-            'account': redactAccountName(line.account),
-            'amountCents': line.line.amount.cents,
-            'grossCents': line.gross.cents,
-            'deductibleCents': line.deductible.cents,
-            'tag': line.tag.name,
-            'recipient': line.line.recipient,
-            'reviewed': line.line.reviewed,
-          },
-      ],
       'warnings': [
         for (final warning in report.warnings) _warning(warning, year),
       ],
       'footer': businessReportFooter,
     };
   }
+
+  Map<String, Object?> _businessLineJson(BusinessLine line) => {
+    'date': line.transaction.date.toIso(),
+    'payee': line.transaction.payee,
+    'account': redactAccountName(line.account),
+    'amountCents': line.line.amount.cents,
+    'grossCents': line.gross.cents,
+    'deductibleCents': line.deductible.cents,
+    'tag': line.tag.name,
+    'recipient': line.line.recipient,
+    'reviewed': line.line.reviewed,
+  };
 
   String _warning(BusinessWarning warning, int year) => switch (warning) {
     UnreviewedLines(:final count) =>
@@ -839,28 +856,27 @@ final class BudgetTools {
     return {
       'budgetId': budget.id,
       ..._pageMeta(page),
-      'entries': [
-        for (final entry in page.items)
-          {
-            'groupId': entry.groupId,
-            'time': entry.time.toIso8601String(),
-            'actor': entry.actor.value,
-            'by': entry.by?.value,
-            'summary': entry.summary,
-            'revertedBy': entry.revertedBy,
-            'changes': [
-              for (final change in entry.changes)
-                {
-                  'label': change.label,
-                  'before': change.before,
-                  'after': change.after,
-                  'note': change.note,
-                },
-            ],
-          },
-      ],
+      'entries': [for (final entry in page.items) _historyEntryJson(entry)],
     };
   }
+
+  Map<String, Object?> _historyEntryJson(HistoryEntry entry) => {
+    'groupId': entry.groupId,
+    'time': entry.time.toIso8601String(),
+    'actor': entry.actor.value,
+    'by': entry.by?.value,
+    'summary': entry.summary,
+    'revertedBy': entry.revertedBy,
+    'changes': [
+      for (final change in entry.changes)
+        {
+          'label': change.label,
+          'before': change.before,
+          'after': change.after,
+          'note': change.note,
+        },
+    ],
+  };
 
   Map<String, Object?> _pageMeta(Page<Object?> page) => {
     'page': page.page,

@@ -45,15 +45,25 @@ abstract final class SealedFile {
     required String name,
     required Map<String, Object?> body,
     required BudgetKey key,
+  }) => sealBytes(name: name, bytes: utf8.encode(jsonEncode(body)), key: key);
+
+  /// Seals [bytes] as they are, such as a compressed body.
+  static Future<Uint8List> sealBytes({
+    required String name,
+    required List<int> bytes,
+    required BudgetKey key,
   }) async {
     final header = Uint8List.fromList([..._magic, _version]);
     final box = await _cipher.encrypt(
-      utf8.encode(jsonEncode(body)),
+      bytes,
       secretKey: SecretKey(key.bytes),
       nonce: _nonce(),
       aad: [...header, ...utf8.encode(name)],
     );
-    return Uint8List.fromList([...header, ...box.concatenation(nonce: true)]);
+    final sealed = box.concatenation(nonce: true);
+    return Uint8List(header.length + sealed.length)
+      ..setAll(0, header)
+      ..setAll(header.length, sealed);
   }
 
   /// Throws [SyncException] if [file] isn't a sync file, was altered, was
@@ -63,19 +73,28 @@ abstract final class SealedFile {
     required Uint8List file,
     required BudgetKey key,
   }) async {
+    final clear = await openBytes(name: name, file: file, key: key);
+    return (jsonDecode(utf8.decode(clear)) as Map).cast<String, Object?>();
+  }
+
+  /// [open]'s plaintext, before it is read as JSON.
+  static Future<List<int>> openBytes({
+    required String name,
+    required Uint8List file,
+    required BudgetKey key,
+  }) async {
     if (file.length < _headerLength + _nonceLength + _macLength ||
         !_hasHeader(file)) {
       throw const SyncException('Not a sync file');
     }
-    final header = file.sublist(0, _headerLength);
+    final header = Uint8List.sublistView(file, 0, _headerLength);
     final box = SecretBox.fromConcatenation(
-      file.sublist(_headerLength),
+      Uint8List.sublistView(file, _headerLength),
       nonceLength: _nonceLength,
       macLength: _macLength,
     );
-    final List<int> clear;
     try {
-      clear = await _cipher.decrypt(
+      return await _cipher.decrypt(
         box,
         secretKey: SecretKey(key.bytes),
         aad: [...header, ...utf8.encode(name)],
@@ -83,7 +102,6 @@ abstract final class SealedFile {
     } on SecretBoxAuthenticationError {
       throw const SyncException('Wrong Budget Key, or the file was changed');
     }
-    return (jsonDecode(utf8.decode(clear)) as Map).cast<String, Object?>();
   }
 
   static bool _hasHeader(Uint8List file) {

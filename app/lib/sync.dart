@@ -1,38 +1,120 @@
 import 'package:budget_core/budget_core.dart';
+import 'package:budget_mcp/exchange.dart';
 import 'package:budget_sync/budget_sync.dart';
 
 import 'budget_library.dart';
 import 'services.dart';
 
+/// What one sync did: the Drive merge, then the cloud MCP server's
+/// requests and summaries.
+final class SyncRun {
+  const SyncRun({required this.sync, this.mcp = const McpExchangeOutcome()});
+
+  final SyncOutcome sync;
+  final McpExchangeOutcome mcp;
+}
+
+/// Syncs run one at a time for a set of services: a sync on open, one from
+/// the Sync screen and one after an applied request never overlap, so a
+/// request is applied once.
+final _lastRun = Expando<Future<void>>('sync');
+
 /// Runs one sync for the open budget: pulls every other device's folder,
 /// merges the Events it finds, pushes this device's new ones into its own
-/// folder, and saves this device's book (ticket 12).
+/// folder, and saves this device's book (ticket 12). Then it applies the
+/// edits the cloud MCP server left in Drive and leaves fresh summaries for
+/// its read tools (ADR 0004, amended), when the server is in use.
 ///
 /// The platform the manifest records is the Actor's, `android` or `mac`, so
 /// the other device can name it without a device-name API.
-Future<SyncOutcome> syncNow({
+Future<SyncRun> syncNow({
   required BudgetEngine engine,
   required AppServices services,
-}) async {
+}) {
+  final run = (_lastRun[services] ?? Future<void>.value()).then(
+    (_) => _syncOnce(engine, services),
+  );
+  _lastRun[services] = run.then<void>((_) {}, onError: (_) {});
+  return run;
+}
+
+Future<SyncRun> _syncOnce(BudgetEngine engine, AppServices services) async {
   final budget = engine.state.budget;
   if (budget == null) {
-    return SyncOutcome(
-      book: SyncBook.off,
-      pulled: 0,
-      pushed: 0,
-      needsAttention: const [],
-      error: 'Create the budget before turning on sync.',
+    return const SyncRun(
+      sync: SyncOutcome(
+        book: SyncBook.off,
+        pulled: 0,
+        pushed: 0,
+        needsAttention: [],
+        error: 'Create the budget before turning on sync.',
+      ),
     );
   }
-  final book = await services.prefs.readSyncBook(budget.id);
-  final outcome = await SyncClient(drive: services.drive).sync(
+  final key = await services.keys.keyFor(budget.id);
+  final platform = engine.actor.value.split('@').last;
+  final client = SyncClient(drive: services.drive);
+  var book = await services.prefs.readSyncBook(budget.id);
+  final outcome = await client.sync(
     engine: engine,
-    key: await services.keys.keyFor(budget.id),
+    key: key,
     book: book,
-    platform: engine.actor.value.split('@').last,
+    platform: platform,
   );
-  await services.prefs.writeSyncBook(budget.id, outcome.book);
-  return outcome;
+  book = outcome.book;
+  await services.prefs.writeSyncBook(budget.id, book);
+  if (outcome.error != null || !book.enabled) return SyncRun(sync: outcome);
+
+  final mcp =
+      await McpExchange(
+        drive: services.drive,
+        key: key,
+        codec: const GzipMcpCodec(),
+      ).run(
+        engine: engine,
+        platform: platform,
+        phoneSyncs: platform == 'mac' && outcome.platforms.contains('android'),
+        // An applied request is one more change of this device's: it goes up
+        // before the summaries, so the other device sees it on its next sync.
+        pushApplied: () async {
+          final again = await client.sync(
+            engine: engine,
+            key: key,
+            book: book,
+            platform: platform,
+          );
+          if (again.error == null) {
+            book = again.book;
+            await services.prefs.writeSyncBook(budget.id, book);
+          }
+        },
+      );
+  return SyncRun(sync: outcome, mcp: mcp);
+}
+
+/// Syncs on its own when the app opens or comes back: only when sync is on,
+/// Google is connected and the last sync is older than [after]. Returns
+/// null when it didn't run.
+Future<SyncRun?> syncIfDue({
+  required BudgetEngine engine,
+  required AppServices services,
+  Duration after = const Duration(minutes: 5),
+  DateTime? now,
+}) async {
+  final budget = engine.state.budget;
+  if (budget == null || !services.driveSignIn.available) return null;
+  final book = await services.prefs.readSyncBook(budget.id);
+  if (!book.enabled) return null;
+  final last = book.lastSync;
+  if (last != null && (now ?? DateTime.now()).difference(last) < after) {
+    return null;
+  }
+  try {
+    if (await services.driveSignIn.account() == null) return null;
+  } on Object {
+    return null;
+  }
+  return syncNow(engine: engine, services: services);
 }
 
 /// Rotates the open budget's Budget Key (ticket 12): seals a fresh snapshot

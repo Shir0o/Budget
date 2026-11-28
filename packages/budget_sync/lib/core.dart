@@ -6,6 +6,7 @@ library;
 export 'src/drive.dart';
 export 'src/envelope.dart';
 export 'src/in_memory_drive.dart';
+export 'src/mcp_folder.dart';
 export 'src/merge.dart';
 export 'src/pairing.dart';
 export 'src/recovery_phrase.dart';
