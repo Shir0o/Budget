@@ -226,13 +226,16 @@ void main() {
     await _pump(tester, engine, services);
     await _openMcp(tester);
 
-    // No server here, so this device's access is Off, and the setting lives
-    // on the Mac.
-    expect(find.text('Off'), findsOneWidget);
+    // No local server here: the phone reaches AI apps through the cloud
+    // server over sync, and the local server's setting lives on the Mac.
+    expect(find.text('Cloud server'), findsOneWidget);
+    expect(find.text('Works through Encrypted sync'), findsOneWidget);
+    expect(find.text('Off'), findsNothing);
     expect(
       find.text(
-        'AI apps connect through the Mac app, where Off, Read-only or '
-        'Read-write is chosen per budget. This device runs no server.',
+        'When this device syncs, it answers the cloud server’s requests '
+        'and shares a summary for it. The local server is set per budget in '
+        'the Mac app.',
       ),
       findsOneWidget,
     );

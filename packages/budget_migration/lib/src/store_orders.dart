@@ -132,10 +132,18 @@ final class StoreOrdersException implements Exception {
 const _dateColumns = ['ship date', 'order date', 'date'];
 const _orderColumns = ['order id', 'order number', 'order #', 'order'];
 const _itemColumns = ['product name', 'item', 'item name', 'product', 'name'];
-const _amountColumns = ['total owed', 'item total', 'amount', 'total', 'price'];
+const _amountColumns = [
+  'total owed',
+  'total amount',
+  'item total',
+  'amount',
+  'total',
+  'price',
+];
 
 /// Reads [bytes], an Amazon "Your Orders" export (the
-/// `Retail.OrderHistory` CSV, alone or in the zip Amazon sends) or any CSV
+/// `Retail.OrderHistory` CSV, alone or in the zip Amazon sends, or the newer
+/// `Order History.csv` with Total Amount and Original Quantity) or any CSV
 /// with date, item and amount columns (and optionally an order column), into
 /// the charges [store] should have made.
 ///
@@ -164,7 +172,7 @@ List<StoreCharge> readStoreOrders(List<int> bytes, Store store) {
   final order = column(_orderColumns);
   final item = column(_itemColumns);
   final amount = column(_amountColumns);
-  final quantity = column(['quantity']);
+  final quantity = column(['quantity', 'original quantity']);
   final status = column(['order status', 'status']);
   if (column(_dateColumns) == null || item == null || amount == null) {
     throw const StoreOrdersException(

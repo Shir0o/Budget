@@ -515,6 +515,22 @@ void main() {
       expect(line.recipient, isNull);
       expect(line.reviewed, isTrue);
 
+      // A client with an older tool list sends the flag as text.
+      final personal = await _call(seed, 'retag_line', {
+        'transactionId': seed.reviewed,
+        'lineId': lineId,
+        'business': 'personal',
+      });
+      expect(personal.isError, isFalse, reason: personal.text);
+      final asText = await _call(seed, 'retag_line', {
+        'transactionId': seed.reviewed,
+        'lineId': lineId,
+        'business': 'business',
+        'businessTag': 'Gifts',
+        'recipientNeeded': 'true',
+      });
+      expect(asText.isError, isFalse, reason: asText.text);
+
       final wrongType = await _call(seed, 'retag_line', {
         'transactionId': seed.reviewed,
         'lineId': lineId,

@@ -7,7 +7,8 @@ The release pipeline ships:
   (`release_status: completed`, **not a draft**), so internal testers can install it as soon
   as the upload finishes.
 - **macOS** — `budget-macos.dmg` (with an `/Applications` shortcut) and `budget-macos.zip` on
-  the GitHub Release.
+  the GitHub Release, plus `appcast.xml` for [in-app updates](#in-app-updates-on-the-mac) once
+  its key is set up.
 
 Production promotion on Play stays a manual click in the Play Console.
 
@@ -214,6 +215,58 @@ spctl --assess --type execute -vv /Volumes/Budget/Budget.app   # expect "accepte
 xcrun stapler validate /Volumes/Budget/Budget.app
 xcrun stapler validate budget-macos.dmg
 ```
+
+## In-app updates on the Mac
+
+The Mac app updates itself with [Sparkle](https://sparkle-project.org). Once a day it reads
+`https://github.com/Shir0o/Budget/releases/latest/download/appcast.xml`, downloads a newer
+release's `budget-macos.zip` in the background and installs it when the app quits.
+**Budget → Check for Updates…** checks right away. Android needs none of this: Play updates it.
+
+Each update is signed twice: by the Developer ID certificate (above), and by a Sparkle EdDSA key,
+whose public half is built into the app. The app installs an update only if both check out, so
+the updater needs [macOS signing](#macos-signing) first.
+
+### One-time setup
+
+On the Mac, with the GitHub CLI signed in:
+
+1. Download `Sparkle-2.10.1.tar.xz` from the
+   [Sparkle releases](https://github.com/sparkle-project/Sparkle/releases) and unpack it.
+2. Make the key pair. The private key stays in your login Keychain, which is its backup:
+
+   ```bash
+   ./bin/generate_keys
+   ```
+
+   It prints the public key (44 characters, ending in `=`).
+3. Give the release workflow both halves:
+
+   ```bash
+   gh variable set SPARKLE_PUBLIC_ED_KEY -R Shir0o/Budget --body 'PASTE_THE_PUBLIC_KEY'
+   ./bin/generate_keys -x sparkle-private-key.txt
+   gh secret set SPARKLE_PRIVATE_KEY -R Shir0o/Budget < sparkle-private-key.txt
+   rm sparkle-private-key.txt
+   ```
+
+The next release builds the key into the app and attaches `appcast.xml`. Install that release
+from the DMG once; from then on the app updates itself.
+
+Keep the key in the Keychain. An app built with one key accepts updates signed only with that
+key, so a new key means installing from the DMG once more.
+
+### What the release does
+
+- `Turn on in-app updates` writes the public key to `app/macos/Runner/Configs/Updates.xcconfig`
+  (ignored by Git), which `AppInfo.xcconfig` includes. Without it the key is empty and the app
+  never starts the updater, so local and ad-hoc builds don't check for updates.
+- `Sign the app` leaves out Sparkle's XPC services, which only sandboxed apps use.
+- `Sign the update and write the appcast` downloads Sparkle's tools (pinned by version and
+  SHA-256), signs `budget-macos.zip` with `sign_update`, and writes a one-item `appcast.xml`.
+
+None of this runs unless the signing certificate, `SPARKLE_PRIVATE_KEY` and
+`SPARKLE_PUBLIC_ED_KEY` are all set. `.github/workflows/macos.yml` builds the Mac app with a
+test key whenever the Xcode project or the release workflow changes.
 
 ## Notes and limitations
 

@@ -8,7 +8,8 @@ name: Release
 # track as a live release (`release_status: completed`, i.e. NOT a draft), so
 # internal testers get it as soon as the upload finishes.
 # macOS: builds the app and attaches `budget-macos.dmg` + `budget-macos.zip` to
-# the GitHub Release.
+# the GitHub Release, plus `appcast.xml` for in-app updates once the Sparkle
+# key is set up.
 #
 # See RELEASING.md for the one-time secret and Play Console setup.
 on:
@@ -244,6 +245,11 @@ jobs:
       # Signing is opt-in: it only runs once the Developer ID certificate and
       # notarization secrets exist. See RELEASING.md.
       HAS_SIGNING_CERT: ${{ secrets.MACOS_CERTIFICATE_BASE64 != '' }}
+      # In-app updates (Sparkle) are opt-in too: they need the signed build and
+      # the EdDSA key pair (RELEASING.md, "In-app updates on the Mac").
+      HAS_UPDATER: ${{ secrets.MACOS_CERTIFICATE_BASE64 != '' && secrets.SPARKLE_PRIVATE_KEY != '' && vars.SPARKLE_PUBLIC_ED_KEY != '' }}
+      SPARKLE_VERSION: 2.10.1
+      SPARKLE_SHA256: 1a856d2a9edb8e628de88121d7be04cf0e2167f8641650b78fca00b14244cf27
     steps:
       - name: Checkout repository at tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -258,6 +264,21 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      # Puts the public key in the app, which turns its updater on. Without it
+      # the app never checks for updates.
+      - name: Turn on in-app updates
+        if: env.HAS_UPDATER == 'true'
+        env:
+          SPARKLE_PUBLIC_ED_KEY: ${{ vars.SPARKLE_PUBLIC_ED_KEY }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$SPARKLE_PUBLIC_ED_KEY" | grep -Eq '^[A-Za-z0-9+/]{43}=$'; then
+            echo "::error::SPARKLE_PUBLIC_ED_KEY doesn't look like a Sparkle public key (44 base64 characters)."
+            exit 1
+          fi
+          printf 'SPARKLE_PUBLIC_ED_KEY = %s\n' "$SPARKLE_PUBLIC_ED_KEY" \
+            > app/macos/Runner/Configs/Updates.xcconfig
 
       # Google sign-in for Drive sync (docs/setup/google-drive-sign-in.md).
       # Unset, the app says sign-in isn't set up instead of failing.
@@ -356,6 +377,14 @@ jobs:
           # notary service) and the release entitlements (which, unlike the
           # ad-hoc build, do not carry get-task-allow). Nested frameworks and
           # dylibs are signed by --deep, then the outer bundle.
+          # Sparkle's XPC services are only for sandboxed apps, and Budget isn't
+          # sandboxed, so they are left out rather than re-signed without their
+          # entitlements.
+          sparkle="$app_path/Contents/Frameworks/Sparkle.framework"
+          if [ -d "$sparkle" ]; then
+            rm -rf "$sparkle/Versions/Current/XPCServices"
+            rm -f "$sparkle/XPCServices"
+          fi
           codesign --force --deep --options runtime --timestamp \
             --entitlements app/macos/Runner/Release.entitlements \
             --sign "$MACOS_IDENTITY" "$app_path"
@@ -423,14 +452,60 @@ jobs:
           xcrun stapler validate "budget-macos.dmg"
           rm -f "$RUNNER_TEMP/AuthKey.p8"
 
+      # Signs the ZIP with the Sparkle key and writes the one-item appcast the
+      # app reads from releases/latest/download/appcast.xml.
+      - name: Sign the update and write the appcast
+        if: env.HAS_UPDATER == 'true'
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          tools="$RUNNER_TEMP/sparkle"
+          archive="$RUNNER_TEMP/sparkle.tar.xz"
+          curl -sSLf -o "$archive" \
+            "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VERSION}/Sparkle-${SPARKLE_VERSION}.tar.xz"
+          echo "${SPARKLE_SHA256}  $archive" | shasum -a 256 -c -
+          mkdir -p "$tools"
+          tar -xJf "$archive" -C "$tools"
+          signature=$(printf '%s' "$SPARKLE_PRIVATE_KEY" \
+            | "$tools/bin/sign_update" --ed-key-file - budget-macos.zip)
+          if ! printf '%s' "$signature" | grep -q 'sparkle:edSignature='; then
+            echo "::error::sign_update gave no signature."
+            exit 1
+          fi
+          published=$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/budget-macos.zip"
+          notes="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          cat > appcast.xml <<APPCAST
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+            <channel>
+              <title>Budget</title>
+              <item>
+                <title>Version ${VERSION_NAME}</title>
+                <pubDate>${published}</pubDate>
+                <sparkle:version>${VERSION_CODE}</sparkle:version>
+                <sparkle:shortVersionString>${VERSION_NAME}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+                <sparkle:fullReleaseNotesLink>${notes}</sparkle:fullReleaseNotesLink>
+                <enclosure url="${url}" type="application/octet-stream" ${signature} />
+              </item>
+            </channel>
+          </rss>
+          APPCAST
+          rm -rf "$tools" "$archive"
+          echo "Wrote appcast.xml for ${VERSION_NAME} (${VERSION_CODE})."
+
       - name: Attach macOS artifacts to the GitHub Release
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
         with:
           tag_name: ${{ github.ref_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          # appcast.xml exists only when in-app updates are set up.
           files: |
             budget-macos.dmg
             budget-macos.zip
+            appcast.xml
 
       - name: Remove the signing keychain
         if: always()

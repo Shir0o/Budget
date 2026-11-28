@@ -17,6 +17,18 @@ const _amazonCsv = '''
 "Amazon.com","111-0000002-0000002","2026-11-04T10:00:00Z","USD","8.00","8.66","1","Cancelled","Not Available","Cancelled Thing"
 ''';
 
+/// Amazon's newer "Your Amazon Orders" export: `Order History.csv`, with a
+/// byte order mark, Total Amount (the row's price with tax) and Original
+/// Quantity in place of Total Owed and Quantity.
+const _amazonOrderHistoryCsv =
+    '\uFEFF'
+    '''
+ASIN,"Order Date","Order ID","Order Status","Original Quantity","Product Name","Ship Date","Total Amount","Unit Price","Unit Price Tax"
+B000000001,"2026-11-02T18:32:10Z","111-0000003-0000003","Closed","1","Sample Mug","2026-11-03T09:00:00Z","10.83","10.00","0.83"
+B000000002,"2026-11-02T18:32:10Z","111-0000003-0000003","Closed","2","Sample Socks","2026-11-03T09:00:00Z","21.66","10.00","0.83"
+B000000003,"2026-11-04T10:00:00Z","111-0000004-0000004","Cancelled","1","Cancelled Thing","Not Available","8.66","8.00","0.66"
+''';
+
 /// A simple CSV for any store.
 const _simpleCsv = '''
 Date,Order,Item,Amount
@@ -90,6 +102,21 @@ void main() {
       final zip = ZipEncoder().encodeBytes(archive);
 
       expect(readStoreOrders(zip, Store.amazon), hasLength(3));
+    });
+
+    test('reads Amazon’s newer Order History.csv', () {
+      final charges = readStoreOrders(
+        utf8.encode(_amazonOrderHistoryCsv),
+        Store.amazon,
+      );
+
+      expect(charges, hasLength(1));
+      expect(charges.single.date, CivilDate(2026, 11, 3));
+      expect(charges.single.total, const Money(3249));
+      expect(
+        [for (final item in charges.single.items) item.name],
+        ['Sample Mug', 'Sample Socks ×2'],
+      );
     });
 
     test('reads a simple date, order, item, amount CSV', () {
