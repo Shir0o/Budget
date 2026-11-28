@@ -69,7 +69,7 @@ class _DesktopSchedulesViewState extends State<DesktopSchedulesView> {
                           onPressed: () => Navigator.of(context).pop(),
                           tooltip: 'Back',
                           icon: const Icon(Icons.chevron_left, size: 20),
-                          color: Palette.ink,
+                          color: context.palette.ink,
                           constraints: const BoxConstraints.tightFor(
                             width: 40,
                             height: 40,
@@ -166,10 +166,10 @@ class _ScheduleTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(
+    final label = TextStyle(
       fontSize: 11,
       letterSpacing: 0.88,
-      color: Palette.muted,
+      color: context.palette.muted,
     );
     return CardBox(
       key: const ValueKey('schedules-table'),
@@ -177,7 +177,7 @@ class _ScheduleTable extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
             child: Row(
               children: [
@@ -248,8 +248,8 @@ class _ScheduleTableRow extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Palette.divider)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         children: [
@@ -257,7 +257,7 @@ class _ScheduleTableRow extends StatelessWidget {
             width: _dateColumn,
             child: Text(
               formatDate(schedule.nextDue),
-              style: const TextStyle(fontSize: 13, color: Palette.inkSoft),
+              style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
             ),
           ),
           Expanded(
@@ -272,7 +272,7 @@ class _ScheduleTableRow extends StatelessWidget {
             width: _repeatColumn,
             child: Text(
               everyText(schedule.implied),
-              style: const TextStyle(fontSize: 13, color: Palette.inkSoft),
+              style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
             ),
           ),
           SizedBox(
@@ -281,7 +281,7 @@ class _ScheduleTableRow extends StatelessWidget {
               state.account(schedule.accountId)?.name ?? '',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: Palette.inkSoft),
+              style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
             ),
           ),
           SizedBox(
@@ -290,7 +290,7 @@ class _ScheduleTableRow extends StatelessWidget {
               categoryName(state, schedule.category),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, color: Palette.inkSoft),
+              style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
             ),
           ),
           SizedBox(
@@ -342,8 +342,8 @@ class _Suggestions extends StatelessWidget {
           Container(
             constraints: const BoxConstraints(minHeight: 52),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: Palette.divider)),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: context.palette.divider)),
             ),
             child: Row(
               spacing: 12,
@@ -360,9 +360,9 @@ class _Suggestions extends StatelessWidget {
                         '${suggestion.count} charges · '
                         '${suggestion.amount.formatDollars()} · next '
                         '${formatDate(suggestion.nextDue)}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Palette.muted,
+                          color: context.palette.muted,
                         ),
                       ),
                     ],

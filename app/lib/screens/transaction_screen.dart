@@ -62,7 +62,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
     final details = await showModalBottomSheet<_Details>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Palette.card,
+      backgroundColor: context.palette.card,
       builder: (_) => _DetailsSheet(
         details: (payee: _payee, date: _date, amount: _magnitude),
       ),
@@ -173,7 +173,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            style: TextButton.styleFrom(foregroundColor: Palette.problemText),
+            style: TextButton.styleFrom(
+              foregroundColor: context.palette.problemText,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -237,7 +239,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
               actions: [
                 PopupMenuButton<VoidCallback>(
                   tooltip: 'Transaction options',
-                  icon: const Icon(Icons.more_vert, color: Palette.muted),
+                  icon: Icon(Icons.more_vert, color: context.palette.muted),
                   onSelected: (action) => action(),
                   itemBuilder: (_) => [
                     PopupMenuItem(
@@ -293,9 +295,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
                                       Text(
                                         '${formatDate(_date)} · '
                                         '${state.account(_saved.accountId)?.name}',
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 13,
-                                          color: Palette.muted,
+                                          color: context.palette.muted,
                                         ),
                                       ),
                                     ],
@@ -349,16 +351,16 @@ class _TransactionScreenState extends State<TransactionScreen> {
                                   horizontal: 10,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Palette.zeroPill,
+                                  color: context.palette.zeroPill,
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Center(
                                   widthFactor: 1,
                                   child: Text(
                                     'Split · ${_lines.length} lines',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: Palette.inkSoft,
+                                      color: context.palette.inkSoft,
                                     ),
                                   ),
                                 ),
@@ -396,9 +398,9 @@ class _TransactionScreenState extends State<TransactionScreen> {
                           helperText: _memoError == null
                               ? accountNumberMessage
                               : null,
-                          helperStyle: const TextStyle(
+                          helperStyle: TextStyle(
                             fontSize: 12,
-                            color: Palette.muted,
+                            color: context.palette.muted,
                           ),
                         ),
                       ),
@@ -429,7 +431,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                             style: TextButton.styleFrom(
                               minimumSize: const Size(0, 44),
                               padding: EdgeInsets.zero,
-                              foregroundColor: Palette.teal,
+                              foregroundColor: context.palette.accent,
                               textStyle: const TextStyle(
                                 fontFamily: sansFamily,
                                 fontSize: 13,
@@ -443,7 +445,7 @@ class _TransactionScreenState extends State<TransactionScreen> {
                           style: TextButton.styleFrom(
                             minimumSize: const Size(0, 44),
                             padding: EdgeInsets.zero,
-                            foregroundColor: Palette.teal,
+                            foregroundColor: context.palette.accent,
                             textStyle: const TextStyle(
                               fontFamily: sansFamily,
                               fontSize: 13,
@@ -473,12 +475,16 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uncleared = status == ClearedStatus.uncleared;
-    final foreground = uncleared ? Palette.inkSoft : Palette.positiveText;
+    final foreground = uncleared
+        ? context.palette.inkSoft
+        : context.palette.positiveText;
     return Container(
       height: 28,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
-        color: uncleared ? Palette.zeroPill : Palette.positivePill,
+        color: uncleared
+            ? context.palette.zeroPill
+            : context.palette.positivePill,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Row(

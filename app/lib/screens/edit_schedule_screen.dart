@@ -237,19 +237,19 @@ class _EditScheduleScreenState extends State<EditScheduleScreen> {
                               prefixStyle: amountStyle(
                                 fontSize: 32,
                                 fontWeight: FontWeight.w600,
-                                color: Palette.ink,
+                                color: context.palette.ink,
                               ),
                               errorText: _amountError,
                               filled: false,
-                              enabledBorder: const UnderlineInputBorder(
+                              enabledBorder: UnderlineInputBorder(
                                 borderSide: BorderSide(
-                                  color: Palette.teal,
+                                  color: context.palette.accent,
                                   width: 2,
                                 ),
                               ),
-                              focusedBorder: const UnderlineInputBorder(
+                              focusedBorder: UnderlineInputBorder(
                                 borderSide: BorderSide(
-                                  color: Palette.teal,
+                                  color: context.palette.accent,
                                   width: 2,
                                 ),
                               ),
@@ -329,9 +329,9 @@ class _EditScheduleScreenState extends State<EditScheduleScreen> {
                                 if (_categoryError case final error?)
                                   Text(
                                     error,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 12,
-                                      color: Palette.problemText,
+                                      color: context.palette.problemText,
                                     ),
                                   ),
                               ],
@@ -420,7 +420,7 @@ class _EditScheduleScreenState extends State<EditScheduleScreen> {
                     TextButton(
                       onPressed: _delete,
                       style: TextButton.styleFrom(
-                        foregroundColor: Palette.problemText,
+                        foregroundColor: context.palette.problemText,
                         minimumSize: const Size.fromHeight(44),
                       ),
                       child: const Text('Delete schedule'),
@@ -459,7 +459,7 @@ class _Row extends StatelessWidget {
       decoration: BoxDecoration(
         border: first
             ? null
-            : const Border(top: BorderSide(color: Palette.divider)),
+            : Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -492,7 +492,7 @@ class _Choice extends StatelessWidget {
             style: const TextStyle(fontSize: 15),
           ),
         ),
-        const Icon(Icons.keyboard_arrow_down, size: 18, color: Palette.ink),
+        Icon(Icons.keyboard_arrow_down, size: 18, color: context.palette.ink),
       ],
     ),
   );

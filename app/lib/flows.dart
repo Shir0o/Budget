@@ -37,7 +37,7 @@ Future<T?> openFlow<T>(
     FlowPresentation.sheet => showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Palette.card,
+      backgroundColor: context.palette.card,
       showDragHandle: showDragHandle,
       // A sheet with a handle is rounded at the top, as the budget switcher is.
       shape: showDragHandle
@@ -115,7 +115,7 @@ class _DesktopSheetState extends State<_DesktopSheet> {
         child: Material(
           key: const ValueKey('flow-sheet'),
           elevation: 16,
-          color: Palette.background,
+          color: context.palette.background,
           borderRadius: const BorderRadius.vertical(
             bottom: Radius.circular(18),
           ),

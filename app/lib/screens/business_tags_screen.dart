@@ -145,7 +145,7 @@ class _TagRow extends StatelessWidget {
       decoration: BoxDecoration(
         border: first
             ? null
-            : const Border(top: BorderSide(color: Palette.divider)),
+            : Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -157,7 +157,7 @@ class _TagRow extends StatelessWidget {
                 Text(tag.name, style: const TextStyle(fontSize: 15)),
                 Text(
                   '${scheduleCLineText(tag.line)} · ${tag.rule.label}',
-                  style: const TextStyle(fontSize: 12, color: Palette.muted),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
                 ),
               ],
             ),
@@ -170,8 +170,8 @@ class _TagRow extends StatelessWidget {
                 minimumSize: const Size(44, 44),
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 foregroundColor: percent == null
-                    ? Palette.problemText
-                    : Palette.teal,
+                    ? context.palette.problemText
+                    : context.palette.accent,
               ),
               child: Text(percent == null ? 'Set %' : '$percent%'),
             ),

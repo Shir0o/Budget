@@ -170,7 +170,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         ),
                         tooltip: 'Settings',
                         icon: const Icon(Icons.settings_outlined),
-                        color: Palette.ink,
+                        color: context.palette.ink,
                         iconSize: 22,
                         constraints: const BoxConstraints.tightFor(
                           width: 44,
@@ -301,10 +301,10 @@ class _ColumnLabels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(
+    final style = TextStyle(
       fontSize: 11,
       letterSpacing: 0.88,
-      color: Palette.muted,
+      color: context.palette.muted,
     );
     final assignedWidth = compact ? _compactAssignedWidth : _assignedWidth;
     final availableWidth = compact ? _compactAvailableWidth : _availableWidth;
@@ -313,7 +313,7 @@ class _ColumnLabels extends StatelessWidget {
       child: Row(
         spacing: 8,
         children: [
-          const Expanded(
+          Expanded(
             child: Align(
               alignment: Alignment.centerLeft,
               child: FittedBox(
@@ -324,7 +324,7 @@ class _ColumnLabels extends StatelessWidget {
           ),
           SizedBox(
             width: assignedWidth,
-            child: const Align(
+            child: Align(
               alignment: Alignment.centerRight,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -334,7 +334,7 @@ class _ColumnLabels extends StatelessWidget {
           ),
           SizedBox(
             width: availableWidth,
-            child: const Align(
+            child: Align(
               alignment: Alignment.centerRight,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
@@ -358,8 +358,8 @@ class _GroupCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     clipBehavior: Clip.antiAlias,
     decoration: BoxDecoration(
-      color: Palette.card,
-      border: Border.all(color: Palette.cardBorder),
+      color: context.palette.card,
+      border: Border.all(color: context.palette.cardBorder),
       borderRadius: BorderRadius.circular(14),
     ),
     child: Material(
@@ -371,10 +371,10 @@ class _GroupCard extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
             child: Text(
               name,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: Palette.muted,
+                color: context.palette.muted,
               ),
             ),
           ),
@@ -410,8 +410,8 @@ class _CategoryRow extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 48),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Palette.divider)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -437,7 +437,10 @@ class _CategoryRow extends StatelessWidget {
                       child: Text(
                         state.assigned(category.id, month).format(),
                         textAlign: TextAlign.right,
-                        style: amountStyle(fontSize: 13, color: Palette.muted),
+                        style: amountStyle(
+                          fontSize: 13,
+                          color: context.palette.muted,
+                        ),
                       ),
                     ),
                   ),
@@ -464,9 +467,9 @@ class _CategoryRow extends StatelessWidget {
             ])
               Text(
                 note,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: Palette.problemText,
+                  color: context.palette.problemText,
                 ),
               ),
           ],

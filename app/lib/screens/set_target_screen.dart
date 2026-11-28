@@ -148,7 +148,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   Expanded(
                     child: Text(
@@ -163,8 +163,8 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                   FilledButton(
                     onPressed: _save,
                     style: FilledButton.styleFrom(
-                      backgroundColor: Palette.ink,
-                      foregroundColor: Palette.background,
+                      backgroundColor: context.palette.ink,
+                      foregroundColor: context.palette.background,
                       minimumSize: const Size(0, 44),
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                     ),
@@ -303,7 +303,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                       decoration: BoxDecoration(
-                        color: Palette.positivePill,
+                        color: context.palette.positivePill,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
@@ -315,10 +315,10 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                               children: [
                                 Text(
                                   'Needed in ${monthName(widget.month)}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: Palette.positiveText,
+                                    color: context.palette.positiveText,
                                   ),
                                 ),
                                 Text(
@@ -332,9 +332,9 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                                     ),
                                     scheduled: scheduled,
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Palette.positiveText,
+                                    color: context.palette.positiveText,
                                   ),
                                 ),
                               ],
@@ -351,7 +351,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                             style: amountStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w600,
-                              color: Palette.positiveText,
+                              color: context.palette.positiveText,
                             ),
                           ),
                         ],
@@ -363,7 +363,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                     TextButton(
                       onPressed: _remove,
                       style: TextButton.styleFrom(
-                        foregroundColor: Palette.problemText,
+                        foregroundColor: context.palette.problemText,
                         minimumSize: const Size.fromHeight(44),
                       ),
                       child: const Text('Remove Target'),
@@ -405,7 +405,7 @@ class _KindRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           border: divided
-              ? const Border(top: BorderSide(color: Palette.divider))
+              ? Border(top: BorderSide(color: context.palette.divider))
               : null,
         ),
         child: Row(
@@ -414,7 +414,7 @@ class _KindRow extends StatelessWidget {
             Icon(
               selected ? Icons.radio_button_checked : Icons.radio_button_off,
               size: 22,
-              color: selected ? Palette.teal : Palette.muted,
+              color: selected ? context.palette.accent : context.palette.muted,
             ),
             Expanded(
               child: Column(

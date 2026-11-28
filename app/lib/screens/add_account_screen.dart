@@ -179,9 +179,9 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                               helperText: _last4Error == null
                                   ? 'Optional. Never a full number.'
                                   : null,
-                              helperStyle: const TextStyle(
+                              helperStyle: TextStyle(
                                 fontSize: 12,
-                                color: Palette.muted,
+                                color: context.palette.muted,
                               ),
                             ),
                           ),
@@ -236,10 +236,10 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                   Container(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     decoration: BoxDecoration(
-                      color: Palette.summary,
+                      color: context.palette.summary,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Row(
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 12,
                       children: [
@@ -248,7 +248,7 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                           child: Icon(
                             Icons.credit_card,
                             size: 20,
-                            color: Palette.inkSoft,
+                            color: context.palette.inkSoft,
                           ),
                         ),
                         Expanded(
@@ -258,7 +258,7 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                             'unfunded debt.',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Palette.inkSoft,
+                              color: context.palette.inkSoft,
                               height: 1.45,
                             ),
                           ),

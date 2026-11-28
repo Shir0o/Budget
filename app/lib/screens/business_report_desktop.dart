@@ -232,20 +232,20 @@ class _Warnings extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     decoration: BoxDecoration(
-      color: Palette.problemPill,
-      border: Border.all(color: Palette.problemBorder),
+      color: context.palette.problemPill,
+      border: Border.all(color: context.palette.problemBorder),
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 1),
           child: Icon(
             Icons.warning_amber_rounded,
             size: 18,
-            color: Palette.problemText,
+            color: context.palette.problemText,
           ),
         ),
         Expanded(
@@ -260,9 +260,9 @@ class _Warnings extends StatelessWidget {
                     Expanded(
                       child: Text(
                         businessWarningText(warning, year),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Palette.problemText,
+                          color: context.palette.problemText,
                           height: 1.4,
                         ),
                       ),
@@ -305,12 +305,12 @@ class _Summary extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
           children: [
-            const Text(
+            Text(
               'TOTALS',
               style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 0.88,
-                color: Palette.muted,
+                color: context.palette.muted,
               ),
             ),
             _TotalRow(label: 'Self-employment income', amount: report.income),
@@ -318,7 +318,7 @@ class _Summary extends StatelessWidget {
               label: 'Deductible expenses',
               amount: report.deductibleExpenses,
             ),
-            const Divider(height: 8, color: Palette.divider),
+            Divider(height: 8, color: context.palette.divider),
             _TotalRow(label: 'Net', amount: report.net, strong: true),
           ],
         ),
@@ -354,7 +354,7 @@ class _Summary extends StatelessWidget {
         child: Text(
           businessReportFooter,
           key: const ValueKey('business-footer'),
-          style: const TextStyle(fontSize: 12, color: Palette.muted),
+          style: TextStyle(fontSize: 12, color: context.palette.muted),
         ),
       ),
     ],
@@ -415,8 +415,8 @@ class _TagRow extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: selected ? Palette.zeroPill : null,
-        border: const Border(top: BorderSide(color: Palette.divider)),
+        color: selected ? context.palette.zeroPill : null,
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -428,7 +428,7 @@ class _TagRow extends StatelessWidget {
                 Text(row.tag.name, style: const TextStyle(fontSize: 14)),
                 Text(
                   row.tag.rule.label,
-                  style: const TextStyle(fontSize: 11, color: Palette.muted),
+                  style: TextStyle(fontSize: 11, color: context.palette.muted),
                 ),
               ],
             ),
@@ -439,7 +439,7 @@ class _TagRow extends StatelessWidget {
               Text(row.gross.formatDollars(), style: amountStyle(fontSize: 14)),
               Text(
                 'deductible ${row.deductible.formatDollars()}',
-                style: const TextStyle(fontSize: 11, color: Palette.muted),
+                style: TextStyle(fontSize: 11, color: context.palette.muted),
               ),
             ],
           ),
@@ -488,7 +488,10 @@ class _TagLines extends StatelessWidget {
                   Text(
                     '${lines.length == 1 ? '1 line' : '${lines.length} lines'} '
                     '· $year',
-                    style: const TextStyle(fontSize: 12, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.muted,
+                    ),
                   ),
               ],
             ),
@@ -517,8 +520,8 @@ class _LineRow extends StatelessWidget {
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Palette.divider)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -537,7 +540,7 @@ class _LineRow extends StatelessWidget {
                     line.account,
                     if (recipient.isNotEmpty) recipient,
                   ].join(' · '),
-                  style: const TextStyle(fontSize: 12, color: Palette.muted),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
                 ),
               ],
             ),
@@ -551,7 +554,7 @@ class _LineRow extends StatelessWidget {
               ),
               Text(
                 'deductible ${line.deductible.formatDollars()}',
-                style: const TextStyle(fontSize: 12, color: Palette.muted),
+                style: TextStyle(fontSize: 12, color: context.palette.muted),
               ),
             ],
           ),

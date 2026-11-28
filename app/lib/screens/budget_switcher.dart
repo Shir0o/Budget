@@ -42,7 +42,7 @@ class BudgetSwitcherMenu extends StatelessWidget {
                       Icons.check,
                       key: ValueKey('budget-check-${entry.id}'),
                       size: 16,
-                      color: Palette.teal,
+                      color: context.palette.accent,
                     )
                   : null,
             ),
@@ -102,7 +102,7 @@ Future<void> showBudgetSwitcher(BuildContext context) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   final choice = await showModalBottomSheet<_Choice>(
     context: context,
-    backgroundColor: Palette.card,
+    backgroundColor: context.palette.card,
     showDragHandle: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -202,7 +202,7 @@ class _BudgetRow extends StatelessWidget {
         decoration: BoxDecoration(
           border: first
               ? null
-              : const Border(top: BorderSide(color: Palette.divider)),
+              : Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -222,7 +222,7 @@ class _BudgetRow extends StatelessWidget {
               ],
             ),
             if (entry.isOpen)
-              const Icon(Icons.check, size: 20, color: Palette.teal),
+              Icon(Icons.check, size: 20, color: context.palette.accent),
           ],
         ),
       ),

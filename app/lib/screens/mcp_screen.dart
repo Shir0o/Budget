@@ -179,11 +179,11 @@ class _McpScreenState extends State<McpScreen> {
                           const SizedBox(height: 6),
                           SelectableText(
                             clientConfig(),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: monoFamily,
                               fontSize: 12,
                               height: 1.5,
-                              color: Palette.inkSoft,
+                              color: context.palette.inkSoft,
                             ),
                           ),
                           const SizedBox(height: 10),

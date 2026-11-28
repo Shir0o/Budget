@@ -237,8 +237,8 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
                         _Banner(
                           key: const ValueKey('bank-sync-errors'),
                           icon: Icons.error_outline,
-                          background: Palette.problemPill,
-                          foreground: Palette.problemText,
+                          background: context.palette.problemPill,
+                          foreground: context.palette.problemText,
                           lines: _errors,
                         ),
                         const SizedBox(height: 12),
@@ -254,8 +254,8 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
                         _Banner(
                           key: const ValueKey('bank-sync-paused'),
                           icon: Icons.link_off,
-                          background: Palette.problemPill,
-                          foreground: Palette.problemText,
+                          background: context.palette.problemPill,
+                          foreground: context.palette.problemText,
                           lines: const [
                             'SimpleFIN refused the access URL, so automatic '
                                 'fetches are paused. Re-link your bank to '
@@ -270,8 +270,8 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
                         _Banner(
                           key: const ValueKey('bank-sync-message'),
                           icon: Icons.info_outline,
-                          background: Palette.summary,
-                          foreground: Palette.inkSoft,
+                          background: context.palette.summary,
+                          foreground: context.palette.inkSoft,
                           lines: _message,
                         ),
                       ],
@@ -299,8 +299,8 @@ class _ConnectBankScreenState extends State<ConnectBankScreen> {
       return _Banner(
         key: const ValueKey('bank-sync-elsewhere'),
         icon: Icons.sync,
-        background: Palette.summary,
-        foreground: Palette.inkSoft,
+        background: context.palette.summary,
+        foreground: context.palette.inkSoft,
         lines: [
           'Bank sync runs on your other device'
               '${fetched == null ? '' : ', which last fetched '
@@ -457,7 +457,7 @@ class _Row extends StatelessWidget {
     decoration: BoxDecoration(
       border: first
           ? null
-          : const Border(top: BorderSide(color: Palette.divider)),
+          : Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       spacing: 12,
@@ -468,7 +468,7 @@ class _Row extends StatelessWidget {
           child: Text(
             value,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, color: Palette.muted),
+            style: TextStyle(fontSize: 13, color: context.palette.muted),
           ),
         ),
       ],

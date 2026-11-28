@@ -63,7 +63,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   const Expanded(
                     child: Text(
@@ -95,12 +95,12 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 children: [
-                  const Text(
+                  Text(
                     'Drag to set the order automation fills Targets in. The '
                     'mode is set on each Category.',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Palette.inkSoft,
+                      color: context.palette.inkSoft,
                       height: 1.45,
                     ),
                   ),
@@ -185,7 +185,7 @@ class _PriorityRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Palette.card,
+    color: context.palette.card,
     child: InkWell(
       onTap: onTap,
       child: Container(
@@ -194,7 +194,7 @@ class _PriorityRow extends StatelessWidget {
         decoration: BoxDecoration(
           border: index == 0
               ? null
-              : const Border(top: BorderSide(color: Palette.divider)),
+              : Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Row(
           spacing: 10,
@@ -219,7 +219,7 @@ class _PriorityRow extends StatelessWidget {
               width: 18,
               child: Text(
                 '${index + 1}',
-                style: amountStyle(fontSize: 12, color: Palette.muted),
+                style: amountStyle(fontSize: 12, color: context.palette.muted),
               ),
             ),
             Expanded(child: Text(name, style: const TextStyle(fontSize: 15))),
@@ -227,7 +227,7 @@ class _PriorityRow extends StatelessWidget {
               AutomationMode.off => 'Off',
               AutomationMode.suggest => 'Suggest',
               AutomationMode.auto => 'Auto',
-            }, style: const TextStyle(fontSize: 13, color: Palette.muted)),
+            }, style: TextStyle(fontSize: 13, color: context.palette.muted)),
           ],
         ),
       ),
@@ -252,7 +252,7 @@ class _InfoRow extends StatelessWidget {
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     decoration: BoxDecoration(
       border: divided
-          ? const Border(top: BorderSide(color: Palette.divider))
+          ? Border(top: BorderSide(color: context.palette.divider))
           : null,
     ),
     child: Row(
@@ -264,7 +264,7 @@ class _InfoRow extends StatelessWidget {
             value,
             textAlign: TextAlign.right,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, color: Palette.muted),
+            style: TextStyle(fontSize: 13, color: context.palette.muted),
           ),
         ),
       ],

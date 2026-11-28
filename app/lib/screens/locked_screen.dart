@@ -25,15 +25,15 @@ class LockedScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: 16,
               children: [
-                const Icon(Icons.lock_outline, size: 44, color: Palette.ink),
+                Icon(Icons.lock_outline, size: 44, color: context.palette.ink),
                 const Text(
                   'Budget is locked',
                   style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
                 ),
-                const Text(
+                Text(
                   'Unlock with your fingerprint or the phone’s screen lock.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 14, color: Palette.muted),
+                  style: TextStyle(fontSize: 14, color: context.palette.muted),
                 ),
                 const SizedBox(height: 16),
                 Semantics(
@@ -47,14 +47,14 @@ class LockedScreen extends StatelessWidget {
                       width: 72,
                       height: 72,
                       decoration: BoxDecoration(
-                        color: Palette.card,
+                        color: context.palette.card,
                         shape: BoxShape.circle,
-                        border: Border.all(color: Palette.fieldBorder),
+                        border: Border.all(color: context.palette.fieldBorder),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.fingerprint,
                         size: 40,
-                        color: Palette.teal,
+                        color: context.palette.accent,
                       ),
                     ),
                   ),
@@ -64,9 +64,9 @@ class LockedScreen extends StatelessWidget {
           ),
         ),
         Container(
-          decoration: const BoxDecoration(
-            color: Palette.card,
-            border: Border(top: BorderSide(color: Palette.cardBorder)),
+          decoration: BoxDecoration(
+            color: context.palette.card,
+            border: Border(top: BorderSide(color: context.palette.cardBorder)),
           ),
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
           child: SafeArea(

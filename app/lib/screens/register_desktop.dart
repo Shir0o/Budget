@@ -36,11 +36,8 @@ const _inflowColumn = 84.0;
 const _clearedColumn = 86.0;
 const _balanceColumn = 100.0;
 
-const _columnLabel = TextStyle(
-  fontSize: 11,
-  letterSpacing: 0.88,
-  color: Palette.muted,
-);
+TextStyle _columnLabel(BuildContext context) =>
+    TextStyle(fontSize: 11, letterSpacing: 0.88, color: context.palette.muted);
 
 class _DesktopAccountRegisterState extends State<DesktopAccountRegister> {
   BudgetState get _state => widget.engine.state;
@@ -97,7 +94,7 @@ class _DesktopAccountRegisterState extends State<DesktopAccountRegister> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   Expanded(
                     child: Text(
@@ -196,9 +193,9 @@ class _DesktopAccountRegisterState extends State<DesktopAccountRegister> {
                                 : 'Last reconciled ${formatDay(last.date)} · '
                                       '${last.bankBalance.format()}',
                             key: const ValueKey('register-last-reconcile'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Palette.muted,
+                              color: context.palette.muted,
                             ),
                           ),
                         ],
@@ -282,7 +279,7 @@ class _Figure extends StatelessWidget {
         style: amountStyle(
           fontSize: 20,
           fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
-          color: strong ? Palette.ink : Palette.inkSoft,
+          color: strong ? context.palette.ink : context.palette.inkSoft,
         ),
       ),
     ],
@@ -316,7 +313,7 @@ class _CardPaymentCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 4,
               children: [
-                const Text('CARD PAYMENT', style: _columnLabel),
+                Text('CARD PAYMENT', style: _columnLabel(context)),
                 Text(
                   category.name,
                   style: const TextStyle(
@@ -331,8 +328,8 @@ class _CardPaymentCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     color: unfunded.isPositive
-                        ? Palette.problemText
-                        : Palette.muted,
+                        ? context.palette.problemText
+                        : context.palette.muted,
                   ),
                 ),
               ],
@@ -356,40 +353,40 @@ class _TableHeader extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
     child: Row(
       children: [
-        const SizedBox(
+        SizedBox(
           width: _dateColumn,
-          child: Text('DATE', style: _columnLabel),
+          child: Text('DATE', style: _columnLabel(context)),
         ),
-        const Expanded(child: Text('PAYEE', style: _columnLabel)),
-        const SizedBox(
+        Expanded(child: Text('PAYEE', style: _columnLabel(context))),
+        SizedBox(
           width: _categoryColumn,
-          child: Text('CATEGORY', style: _columnLabel),
+          child: Text('CATEGORY', style: _columnLabel(context)),
         ),
-        const SizedBox(
+        SizedBox(
           width: _outflowColumn,
           child: Text(
             'OUTFLOW',
-            style: _columnLabel,
+            style: _columnLabel(context),
             textAlign: TextAlign.right,
           ),
         ),
-        const SizedBox(
+        SizedBox(
           width: _inflowColumn,
           child: Text(
             'INFLOW',
-            style: _columnLabel,
+            style: _columnLabel(context),
             textAlign: TextAlign.right,
           ),
         ),
-        const SizedBox(
+        SizedBox(
           width: _clearedColumn,
-          child: Text('CLEARED', style: _columnLabel),
+          child: Text('CLEARED', style: _columnLabel(context)),
         ),
-        const SizedBox(
+        SizedBox(
           width: _balanceColumn,
           child: Text(
             'BALANCE',
-            style: _columnLabel,
+            style: _columnLabel(context),
             textAlign: TextAlign.right,
           ),
         ),
@@ -421,8 +418,8 @@ class _RegisterTableRow extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: Palette.divider)),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Row(
           children: [
@@ -430,7 +427,7 @@ class _RegisterTableRow extends StatelessWidget {
               width: _dateColumn,
               child: Text(
                 formatDay(t.date),
-                style: const TextStyle(fontSize: 13, color: Palette.muted),
+                style: TextStyle(fontSize: 13, color: context.palette.muted),
               ),
             ),
             Expanded(
@@ -440,7 +437,9 @@ class _RegisterTableRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 14,
-                  color: unreviewed ? Palette.problemText : Palette.ink,
+                  color: unreviewed
+                      ? context.palette.problemText
+                      : context.palette.ink,
                 ),
               ),
             ),
@@ -450,7 +449,7 @@ class _RegisterTableRow extends StatelessWidget {
                 _categoryLabel(state, t),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, color: Palette.muted),
+                style: TextStyle(fontSize: 13, color: context.palette.muted),
               ),
             ),
             SizedBox(
@@ -475,7 +474,10 @@ class _RegisterTableRow extends StatelessWidget {
                 clearedLabel(t.cleared),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: _clearedColor(t.cleared)),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _clearedColor(context, t.cleared),
+                ),
               ),
             ),
             SizedBox(
@@ -484,7 +486,10 @@ class _RegisterTableRow extends StatelessWidget {
                 runningBalance.format(),
                 key: ValueKey('register-running-${t.id}'),
                 textAlign: TextAlign.right,
-                style: amountStyle(fontSize: 13, color: Palette.inkSoft),
+                style: amountStyle(
+                  fontSize: 13,
+                  color: context.palette.inkSoft,
+                ),
               ),
             ),
           ],
@@ -494,11 +499,12 @@ class _RegisterTableRow extends StatelessWidget {
   }
 }
 
-Color _clearedColor(ClearedStatus status) => switch (status) {
-  ClearedStatus.uncleared => Palette.muted,
-  ClearedStatus.cleared => Palette.inkSoft,
-  ClearedStatus.reconciled => Palette.positiveText,
-};
+Color _clearedColor(BuildContext context, ClearedStatus status) =>
+    switch (status) {
+      ClearedStatus.uncleared => context.palette.muted,
+      ClearedStatus.cleared => context.palette.inkSoft,
+      ClearedStatus.reconciled => context.palette.positiveText,
+    };
 
 String _payeeLabel(BudgetState state, Transaction t) => t.isTransfer
     ? 'Transfer ${t.amount.isNegative ? 'to' : 'from'} '
@@ -602,7 +608,11 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.close, size: 22, color: Palette.ink),
+                    icon: Icon(
+                      Icons.close,
+                      size: 22,
+                      color: context.palette.ink,
+                    ),
                   ),
                   Expanded(
                     child: Text(
@@ -677,9 +687,11 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
               ),
             ),
             Container(
-              decoration: const BoxDecoration(
-                color: Palette.card,
-                border: Border(top: BorderSide(color: Palette.cardBorder)),
+              decoration: BoxDecoration(
+                color: context.palette.card,
+                border: Border(
+                  top: BorderSide(color: context.palette.cardBorder),
+                ),
               ),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: FilledButton(
@@ -712,7 +724,7 @@ class _PaymentRow extends StatelessWidget {
     decoration: BoxDecoration(
       border: first
           ? null
-          : const Border(top: BorderSide(color: Palette.divider)),
+          : Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       spacing: 12,
@@ -720,7 +732,7 @@ class _PaymentRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: const TextStyle(fontSize: 15, color: Palette.inkSoft),
+            style: TextStyle(fontSize: 15, color: context.palette.inkSoft),
           ),
         ),
         Flexible(
@@ -750,7 +762,7 @@ class _Choice extends StatelessWidget {
             style: const TextStyle(fontSize: 15),
           ),
         ),
-        const Icon(Icons.keyboard_arrow_down, size: 18, color: Palette.ink),
+        Icon(Icons.keyboard_arrow_down, size: 18, color: context.palette.ink),
       ],
     ),
   );

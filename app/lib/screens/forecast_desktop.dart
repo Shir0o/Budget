@@ -135,16 +135,16 @@ class _DesktopForecastScreenState extends State<DesktopForecastScreen> {
                   key: const ValueKey('forecast-short'),
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                   decoration: BoxDecoration(
-                    color: Palette.problemPill,
+                    color: context.palette.problemPill,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     spacing: 8,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.warning_amber_rounded,
                         size: 16,
-                        color: Palette.problemText,
+                        color: context.palette.problemText,
                       ),
                       Expanded(
                         child: Text(
@@ -153,10 +153,10 @@ class _DesktopForecastScreenState extends State<DesktopForecastScreen> {
                                     'its scheduled bills.'
                               : '${short.length} months cannot cover their '
                                     'scheduled bills.',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
-                            color: Palette.problemText,
+                            color: context.palette.problemText,
                           ),
                         ),
                       ),
@@ -290,6 +290,7 @@ class _ChartCard extends StatelessWidget {
             child: CustomPaint(
               key: const ValueKey('forecast-chart'),
               painter: _BalanceChart(
+                palette: context.palette,
                 balances: balances,
                 days: days,
                 span: span,
@@ -300,7 +301,7 @@ class _ChartCard extends StatelessWidget {
           ),
           Text(
             'Today to $end',
-            style: const TextStyle(fontSize: 11, color: Palette.muted),
+            style: TextStyle(fontSize: 11, color: context.palette.muted),
           ),
         ],
       ),
@@ -332,10 +333,10 @@ class _Stat extends StatelessWidget {
     children: [
       Text(
         label,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           letterSpacing: 0.88,
-          color: Palette.muted,
+          color: context.palette.muted,
         ),
       ),
       Text(
@@ -344,13 +345,13 @@ class _Stat extends StatelessWidget {
         style: amountStyle(
           fontSize: 24,
           fontWeight: FontWeight.w600,
-          color: problem ? Palette.problemText : Palette.ink,
+          color: problem ? context.palette.problemText : context.palette.ink,
         ).copyWith(letterSpacing: -0.4),
       ),
       if (detail case final detail?)
         Text(
           'on $detail',
-          style: const TextStyle(fontSize: 12, color: Palette.muted),
+          style: TextStyle(fontSize: 12, color: context.palette.muted),
         ),
     ],
   );
@@ -364,12 +365,14 @@ class _BalanceChart extends CustomPainter {
     required this.days,
     required this.span,
     required this.lowest,
+    required this.palette,
   });
 
   final List<Money> balances;
   final List<int> days;
   final int span;
   final int lowest;
+  final Palette palette;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -399,13 +402,13 @@ class _BalanceChart extends CustomPainter {
       area,
       Paint()
         ..style = PaintingStyle.fill
-        ..color = Palette.positivePill,
+        ..color = palette.positivePill,
     );
     // A dashed baseline at zero, which the area is filled down to.
     if (low == 0 || balances.any((balance) => balance.isNegative)) {
       final zero = y(0);
       final dash = Paint()
-        ..color = Palette.fieldBorder
+        ..color = palette.fieldBorder
         ..strokeWidth = 1;
       for (var dx = 0.0; dx < size.width; dx += 8) {
         canvas.drawLine(Offset(dx, zero), Offset(dx + 4, zero), dash);
@@ -417,7 +420,7 @@ class _BalanceChart extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2
         ..strokeJoin = StrokeJoin.round
-        ..color = Palette.teal,
+        ..color = palette.accent,
     );
     for (final (i, balance) in balances.indexed) {
       canvas.drawCircle(
@@ -425,8 +428,8 @@ class _BalanceChart extends CustomPainter {
         i == lowest ? 4 : 2.5,
         Paint()
           ..color = i == lowest && balance.isNegative
-              ? Palette.problemText
-              : Palette.teal,
+              ? palette.problemText
+              : palette.accent,
       );
     }
   }
@@ -434,6 +437,7 @@ class _BalanceChart extends CustomPainter {
   @override
   bool shouldRepaint(_BalanceChart old) {
     if (old.lowest != lowest || old.span != span) return true;
+    if (old.palette != palette) return true;
     if (old.balances.length != balances.length) return true;
     for (var i = 0; i < balances.length; i++) {
       if (old.balances[i].cents != balances[i].cents) return true;
@@ -592,8 +596,8 @@ class _DueRow extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 52),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    decoration: const BoxDecoration(
-      border: Border(top: BorderSide(color: Palette.divider)),
+    decoration: BoxDecoration(
+      border: Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       spacing: 10,
@@ -602,7 +606,7 @@ class _DueRow extends StatelessWidget {
           width: 44,
           child: Text(
             formatDay(due.date),
-            style: const TextStyle(fontSize: 12, color: Palette.muted),
+            style: TextStyle(fontSize: 12, color: context.palette.muted),
           ),
         ),
         Expanded(
@@ -623,7 +627,7 @@ class _DueRow extends StatelessWidget {
                 ].join(' · '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11, color: Palette.muted),
+                style: TextStyle(fontSize: 11, color: context.palette.muted),
               ),
             ],
           ),

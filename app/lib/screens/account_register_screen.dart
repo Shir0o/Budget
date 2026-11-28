@@ -65,8 +65,8 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
                 NewTransactionScreen(engine: widget.engine, accountId: id),
               ),
               tooltip: 'New transaction',
-              backgroundColor: Palette.teal,
-              foregroundColor: Colors.white,
+              backgroundColor: context.palette.accent,
+              foregroundColor: context.palette.onAccent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(18),
               ),
@@ -88,7 +88,7 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   Expanded(
                     child: Text(
@@ -211,7 +211,7 @@ class _Figure extends StatelessWidget {
         style: amountStyle(
           fontSize: 20,
           fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
-          color: strong ? Palette.ink : Palette.inkSoft,
+          color: strong ? context.palette.ink : context.palette.inkSoft,
         ),
       ),
     ],
@@ -250,7 +250,7 @@ class _RegisterRow extends StatelessWidget {
         decoration: BoxDecoration(
           border: first
               ? null
-              : const Border(top: BorderSide(color: Palette.divider)),
+              : Border(top: BorderSide(color: context.palette.divider)),
         ),
         child: Row(
           spacing: 12,
@@ -272,7 +272,9 @@ class _RegisterRow extends StatelessWidget {
                     '${formatDay(t.date)} · $what · ${clearedLabel(t.cleared)}',
                     style: TextStyle(
                       fontSize: 12,
-                      color: unreviewed ? Palette.problemText : Palette.muted,
+                      color: unreviewed
+                          ? context.palette.problemText
+                          : context.palette.muted,
                     ),
                   ),
                 ],

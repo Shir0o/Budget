@@ -29,7 +29,8 @@ class BudgetApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Budget',
     debugShowCheckedModeBanner: false,
-    theme: buildTheme(),
+    theme: buildTheme(Palette.light, Brightness.light),
+    darkTheme: buildTheme(Palette.dark, Brightness.dark),
     // The lock screen covers the whole window, and the shell frames the app's
     // screens: the phone app below the breakpoint, a Mac window above it
     // (ticket 61).

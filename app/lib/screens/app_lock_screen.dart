@@ -81,8 +81,8 @@ class _AppLockScreenState extends State<AppLockScreen> {
                               key: const ValueKey('app-lock-switch'),
                               value: enabled,
                               onChanged: _set,
-                              activeThumbColor: Palette.card,
-                              activeTrackColor: Palette.teal,
+                              activeThumbColor: context.palette.card,
+                              activeTrackColor: context.palette.accent,
                               materialTapTargetSize:
                                   MaterialTapTargetSize.padded,
                             ),
@@ -95,9 +95,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
                     const SizedBox(height: 12),
                     Text(
                       problem,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.problemText,
+                        color: context.palette.problemText,
                       ),
                     ),
                   ],

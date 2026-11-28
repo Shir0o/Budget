@@ -20,7 +20,7 @@ class BackHeader extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
             tooltip: 'Back',
             icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-            color: Palette.ink,
+            color: context.palette.ink,
             constraints: const BoxConstraints.tightFor(width: 44, height: 44),
           ),
         Expanded(
@@ -51,16 +51,20 @@ class InfoNote extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 1),
-          child: Icon(Icons.lock_outline, size: 20, color: Palette.inkSoft),
+          child: Icon(
+            Icons.lock_outline,
+            size: 20,
+            color: context.palette.inkSoft,
+          ),
         ),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Palette.inkSoft,
+              color: context.palette.inkSoft,
               height: 1.45,
             ),
           ),
@@ -97,8 +101,8 @@ class SettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(
-      color: Palette.card,
-      border: Border.all(color: Palette.cardBorder),
+      color: context.palette.card,
+      border: Border.all(color: context.palette.cardBorder),
       borderRadius: BorderRadius.circular(16),
     ),
     clipBehavior: Clip.antiAlias,
@@ -109,10 +113,10 @@ class SettingsCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
           child: Text(
             section.title.toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Palette.muted,
+              color: context.palette.muted,
               letterSpacing: 0.72,
             ),
           ),
@@ -144,7 +148,7 @@ class _RowTile extends StatelessWidget {
           decoration: BoxDecoration(
             border: first
                 ? null
-                : const Border(top: BorderSide(color: Palette.divider)),
+                : Border(top: BorderSide(color: context.palette.divider)),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -166,19 +170,19 @@ class _RowTile extends StatelessWidget {
                           Text(row.label, style: const TextStyle(fontSize: 15)),
                           Text(
                             value,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: Palette.muted,
+                              color: context.palette.muted,
                             ),
                           ),
                         ],
                       ),
                     ),
                     if (row.onTap != null)
-                      const Icon(
+                      Icon(
                         Icons.chevron_right,
                         size: 18,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                   ],
                 );
@@ -202,17 +206,17 @@ class _RowTile extends StatelessWidget {
                       child: Text(
                         value,
                         textAlign: TextAlign.end,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 13,
-                          color: Palette.muted,
+                          color: context.palette.muted,
                         ),
                       ),
                     ),
                   if (row.onTap != null)
-                    const Icon(
+                    Icon(
                       Icons.chevron_right,
                       size: 18,
-                      color: Palette.muted,
+                      color: context.palette.muted,
                     ),
                 ],
               );

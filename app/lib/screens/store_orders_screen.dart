@@ -171,7 +171,7 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                       width: 44,
                       height: 44,
                     ),
-                    icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                    icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   const Expanded(
                     child: Text(
@@ -218,9 +218,9 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                     const SizedBox(height: 12),
                     Text(
                       _error,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 14,
-                        color: Palette.problemText,
+                        color: context.palette.problemText,
                       ),
                     ),
                   ],
@@ -240,9 +240,9 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                       '${charges.length} orders read · '
                       '${matches.length} match a bank line',
                       key: const ValueKey('store-summary'),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                     for (final match in matches) ...[
@@ -322,9 +322,9 @@ class _MatchCard extends StatelessWidget {
                     ),
                     Text(
                       '${formatDay(transaction.date)} · $account',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ],
@@ -336,7 +336,7 @@ class _MatchCard extends StatelessWidget {
               ),
             ],
           ),
-          const Divider(height: 1, color: Palette.divider),
+          Divider(height: 1, color: context.palette.divider),
           for (final item in items.take(_shown))
             Row(
               spacing: 12,
@@ -359,7 +359,7 @@ class _MatchCard extends StatelessWidget {
           if (items.length > _shown)
             Text(
               'and ${items.length - _shown} more',
-              style: const TextStyle(fontSize: 13, color: Palette.muted),
+              style: TextStyle(fontSize: 13, color: context.palette.muted),
             ),
           Row(
             spacing: 8,
