@@ -222,9 +222,15 @@ StoreCharge? _amazon(OrderEmail email) {
 }
 
 /// Walmart's "Thanks for your order" email: items from the pictures' alt
-/// text (`quantity 2 item Bananas`) and the order total.
+/// text (`quantity 2 item Bananas`), which keeps the full names that the
+/// visible text cuts short, and the order total. Anything after the "You
+/// might also like" recommendations heading isn't part of the order.
 StoreCharge? _walmart(OrderEmail email) {
   final lines = email.lines;
+  final suggestionsAt = lines.indexWhere(_walmartSuggestions.hasMatch);
+  final orderLines = suggestionsAt < 0
+      ? lines
+      : lines.sublist(0, suggestionsAt);
   final total = _amountAfter(lines, (line) => line.startsWith('Order total'));
   final placed =
       _civil(
@@ -249,7 +255,7 @@ StoreCharge? _walmart(OrderEmail email) {
             'walmart-${placed.toIso()}-${total.cents}');
   final items = <StoreItem>[];
   final seen = <String>{};
-  for (final line in lines) {
+  for (final line in orderLines) {
     final item = RegExp(
       r'^quantity (\d+) items? (.+)$',
       caseSensitive: false,
@@ -272,6 +278,11 @@ StoreCharge? _walmart(OrderEmail email) {
     total: total,
   );
 }
+
+final _walmartSuggestions = RegExp(
+  r'^(you might also like|you may also like|recommended for you)',
+  caseSensitive: false,
+);
 
 /// AliExpress's "orders confirmed" email: one or more orders, each with its
 /// number, item and total. One payment covers them all, so the whole email
