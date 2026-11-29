@@ -100,17 +100,20 @@ class _DriveAccountCardState extends State<DriveAccountCard> {
           if (!_loaded)
             const Hint('Checking…')
           else if (!_signIn.available)
-            const Text(
+            Text(
               'Google sign-in isn’t set up in this build of Budget, so it '
               'can’t reach Drive.',
               key: ValueKey('drive-unavailable'),
-              style: TextStyle(fontSize: 14, color: Palette.problemText),
+              style: TextStyle(
+                fontSize: 14,
+                color: context.palette.problemText,
+              ),
             )
           else if (account != null) ...[
             Text(
               account,
               key: const ValueKey('drive-account'),
-              style: const TextStyle(fontSize: 14, color: Palette.inkSoft),
+              style: TextStyle(fontSize: 14, color: context.palette.inkSoft),
             ),
             Align(
               alignment: Alignment.centerLeft,
@@ -121,12 +124,12 @@ class _DriveAccountCardState extends State<DriveAccountCard> {
               ),
             ),
           ] else ...[
-            const Text(
+            Text(
               'Connect the Google account whose Drive holds this budget. '
               'Budget asks only for its own hidden folder, never your files.',
               style: TextStyle(
                 fontSize: 14,
-                color: Palette.inkSoft,
+                color: context.palette.inkSoft,
                 height: 1.45,
               ),
             ),
@@ -134,9 +137,9 @@ class _DriveAccountCardState extends State<DriveAccountCard> {
               Text(
                 problem,
                 key: const ValueKey('drive-problem'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13,
-                  color: Palette.problemText,
+                  color: context.palette.problemText,
                 ),
               ),
             FilledButton(

@@ -81,10 +81,10 @@ class _PairDeviceScreenState extends State<PairDeviceScreen> {
                               SelectableText(
                                 payload.code,
                                 key: const ValueKey('pairing-code'),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontFamily: 'IBMPlexMono',
                                   fontSize: 11,
-                                  color: Palette.muted,
+                                  color: context.palette.muted,
                                   height: 1.4,
                                 ),
                               ),
@@ -122,11 +122,12 @@ class PairingQr extends StatelessWidget {
     data: payload.code,
     version: QrVersions.auto,
     size: size,
-    backgroundColor: Palette.card,
-    eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Palette.ink),
-    dataModuleStyle: const QrDataModuleStyle(
+    backgroundColor: Palette.light.card,
+    // QR codes stay dark on light so cameras can read them.
+    eyeStyle: QrEyeStyle(eyeShape: QrEyeShape.square, color: Palette.light.ink),
+    dataModuleStyle: QrDataModuleStyle(
       dataModuleShape: QrDataModuleShape.square,
-      color: Palette.ink,
+      color: Palette.light.ink,
     ),
   );
 }

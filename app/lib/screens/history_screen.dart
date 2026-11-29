@@ -196,7 +196,7 @@ class _EntityHistoryScreenState extends State<EntityHistoryScreen> {
                     width: 44,
                     height: 44,
                   ),
-                  icon: const Icon(Icons.chevron_left, color: Palette.ink),
+                  icon: Icon(Icons.chevron_left, color: context.palette.ink),
                 ),
                 Expanded(
                   child: Column(
@@ -204,9 +204,9 @@ class _EntityHistoryScreenState extends State<EntityHistoryScreen> {
                     children: [
                       Text(
                         widget.name,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Palette.muted,
+                          color: context.palette.muted,
                         ),
                       ),
                       const Text(
@@ -228,7 +228,7 @@ class _EntityHistoryScreenState extends State<EntityHistoryScreen> {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 44),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      foregroundColor: Palette.problemText,
+                      foregroundColor: context.palette.problemText,
                       textStyle: const TextStyle(
                         fontFamily: sansFamily,
                         fontSize: 13,
@@ -328,11 +328,11 @@ class HistoryEntries extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(8, children.isEmpty ? 4 : 8, 8, 0),
             child: Text(
               heading.toUpperCase(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 letterSpacing: 0.96,
                 fontWeight: FontWeight.w600,
-                color: Palette.muted,
+                color: context.palette.muted,
               ),
             ),
           ),
@@ -416,28 +416,40 @@ class ActorBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (icon, background, foreground) = switch (entry.actor.kind) {
-      ActorKind.person => (Icons.person_outline, Palette.zeroPill, Palette.ink),
+      ActorKind.person => (
+        Icons.person_outline,
+        context.palette.zeroPill,
+        context.palette.ink,
+      ),
       ActorKind.bankSync => (
         Icons.account_balance_outlined,
-        Palette.bankPill,
-        Palette.bankText,
+        context.palette.bankPill,
+        context.palette.bankText,
       ),
       ActorKind.automation => (
         Icons.bolt,
-        Palette.positivePill,
-        Palette.positiveText,
+        context.palette.positivePill,
+        context.palette.positiveText,
       ),
       ActorKind.import => (
         Icons.file_download_outlined,
-        Palette.zeroPill,
-        Palette.inkSoft,
+        context.palette.zeroPill,
+        context.palette.inkSoft,
       ),
-      ActorKind.mcp => (Icons.code, Palette.mcpPill, Palette.mcpText),
-      ActorKind.revert => (Icons.history, Palette.zeroPill, Palette.inkSoft),
+      ActorKind.mcp => (
+        Icons.code,
+        context.palette.mcpPill,
+        context.palette.mcpText,
+      ),
+      ActorKind.revert => (
+        Icons.history,
+        context.palette.zeroPill,
+        context.palette.inkSoft,
+      ),
       ActorKind.other => (
         Icons.help_outline,
-        Palette.zeroPill,
-        Palette.inkSoft,
+        context.palette.zeroPill,
+        context.palette.inkSoft,
       ),
     };
     return Row(
@@ -456,10 +468,10 @@ class ActorBadge extends StatelessWidget {
         Flexible(
           child: Text(
             actorLabel(entry),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
-              color: Palette.inkSoft,
+              color: context.palette.inkSoft,
             ),
           ),
         ),
@@ -499,8 +511,8 @@ class _EntryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
-        color: Palette.card,
-        border: Border.all(color: Palette.cardBorder),
+        color: context.palette.card,
+        border: Border.all(color: context.palette.cardBorder),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -513,7 +525,7 @@ class _EntryCard extends StatelessWidget {
               Expanded(child: ActorBadge(entry)),
               Text(
                 '$device${formatTime(entry.time)}',
-                style: const TextStyle(fontSize: 12, color: Palette.muted),
+                style: TextStyle(fontSize: 12, color: context.palette.muted),
               ),
             ],
           ),
@@ -530,7 +542,7 @@ class _EntryCard extends StatelessWidget {
                     style: TextButton.styleFrom(
                       minimumSize: const Size(0, 44),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
-                      foregroundColor: Palette.problemText,
+                      foregroundColor: context.palette.problemText,
                       textStyle: const TextStyle(
                         fontFamily: sansFamily,
                         fontSize: 13,
@@ -572,7 +584,7 @@ class _ChangeLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(fontSize: 12, color: Palette.inkSoft);
+    final style = TextStyle(fontSize: 12, color: context.palette.inkSoft);
     return Text.rich(
       TextSpan(
         style: style,
@@ -581,8 +593,8 @@ class _ChangeLine extends StatelessWidget {
           if (change.before case final before?) ...[
             TextSpan(
               text: before,
-              style: const TextStyle(
-                color: Palette.muted,
+              style: TextStyle(
+                color: context.palette.muted,
                 decoration: TextDecoration.lineThrough,
               ),
             ),
@@ -592,9 +604,9 @@ class _ChangeLine extends StatelessWidget {
           if (change.note case final note?)
             TextSpan(
               text: '  $note',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: Palette.muted,
+                color: context.palette.muted,
                 fontStyle: FontStyle.italic,
               ),
             ),

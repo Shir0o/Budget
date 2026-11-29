@@ -93,13 +93,13 @@ class _JoinScreenState extends State<JoinScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const Text(
+                        Text(
                           'On the device that already has the budget, open '
                           'Settings → Pair a device. Its code starts with '
                           'budget://pair.',
                           style: TextStyle(
                             fontSize: 14,
-                            color: Palette.inkSoft,
+                            color: context.palette.inkSoft,
                             height: 1.45,
                           ),
                         ),
@@ -122,9 +122,9 @@ class _JoinScreenState extends State<JoinScreen> {
                           Text(
                             problem,
                             key: const ValueKey('join-problem'),
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: Palette.problemText,
+                              color: context.palette.problemText,
                             ),
                           ),
                         FilledButton(

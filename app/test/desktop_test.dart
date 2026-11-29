@@ -429,7 +429,7 @@ void main() {
         matching: find.text(engine.state.balance(card.id).format()),
       ),
     );
-    expect(balance.style?.color, Palette.problemText);
+    expect(balance.style?.color, Palette.light.problemText);
   });
 
   testWidgets('Welcome fills the window with no sidebar', (tester) async {

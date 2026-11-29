@@ -41,7 +41,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 48, 16, 12),
                 children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.fromLTRB(8, 0, 8, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -59,7 +59,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           'A zero-based budget that lives on this phone.',
                           style: TextStyle(
                             fontSize: 15,
-                            color: Palette.inkSoft,
+                            color: context.palette.inkSoft,
                             height: 1.5,
                           ),
                         ),
@@ -107,9 +107,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               ),
             ),
             Container(
-              decoration: const BoxDecoration(
-                color: Palette.card,
-                border: Border(top: BorderSide(color: Palette.cardBorder)),
+              decoration: BoxDecoration(
+                color: context.palette.card,
+                border: Border(
+                  top: BorderSide(color: context.palette.cardBorder),
+                ),
               ),
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               child: Column(
@@ -194,12 +196,12 @@ class _Promise extends StatelessWidget {
     decoration: BoxDecoration(
       border: first
           ? null
-          : const Border(top: BorderSide(color: Palette.divider)),
+          : Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       spacing: 12,
       children: [
-        Icon(icon, size: 20, color: Palette.teal),
+        Icon(icon, size: 20, color: context.palette.accent),
         Text(text, style: const TextStyle(fontSize: 15)),
       ],
     ),

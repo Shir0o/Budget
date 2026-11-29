@@ -150,7 +150,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
             pane: _pane,
             onChoose: (pane) => setState(() => _pane = pane),
           ),
-          const VerticalDivider(width: 1, color: Palette.cardBorder),
+          VerticalDivider(width: 1, color: context.palette.cardBorder),
           Expanded(
             child: !_loaded
                 ? const Center(child: CircularProgressIndicator())
@@ -600,7 +600,7 @@ class _PaneSidebar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     key: const ValueKey('settings-panes'),
     width: 240,
-    color: Palette.card,
+    color: context.palette.card,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -616,7 +616,7 @@ class _PaneSidebar extends StatelessWidget {
                   onPressed: () => Navigator.of(context).pop(),
                   tooltip: 'Back',
                   icon: const Icon(Icons.chevron_left, size: 20),
-                  color: Palette.ink,
+                  color: context.palette.ink,
                   constraints: const BoxConstraints.tightFor(
                     width: 40,
                     height: 40,
@@ -650,13 +650,17 @@ class _PaneSidebar extends StatelessWidget {
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
-                        color: item == pane ? Palette.summary : null,
+                        color: item == pane ? context.palette.summary : null,
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
                         spacing: 10,
                         children: [
-                          Icon(item.icon, size: 18, color: Palette.inkSoft),
+                          Icon(
+                            item.icon,
+                            size: 18,
+                            color: context.palette.inkSoft,
+                          ),
                           Expanded(
                             child: Text(
                               item.label,
@@ -694,20 +698,20 @@ class _ProblemCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
     decoration: BoxDecoration(
-      color: Palette.problemPill,
-      border: Border.all(color: Palette.problemBorder),
+      color: context.palette.problemPill,
+      border: Border.all(color: context.palette.problemBorder),
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 10,
       children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(top: 1),
           child: Icon(
             Icons.error_outline,
             size: 18,
-            color: Palette.problemText,
+            color: context.palette.problemText,
           ),
         ),
         Expanded(
@@ -718,9 +722,9 @@ class _ProblemCard extends StatelessWidget {
               for (final line in lines)
                 Text(
                   line,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
-                    color: Palette.problemText,
+                    color: context.palette.problemText,
                     height: 1.4,
                   ),
                 ),
@@ -729,7 +733,7 @@ class _ProblemCard extends StatelessWidget {
                 child: TextButton(
                   onPressed: onFix,
                   style: TextButton.styleFrom(
-                    foregroundColor: Palette.problemText,
+                    foregroundColor: context.palette.problemText,
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                   ),
                   child: const Text('Fix'),

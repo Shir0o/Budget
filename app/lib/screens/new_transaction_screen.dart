@@ -326,19 +326,19 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                               prefixStyle: amountStyle(
                                 fontSize: 32,
                                 fontWeight: FontWeight.w600,
-                                color: Palette.ink,
+                                color: context.palette.ink,
                               ),
                               errorText: _amountError,
                               filled: false,
-                              enabledBorder: const UnderlineInputBorder(
+                              enabledBorder: UnderlineInputBorder(
                                 borderSide: BorderSide(
-                                  color: Palette.teal,
+                                  color: context.palette.accent,
                                   width: 2,
                                 ),
                               ),
-                              focusedBorder: const UnderlineInputBorder(
+                              focusedBorder: UnderlineInputBorder(
                                 borderSide: BorderSide(
-                                  color: Palette.teal,
+                                  color: context.palette.accent,
                                   width: 2,
                                 ),
                               ),
@@ -458,9 +458,9 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                                 ),
                                 child: Text(
                                   error,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: Palette.problemText,
+                                    color: context.palette.problemText,
                                   ),
                                 ),
                               ),
@@ -493,9 +493,11 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                                 16,
                                 14,
                               ),
-                              decoration: const BoxDecoration(
+                              decoration: BoxDecoration(
                                 border: Border(
-                                  top: BorderSide(color: Palette.divider),
+                                  top: BorderSide(
+                                    color: context.palette.divider,
+                                  ),
                                 ),
                               ),
                               child: Column(
@@ -511,9 +513,9 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                                   if (_businessError case final error?)
                                     Text(
                                       error,
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                         fontSize: 12,
-                                        color: Palette.problemText,
+                                        color: context.palette.problemText,
                                       ),
                                     ),
                                 ],
@@ -550,9 +552,9 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                           helperText: _memoError == null
                               ? accountNumberMessage
                               : null,
-                          helperStyle: const TextStyle(
+                          helperStyle: TextStyle(
                             fontSize: 12,
-                            color: Palette.muted,
+                            color: context.palette.muted,
                           ),
                         ),
                       ),
@@ -568,7 +570,7 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                             onPressed: _repeat,
                             style: TextButton.styleFrom(
                               minimumSize: const Size(44, 44),
-                              foregroundColor: Palette.teal,
+                              foregroundColor: context.palette.accent,
                             ),
                             child: const Text('Repeat'),
                           ),
@@ -576,7 +578,7 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                             onPressed: _split,
                             style: TextButton.styleFrom(
                               minimumSize: const Size(44, 44),
-                              foregroundColor: Palette.teal,
+                              foregroundColor: context.palette.accent,
                             ),
                             child: const Text('Split'),
                           ),
@@ -631,7 +633,7 @@ class _Row extends StatelessWidget {
       decoration: BoxDecoration(
         border: first
             ? null
-            : const Border(top: BorderSide(color: Palette.divider)),
+            : Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -664,7 +666,7 @@ class _Choice extends StatelessWidget {
             style: const TextStyle(fontSize: 15),
           ),
         ),
-        const Icon(Icons.keyboard_arrow_down, size: 18, color: Palette.ink),
+        Icon(Icons.keyboard_arrow_down, size: 18, color: context.palette.ink),
       ],
     ),
   );
@@ -703,12 +705,15 @@ class _CategoryChoice extends StatelessWidget {
                   Text(
                     '${available.format()} available',
                     key: const ValueKey('transaction-category-available'),
-                    style: const TextStyle(fontSize: 12, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.muted,
+                    ),
                   ),
               ],
             ),
           ),
-          const Icon(Icons.keyboard_arrow_down, size: 18, color: Palette.ink),
+          Icon(Icons.keyboard_arrow_down, size: 18, color: context.palette.ink),
         ],
       ),
     );

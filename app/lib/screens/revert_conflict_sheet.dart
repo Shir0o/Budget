@@ -133,7 +133,7 @@ class _FieldConflictBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
       decoration: BoxDecoration(
-        border: Border.all(color: Palette.cardBorder),
+        border: Border.all(color: context.palette.cardBorder),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -202,7 +202,7 @@ class _Choice extends StatelessWidget {
             Icon(
               selected ? Icons.radio_button_checked : Icons.radio_button_off,
               size: 20,
-              color: selected ? Palette.teal : Palette.muted,
+              color: selected ? context.palette.accent : context.palette.muted,
             ),
             Expanded(child: Text(label, style: const TextStyle(fontSize: 14))),
           ],
@@ -221,20 +221,20 @@ class _DependentsBox extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
     decoration: BoxDecoration(
-      color: Palette.problemPill,
-      border: Border.all(color: Palette.problemBorder),
+      color: context.palette.problemPill,
+      border: Border.all(color: context.palette.problemBorder),
       borderRadius: BorderRadius.circular(14),
     ),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        const Text(
+        Text(
           'Depends on what this created',
           style: TextStyle(
             fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: Palette.problemText,
+            color: context.palette.problemText,
           ),
         ),
         Text(
@@ -246,7 +246,7 @@ class _DependentsBox extends StatelessWidget {
         for (final entry in dependents)
           Text(
             '${entry.summary} · ${actorLabel(entry)}',
-            style: const TextStyle(fontSize: 13, color: Palette.inkSoft),
+            style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
           ),
       ],
     ),

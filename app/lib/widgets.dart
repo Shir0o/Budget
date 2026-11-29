@@ -55,10 +55,10 @@ class AvailablePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (background, foreground) = amount.isNegative
-        ? (Palette.problemPill, Palette.problemText)
+        ? (context.palette.problemPill, context.palette.problemText)
         : amount.isPositive
-        ? (Palette.positivePill, Palette.positiveText)
-        : (Palette.zeroPill, Palette.inkSoft);
+        ? (context.palette.positivePill, context.palette.positiveText)
+        : (context.palette.zeroPill, context.palette.inkSoft);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -208,9 +208,9 @@ class MainNav extends StatelessWidget {
     }
     final state = engine.state;
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Palette.card,
-        border: Border(top: BorderSide(color: Palette.cardBorder)),
+      decoration: BoxDecoration(
+        color: context.palette.card,
+        border: Border(top: BorderSide(color: context.palette.cardBorder)),
       ),
       child: SafeArea(
         top: false,
@@ -275,13 +275,15 @@ class _NavTab extends StatelessWidget {
                 width: 56,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: selected ? Palette.positivePill : null,
+                  color: selected ? context.palette.positivePill : null,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Icon(
                   icon,
                   size: 22,
-                  color: selected ? Palette.positiveText : Palette.muted,
+                  color: selected
+                      ? context.palette.positiveText
+                      : context.palette.muted,
                 ),
               ),
               if (badge > 0)
@@ -297,7 +299,7 @@ class _NavTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Palette.problemText,
+                      color: context.palette.problemText,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     // The pill grows with the text scale, so the count has to
@@ -309,7 +311,7 @@ class _NavTab extends StatelessWidget {
                         style: amountStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
-                          color: Colors.white,
+                          color: context.palette.card,
                         ),
                       ),
                     ),
@@ -327,7 +329,7 @@ class _NavTab extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? Palette.ink : Palette.muted,
+                  color: selected ? context.palette.ink : context.palette.muted,
                 ),
               ),
             ),
@@ -364,7 +366,7 @@ class MonthSwitcher extends StatelessWidget {
           onPressed: () => onChanged(month.previous),
           tooltip: 'Previous month',
           constraints: size,
-          icon: const Icon(Icons.chevron_left, color: Palette.muted),
+          icon: Icon(Icons.chevron_left, color: context.palette.muted),
         ),
         SizedBox(
           width: labelWidth,
@@ -380,7 +382,7 @@ class MonthSwitcher extends StatelessWidget {
           onPressed: () => onChanged(month.next),
           tooltip: 'Next month',
           constraints: size,
-          icon: const Icon(Icons.chevron_right, color: Palette.muted),
+          icon: Icon(Icons.chevron_right, color: context.palette.muted),
         ),
       ],
     );
@@ -398,8 +400,8 @@ class CardBox extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: padding ?? const EdgeInsets.fromLTRB(16, 14, 16, 14),
     decoration: BoxDecoration(
-      color: Palette.card,
-      border: Border.all(color: Palette.cardBorder),
+      color: context.palette.card,
+      border: Border.all(color: context.palette.cardBorder),
       borderRadius: BorderRadius.circular(16),
     ),
     child: child,
@@ -414,10 +416,10 @@ class FieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: const TextStyle(
+    style: TextStyle(
       fontSize: 13,
       fontWeight: FontWeight.w500,
-      color: Palette.inkSoft,
+      color: context.palette.inkSoft,
     ),
   );
 }
@@ -430,7 +432,7 @@ class Hint extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: const TextStyle(fontSize: 12, color: Palette.muted, height: 1.4),
+    style: TextStyle(fontSize: 12, color: context.palette.muted, height: 1.4),
   );
 }
 
@@ -479,9 +481,11 @@ class SelectChip extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 36),
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: BoxDecoration(
-              color: selected ? Palette.ink : Palette.card,
+              color: selected ? context.palette.ink : context.palette.card,
               border: Border.all(
-                color: selected ? Palette.ink : Palette.fieldBorder,
+                color: selected
+                    ? context.palette.ink
+                    : context.palette.fieldBorder,
               ),
               borderRadius: BorderRadius.circular(999),
             ),
@@ -494,7 +498,9 @@ class SelectChip extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-                  color: selected ? Palette.background : Palette.ink,
+                  color: selected
+                      ? context.palette.background
+                      : context.palette.ink,
                 ),
               ),
             ),
@@ -533,7 +539,7 @@ class FormHeader extends StatelessWidget {
         IconButton(
           onPressed: onClose,
           tooltip: 'Close',
-          icon: const Icon(Icons.close, size: 22, color: Palette.ink),
+          icon: Icon(Icons.close, size: 22, color: context.palette.ink),
           constraints: const BoxConstraints.tightFor(width: 44, height: 44),
         ),
         Expanded(
@@ -546,8 +552,8 @@ class FormHeader extends StatelessWidget {
         FilledButton(
           onPressed: onSave,
           style: FilledButton.styleFrom(
-            backgroundColor: Palette.ink,
-            foregroundColor: Palette.background,
+            backgroundColor: context.palette.ink,
+            foregroundColor: context.palette.background,
             minimumSize: const Size(0, 44),
             padding: const EdgeInsets.symmetric(horizontal: 18),
           ),
@@ -615,8 +621,8 @@ class Segmented<T> extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(3),
     decoration: BoxDecoration(
-      color: Palette.zeroPill,
-      border: Border.all(color: Palette.cardBorder),
+      color: context.palette.zeroPill,
+      border: Border.all(color: context.palette.cardBorder),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
@@ -628,7 +634,9 @@ class Segmented<T> extends StatelessWidget {
               button: true,
               selected: value == selected,
               child: Material(
-                color: value == selected ? Palette.ink : Palette.card,
+                color: value == selected
+                    ? context.palette.ink
+                    : context.palette.card,
                 borderRadius: BorderRadius.circular(9),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(9),
@@ -649,8 +657,8 @@ class Segmented<T> extends StatelessWidget {
                             ? FontWeight.w600
                             : FontWeight.w500,
                         color: value == selected
-                            ? Palette.background
-                            : Palette.inkSoft,
+                            ? context.palette.background
+                            : context.palette.inkSoft,
                       ),
                     ),
                   ),

@@ -160,8 +160,8 @@ class _ScheduleRow extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Palette.divider)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -176,12 +176,12 @@ class _ScheduleRow extends StatelessWidget {
                   '${everyText(schedule.implied)} · Next '
                   '${formatDate(schedule.nextDue)}'
                   '${account == null ? '' : ' · $account'}',
-                  style: const TextStyle(fontSize: 12, color: Palette.muted),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, size: 18, color: Palette.muted),
+          Icon(Icons.chevron_right, size: 18, color: context.palette.muted),
         ],
       ),
     ),
@@ -200,8 +200,8 @@ class _SuggestionRow extends StatelessWidget {
     child: Container(
       constraints: const BoxConstraints(minHeight: 56),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Palette.divider)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Row(
         spacing: 12,
@@ -215,7 +215,7 @@ class _SuggestionRow extends StatelessWidget {
                   '${suggestion.count} charges · '
                   '${suggestion.amount.formatDollars()} '
                   '${everyText(RepeatingTarget(amount: Money(suggestion.amount.cents.abs()), every: suggestion.every, interval: suggestion.interval, nextDue: suggestion.nextDue))} · next ${formatDate(suggestion.nextDue)}',
-                  style: const TextStyle(fontSize: 12, color: Palette.muted),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
                 ),
               ],
             ),

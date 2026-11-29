@@ -144,8 +144,8 @@ class _ImportActualScreenState extends State<ImportActualScreen> {
                     _Banner(
                       key: const ValueKey('import-error'),
                       icon: Icons.error_outline,
-                      background: Palette.problemPill,
-                      foreground: Palette.problemText,
+                      background: context.palette.problemPill,
+                      foreground: context.palette.problemText,
                       lines: [_error],
                     ),
                     const SizedBox(height: 12),
@@ -154,8 +154,8 @@ class _ImportActualScreenState extends State<ImportActualScreen> {
                     _Banner(
                       key: const ValueKey('import-done'),
                       icon: Icons.check_circle_outline,
-                      background: Palette.positivePill,
-                      foreground: Palette.positiveText,
+                      background: context.palette.positivePill,
+                      foreground: context.palette.positiveText,
                       lines: [
                         'Imported ${commit.transactions} transactions as one '
                             'group you can revert from Change History.',
@@ -172,8 +172,8 @@ class _ImportActualScreenState extends State<ImportActualScreen> {
                       _Banner(
                         key: const ValueKey('import-not-empty'),
                         icon: Icons.info_outline,
-                        background: Palette.summary,
-                        foreground: Palette.inkSoft,
+                        background: context.palette.summary,
+                        foreground: context.palette.inkSoft,
                         lines: const [
                           'This budget already has history. An import is one '
                               'time per budget, so choose New budget from the '
@@ -284,7 +284,7 @@ class _ImportActualScreenState extends State<ImportActualScreen> {
   Widget _warnings(List<String> warnings) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     decoration: BoxDecoration(
-      color: Palette.summary,
+      color: context.palette.summary,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Column(
@@ -294,9 +294,9 @@ class _ImportActualScreenState extends State<ImportActualScreen> {
         for (final warning in warnings)
           Text(
             warning,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
-              color: Palette.inkSoft,
+              color: context.palette.inkSoft,
               height: 1.4,
             ),
           ),
@@ -318,7 +318,7 @@ class _Row extends StatelessWidget {
     decoration: BoxDecoration(
       border: first
           ? null
-          : const Border(top: BorderSide(color: Palette.divider)),
+          : Border(top: BorderSide(color: context.palette.divider)),
     ),
     child: Row(
       spacing: 12,
@@ -333,7 +333,7 @@ class _Row extends StatelessWidget {
         Text(
           value,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 13, color: Palette.muted),
+          style: TextStyle(fontSize: 13, color: context.palette.muted),
         ),
       ],
     ),

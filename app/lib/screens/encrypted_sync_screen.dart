@@ -200,8 +200,8 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
                         _Banner(
                           key: const ValueKey('sync-errors'),
                           icon: Icons.error_outline,
-                          background: Palette.problemPill,
-                          foreground: Palette.problemText,
+                          background: context.palette.problemPill,
+                          foreground: context.palette.problemText,
                           lines: _errors,
                         ),
                         const SizedBox(height: 12),
@@ -210,8 +210,8 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
                         _Banner(
                           key: const ValueKey('sync-attention'),
                           icon: Icons.report_outlined,
-                          background: Palette.problemPill,
-                          foreground: Palette.problemText,
+                          background: context.palette.problemPill,
+                          foreground: context.palette.problemText,
                           lines: [
                             'Sync left something to check in Review:',
                             for (final item in _attention) item.message,
@@ -230,8 +230,8 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
                         _Banner(
                           key: const ValueKey('sync-message'),
                           icon: Icons.info_outline,
-                          background: Palette.summary,
-                          foreground: Palette.inkSoft,
+                          background: context.palette.summary,
+                          foreground: context.palette.inkSoft,
                           lines: _message,
                         ),
                       ],
@@ -264,14 +264,14 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
               'Turn on sync',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
-            const Text(
+            Text(
               'Your budget syncs between your own devices through Google '
               'Drive’s hidden app folder. Every file is sealed with this '
               'budget’s Budget Key before it leaves the device, so it works '
               'offline and catches up later.',
               style: TextStyle(
                 fontSize: 14,
-                color: Palette.inkSoft,
+                color: context.palette.inkSoft,
                 height: 1.45,
               ),
             ),
@@ -364,14 +364,14 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
                 'Budget Key',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
               ),
-              const Text(
+              Text(
                 'The 24-word recovery phrase is the way back if you lose every '
                 'device. Rotate the key if a device is lost or stolen: the '
                 'budget is re-sealed, the old files are deleted, and the other '
                 'device has to pair again.',
                 style: TextStyle(
                   fontSize: 14,
-                  color: Palette.inkSoft,
+                  color: context.palette.inkSoft,
                   height: 1.45,
                 ),
               ),

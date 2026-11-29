@@ -196,8 +196,8 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
                   if (_error.isNotEmpty) ...[
                     _Banner(
                       key: const ValueKey('ynab-error'),
-                      background: Palette.problemPill,
-                      foreground: Palette.problemText,
+                      background: context.palette.problemPill,
+                      foreground: context.palette.problemText,
                       lines: [_error],
                     ),
                     const SizedBox(height: 12),
@@ -205,8 +205,8 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
                   if (_lastCommit case final commit?) ...[
                     _Banner(
                       key: const ValueKey('ynab-done'),
-                      background: Palette.positivePill,
-                      foreground: Palette.positiveText,
+                      background: context.palette.positivePill,
+                      foreground: context.palette.positiveText,
                       lines: [
                         'Pulled in ${commit.transactions} '
                             '${commit.transactions == 1 ? 'transaction' : 'transactions'}'
@@ -222,8 +222,8 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
                   if (!_hasHistory)
                     _Banner(
                       key: const ValueKey('ynab-no-history'),
-                      background: Palette.summary,
-                      foreground: Palette.inkSoft,
+                      background: context.palette.summary,
+                      foreground: context.palette.inkSoft,
                       lines: const [
                         'Import from Actual first. This compares a YNAB export '
                             'with the history already in this budget.',
@@ -323,7 +323,7 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
               decoration: BoxDecoration(
                 border: i == 0
                     ? null
-                    : const Border(top: BorderSide(color: Palette.divider)),
+                    : Border(top: BorderSide(color: context.palette.divider)),
               ),
               child: Row(
                 spacing: 12,
@@ -338,7 +338,10 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
                   Text(
                     value,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: Palette.muted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.palette.muted,
+                    ),
                   ),
                 ],
               ),
@@ -418,8 +421,8 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         constraints: const BoxConstraints(minHeight: 44),
         decoration: BoxDecoration(
-          color: Palette.card,
-          border: Border.all(color: Palette.fieldBorder),
+          color: context.palette.card,
+          border: Border.all(color: context.palette.fieldBorder),
           borderRadius: BorderRadius.circular(10),
         ),
         child: DropdownButtonHideUnderline(
@@ -467,8 +470,8 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
               fontSize: 13,
               height: 1.4,
               color: tally.isClear && tally.expected == 0
-                  ? Palette.teal
-                  : Palette.inkSoft,
+                  ? context.palette.accent
+                  : context.palette.inkSoft,
             ),
           ),
           if (items.isEmpty)
@@ -497,8 +500,8 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
     final decision = pull == null ? null : _decisions[pull.key];
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: Palette.divider)),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -516,8 +519,8 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
                 fontSize: 13,
                 height: 1.4,
                 color: item.status == ComparisonStatus.differs
-                    ? Palette.problemText
-                    : Palette.muted,
+                    ? context.palette.problemText
+                    : context.palette.muted,
               ),
             ),
           if (pull != null)
@@ -552,9 +555,9 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
                       decision.isAdd
                           ? 'Will be added'
                           : 'Ignored · ${decision.reason}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
-                        color: Palette.muted,
+                        color: context.palette.muted,
                       ),
                     ),
                   ),
@@ -590,7 +593,7 @@ class _ImportCompareScreenState extends State<ImportCompareScreen> {
             unresolved.isEmpty
                 ? 'Every YNAB-only item is decided.'
                 : '${unresolved.length} of ${pulls.length} still to decide.',
-            style: const TextStyle(fontSize: 13, color: Palette.inkSoft),
+            style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
           ),
           FilledButton(
             key: const ValueKey('ynab-pull'),

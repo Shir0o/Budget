@@ -239,11 +239,11 @@ On the Mac, with the GitHub CLI signed in:
    ./bin/generate_keys
    ```
 
-   It prints the public key (44 characters, ending in `=`).
+   `./bin/generate_keys -p` prints just the public key (44 characters, ending in `=`).
 3. Give the release workflow both halves:
 
    ```bash
-   gh variable set SPARKLE_PUBLIC_ED_KEY -R Shir0o/Budget --body 'PASTE_THE_PUBLIC_KEY'
+   gh variable set SPARKLE_PUBLIC_ED_KEY -R Shir0o/Budget --body "$(./bin/generate_keys -p)"
    ./bin/generate_keys -x sparkle-private-key.txt
    gh secret set SPARKLE_PRIVATE_KEY -R Shir0o/Budget < sparkle-private-key.txt
    rm sparkle-private-key.txt
