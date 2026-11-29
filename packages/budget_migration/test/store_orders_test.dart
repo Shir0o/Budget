@@ -151,6 +151,53 @@ void main() {
       expect(byBank['b-2']!.memo(), 'Desk Lamp');
     });
 
+    test('same price on the same day goes by the words in the memo', () {
+      const csv = '''
+Date,Order,Item,Amount
+11/05/2026,W-1,Sample Foam Earplugs 10 pair,14.19
+11/05/2026,W-2,Sample Clip-on Sunglasses,14.19
+''';
+      final budget = _Budget()
+        ..bank('b-1', 'WALMART.COM', -1419, 6)
+        ..bank('b-2', 'WALMART.COM', -1419, 6);
+      String id(String bankId) => budget.engine.state.transactions
+          .firstWhere((t) => t.bankId == bankId)
+          .id;
+      budget.engine
+        ..execute(EditTransaction(transactionId: id('b-1'), memo: 'Sunglasses'))
+        ..execute(
+          EditTransaction(transactionId: id('b-2'), memo: 'Earplug #home'),
+        );
+      final charges = readStoreOrders(utf8.encode(csv), Store.walmart);
+
+      final matches = matchStoreOrders(budget.engine.state, charges);
+
+      final byBank = {for (final m in matches) m.transaction.bankId: m};
+      expect(byBank['b-1']!.memo(), 'Sample Clip-on Sunglasses');
+      expect(byBank['b-2']!.memo(), 'Sample Foam Earplugs 10 pair');
+    });
+
+    test('a closer date still wins over memo words', () {
+      const csv = '''
+Date,Order,Item,Amount
+11/05/2026,W-1,Sample Earplugs,14.19
+''';
+      final budget = _Budget()
+        ..bank('b-1', 'WALMART.COM', -1419, 5)
+        ..bank('b-2', 'WALMART.COM', -1419, 7);
+      final far = budget.engine.state.transactions
+          .firstWhere((t) => t.bankId == 'b-2')
+          .id;
+      budget.engine.execute(
+        EditTransaction(transactionId: far, memo: 'Earplugs'),
+      );
+      final charges = readStoreOrders(utf8.encode(csv), Store.walmart);
+
+      final match = matchStoreOrders(budget.engine.state, charges).single;
+
+      expect(match.transaction.bankId, 'b-1');
+    });
+
     test('leaves out a line outside the date window', () {
       final budget = _Budget()..bank('b-1', 'AMZN Mktp US', -2165, 20);
       final charges = readStoreOrders(utf8.encode(_amazonCsv), Store.amazon);
