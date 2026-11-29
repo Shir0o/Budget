@@ -30,6 +30,18 @@ ImportPlan _plan({List<TagMapping>? tags}) => buildImportPlan(
 
 void main() {
   group('ActualExport', () {
+    test('decodes HTML entities that bank feeds leave in text', () {
+      expect(decodeHtmlEntities('Books &amp; Coffee'), 'Books & Coffee');
+      expect(decodeHtmlEntities('Joe&#39;s &quot;Deli&quot;'), 'Joe\'s "Deli"');
+      expect(decodeHtmlEntities('A&#x26;B &lt;1&gt;'), 'A&B <1>');
+      expect(decodeHtmlEntities('Tom & Jerry'), 'Tom & Jerry');
+      expect(decodeHtmlEntities('&amp;amp;'), '&amp;');
+      expect(
+        decodeHtmlEntities('&#0; &#xD800; &bogus;'),
+        '&#0; &#xD800; &bogus;',
+      );
+    });
+
     test(
       'reads accounts, groups, Categories and payees, skipping tombstones',
       () {

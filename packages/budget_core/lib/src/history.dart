@@ -312,7 +312,7 @@ final class ChangeHistory {
       event.groupId,
       () => _Group(event.groupId),
     );
-    final spec = eventSpecs[event.type];
+    final spec = eventSpecs[event.type] ?? _reviewSpec(event);
     if (spec == null) {
       // A redaction names the entities it rewrote but changes no state
       // (ticket 11), so per-entity history still lists it.
@@ -367,6 +367,47 @@ final class ChangeHistory {
     );
     group.records.add(record);
     _records.add(record);
+  }
+
+  /// A person's ReviewSet as the transaction's lines after it, the way
+  /// BudgetState applies it, so history shows what the review set and can
+  /// undo it. Null when it changed nothing BudgetState would keep.
+  EventSpec? _reviewSpec(Event event) {
+    if (event.type != EventType.reviewSet || !event.actor.isPerson) {
+      return null;
+    }
+    final p = event.payload;
+    final entity = EntityRef.transaction(p['transactionId'] as String);
+    final split = _values[entity]?[splitField] as Map?;
+    if (split == null) return null;
+    final lines = [
+      for (final line in (split['lines'] as List).cast<Map>())
+        if (line['lineId'] != p['lineId'])
+          line
+        else
+          {
+            'lineId': line['lineId'],
+            'amountCents': line['amountCents'],
+            'category': p['category'],
+            'business': ?p['business'],
+            'businessTag': ?p['businessTag'],
+            'memo': line['memo'] ?? '',
+            'recipient': ?p['recipient'],
+            'reviewed': true,
+          },
+    ];
+    return EventSpec(
+      (_) => [
+        SetsFields(entity, {
+          splitField: {'amountCents': split['amountCents'], 'lines': lines},
+        }),
+      ],
+      references: (_) => [
+        if (p['category'] case final String category
+            when category != readyToAssignCategory)
+          EntityRef.category(category),
+      ],
+    );
   }
 
   /// For each record, the fields a later Event from another device replaced.
@@ -679,6 +720,15 @@ final class ChangeHistory {
   // Summaries -------------------------------------------------------------
 
   _Described? _describe(_Record record) {
+    if (record.event.type == EventType.reconciled) {
+      final p = record.event.payload;
+      return _Described(_reconciled(p), [
+        HistoryChange(
+          'Cleared balance',
+          after: Money(p['clearedBalanceCents'] as int).format(),
+        ),
+      ]);
+    }
     final applied = record.applied;
     if (applied == null || applied.isEmpty) return null;
     final a = applied.first;
@@ -792,6 +842,7 @@ final class ChangeHistory {
         ('category', 'Category', (l) => _categoryName(l['category'])),
         ('business', 'Business', _business),
         ('memo', 'Line memo', (l) => _show('memo', l['memo'] ?? '')),
+        ('recipient', 'Recipient', _recipient),
         ('reviewed', 'Reviewed', (l) => l['reviewed'] == true ? 'Yes' : 'No'),
       ];
       for (final (key, name, show) in checks) {
@@ -800,6 +851,12 @@ final class ChangeHistory {
         changed.add(key);
         changes.add(HistoryChange(name, before: x, after: y, note: note));
       }
+    } else if (bLines.length == aLines.length &&
+        _show(splitField, b) == _show(splitField, a) &&
+        _lineRecipientChanges(bLines, aLines).isNotEmpty) {
+      // Same lines and amounts: only who received a gift changed.
+      changed.add('recipient');
+      changes.addAll(_lineRecipientChanges(bLines, aLines, note: note));
     } else if (_show(splitField, b) != _show(splitField, a) ||
         changes.isEmpty) {
       changed.add('lines');
@@ -821,6 +878,7 @@ final class ChangeHistory {
                   '${_categoryName(aLines.single['category'])}',
             ['business'] => 'Set business status of $label',
             ['memo'] => 'Set line memo of $label',
+            ['recipient'] => 'Set gift recipient of $label',
             ['reviewed'] when aLines.single['reviewed'] == true =>
               'Marked $label Reviewed',
             _ => 'Changed lines of $label',
@@ -828,8 +886,50 @@ final class ChangeHistory {
     return _Described(sentence, changes);
   }
 
+  /// `Reconciled Checking at 1,250.00 on Nov 28, 2026`.
+  String _reconciled(Map<String, Object?> p) {
+    final account =
+        _values[EntityRef.account(p['accountId'] as String)]?['name']
+            as String? ??
+        'an account';
+    return 'Reconciled $account at '
+        '${Money(p['clearedBalanceCents'] as int).format()} on '
+        '${_date(p['date'] as String)}';
+  }
+
+  String _recipient(Map line) {
+    final name = line['recipient'] as String?;
+    return name == null || name.isEmpty ? 'None' : name;
+  }
+
+  /// One change per line whose gift recipient differs, matched by position.
+  List<HistoryChange> _lineRecipientChanges(
+    List<Map> before,
+    List<Map> after, {
+    String? note,
+  }) => [
+    for (var i = 0; i < after.length; i++)
+      if (_recipient(before[i]) != _recipient(after[i]))
+        HistoryChange(
+          'Recipient · ${_signed(after[i]['amountCents'] as int)}',
+          before: _recipient(before[i]),
+          after: _recipient(after[i]),
+          note: note,
+        ),
+  ];
+
   String _summarize(_Group group, List<_Described> described) {
     final records = group.records;
+    // Reconciling locks cleared lines and may add an adjustment in the same
+    // group; it has no effect of its own to describe, so it's named here.
+    final reconcile = records
+        .where((r) => r.event.type == EventType.reconciled)
+        .firstOrNull;
+    if (reconcile != null &&
+        records.every((r) => r == reconcile || r.applied != null)) {
+      return '${_reconciled(reconcile.event.payload)}'
+          '${records.length > 1 ? ', with an adjustment' : ''}';
+    }
     if (records.any((r) => r.applied == null)) {
       return 'A change this version of the app doesn’t know';
     }

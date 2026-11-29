@@ -99,6 +99,99 @@ final class _Budget {
 
 void main() {
   group('summaries', () {
+    test('a reconcile with an adjustment names the account and balance', () {
+      final b = _Budget();
+      b.spend('Corner Bistro', 4820, categoryId: b.dining);
+      b.run(
+        Reconcile(
+          accountId: b.checking,
+          date: CivilDate(2026, 11, 28),
+          bankBalance: const Money(40000),
+          addAdjustment: true,
+        ),
+      );
+      expect(
+        b.latest.summary,
+        'Reconciled Checking at 400.00 on Nov 28, 2026, with an adjustment',
+      );
+      expect(
+        b.latest.changes.map((c) => c.toString()),
+        contains('Cleared balance: null → 400.00'),
+      );
+    });
+
+    test('a person\'s review shows what it set and can be undone', () {
+      final b = _Budget();
+      final id = b.spend('Starbucks', 640);
+      final line = b.state.transaction(id)!.lines.single;
+      final reviewed = b.run(
+        ReviewLine(
+          transactionId: id,
+          lineId: line.id,
+          category: b.dining,
+          business: const Personal(),
+        ),
+      );
+      final entry = b.history.entry(reviewed)!;
+      expect(entry.summary, isNot(contains('doesn’t know')));
+      expect(entry.changes.map((c) => c.toString()), [
+        'Category: Uncategorized → Dining out',
+        'Business: Not set → Personal',
+        'Reviewed: No → Yes',
+      ]);
+      expect(entry.canRevert, isTrue);
+      _accepted(b.revert(reviewed));
+      final after = b.state.transaction(id)!.lines.single;
+      expect(after.reviewed, isFalse);
+      expect(after.category, isNull);
+    });
+
+    test('a recipient-only change on split lines lists each recipient', () {
+      final b = _Budget();
+      final id = b.spend('Target', 2000);
+      final first = b.state.transaction(id)!.lines.single.id;
+      b.run(
+        EditTransaction(
+          transactionId: id,
+          lines: [
+            LineInput(
+              id: first,
+              amount: const Money(-1200),
+              business: const Personal(),
+            ),
+            LineInput(
+              amount: const Money(-800),
+              business: const Business(giftsTag),
+            ),
+          ],
+        ),
+      );
+      final lines = b.state.transaction(id)!.lines;
+      b.run(
+        EditTransaction(
+          transactionId: id,
+          lines: [
+            LineInput(
+              id: lines[0].id,
+              amount: lines[0].amount,
+              business: const Personal(),
+            ),
+            LineInput(
+              id: lines[1].id,
+              amount: lines[1].amount,
+              business: const Business(giftsTag),
+              recipient: 'Sam',
+            ),
+          ],
+        ),
+      );
+      expect(b.latest.summary, 'Set gift recipient of Target −20.00');
+      expect(
+        b.latest.changes.single.toString(),
+        'Recipient · −8.00: None → Sam',
+      );
+    });
+
     test('a move between Categories, with before and after values', () {
       final b = _Budget();
       b.assign(b.dining, 10000);
