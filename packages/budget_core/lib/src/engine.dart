@@ -141,9 +141,14 @@ final class BudgetEngine {
   /// [as] stamps this one Command with another Actor than [actor], for a
   /// request an AI app queued through Drive that this device now applies
   /// as `mcp:<client>`.
-  CommandResult execute(Command command, {Actor? as}) {
+  ///
+  /// [groupId] names the change instead of a fresh id, so a caller that may
+  /// run the same request twice, such as an MCP edit request applied again
+  /// after a sync stopped halfway, can tell it already went in. It must be
+  /// unique to that request.
+  CommandResult execute(Command command, {Actor? as, String? groupId}) {
     final before = _state;
-    final result = _execute(command, as: as);
+    final result = _execute(command, as: as, groupId: groupId);
     if (result is Accepted &&
         command is! RunAutomation &&
         _reviewsIncome(before, result.events)) {
@@ -196,13 +201,13 @@ final class BudgetEngine {
     return results;
   }
 
-  CommandResult _execute(Command command, {Actor? as}) {
+  CommandResult _execute(Command command, {Actor? as, String? groupId}) {
     final stamp = _Stamp(this, switch (command) {
       RunAutomation() => Actor.automation,
       ImportBankTransactions() => Actor.bankSync,
       CommitImport() => Actor.imported,
       _ => as ?? actor,
-    });
+    }, groupId: groupId);
     final result = _decide(command, _state, stamp);
     if (result is Accepted) {
       _log.append(result.events);
@@ -216,12 +221,13 @@ final class BudgetEngine {
 
 /// Fills in the Event envelope for one command's group.
 final class _Stamp {
-  _Stamp(this._engine, this.actor)
-    : budgetId = _engine.state.budget?.id ?? newId();
+  _Stamp(this._engine, this.actor, {String? groupId})
+    : budgetId = _engine.state.budget?.id ?? newId(),
+      groupId = groupId ?? newId();
 
   final BudgetEngine _engine;
   final String budgetId;
-  final String groupId = newId();
+  final String groupId;
   final Actor actor;
 
   Event event(String type, Map<String, Object?> payload, {Actor? actor}) =>
@@ -377,10 +383,12 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       ]);
 
     case RenameCategory(:final categoryId, :final name):
-      if (_checkActive(state, categoryId) case final rejected?) return rejected;
-      if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
-      if (state.category(categoryId)!.name == name.trim()) {
-        return const Rejected(Rejection.noChange);
+      // A hidden (archived) Category can be renamed too: nothing else about
+      // it changes.
+      final category = state.category(categoryId);
+      if (category == null) return const Rejected(Rejection.unknownCategory);
+      if (_checkName(name, category.name) case final rejected?) {
+        return rejected;
       }
       return Accepted([
         stamp.event(EventType.categoryRenamed, {
@@ -388,6 +396,31 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
           'name': name.trim(),
         }),
       ]);
+
+    case RenameCategoryGroup(:final groupId, :final name):
+      final group = state.categoryGroup(groupId);
+      if (group == null) return const Rejected(Rejection.unknownCategoryGroup);
+      if (_checkName(name, group.name) case final rejected?) return rejected;
+      return Accepted([
+        stamp.event(EventType.categoryGroupRenamed, {
+          'categoryGroupId': groupId,
+          'name': name.trim(),
+        }),
+      ]);
+
+    case RenameAccount(:final accountId, :final name):
+      final account = state.account(accountId);
+      if (account == null) return const Rejected(Rejection.unknownAccount);
+      if (_checkName(name, account.name) case final rejected?) return rejected;
+      return Accepted([
+        stamp.event(EventType.accountRenamed, {
+          'accountId': accountId,
+          'name': name.trim(),
+        }),
+      ]);
+
+    case SetLineCategory():
+      return _setLineCategory(command, state, stamp);
 
     case SetAssignment(:final categoryId, :final month, :final amount):
       if (_checkActive(state, categoryId) case final rejected?) return rejected;
@@ -535,6 +568,15 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
 }
 
 /// Rejects a Category that doesn't exist or is archived.
+/// Why [name] can't replace [current]: empty, a full account or card
+/// number, or no change.
+Rejected? _checkName(String name, String current) {
+  if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
+  if (_checkText([name]) case final rejected?) return rejected;
+  if (name.trim() == current) return const Rejected(Rejection.noChange);
+  return null;
+}
+
 Rejected? _checkActive(BudgetState state, String categoryId) {
   final category = state.category(categoryId);
   if (category == null) return const Rejected(Rejection.unknownCategory);
@@ -957,6 +999,53 @@ CommandResult _retagLine(RetagLine command, BudgetState state, _Stamp stamp) {
       'lines': [
         for (final other in transaction.lines)
           stored(other.id == line.id ? retagged : other),
+      ],
+    }),
+  ]);
+}
+
+CommandResult _setLineCategory(
+  SetLineCategory command,
+  BudgetState state,
+  _Stamp stamp,
+) {
+  final transaction = state.transaction(command.transactionId);
+  if (transaction == null) {
+    return const Rejected(Rejection.unknownTransaction);
+  }
+  if (transaction.isTransfer) {
+    return const Rejected(Rejection.transferNotReviewable);
+  }
+  final line = transaction.lines
+      .where((line) => line.id == command.lineId)
+      .firstOrNull;
+  if (line == null) return const Rejected(Rejection.unknownLine);
+  final category = command.categoryId;
+  if (category != readyToAssignCategory) {
+    if (_checkActive(state, category) case final rejected?) return rejected;
+  }
+  if (category == line.category) return const Rejected(Rejection.noChange);
+  final moved = TransactionLine(
+    id: line.id,
+    amount: line.amount,
+    category: category,
+    business: line.business,
+    memo: line.memo,
+    recipient: line.recipient,
+    note: line.note,
+    reviewed: line.reviewed,
+  );
+  Map<String, Object?> stored(TransactionLine line) => {
+    ..._storedLine(line),
+    'note': ?line.note,
+  };
+  return Accepted([
+    stamp.event(EventType.transactionSplitSet, {
+      'transactionId': transaction.id,
+      'amountCents': transaction.amount.cents,
+      'lines': [
+        for (final other in transaction.lines)
+          stored(other.id == line.id ? moved : other),
       ],
     }),
   ]);

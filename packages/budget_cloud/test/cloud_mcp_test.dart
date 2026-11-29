@@ -289,6 +289,81 @@ void main() {
       expect(done['message'], isNotEmpty);
     });
 
+    test('a request applied before a sync stopped is reported as applied, '
+        'not refused, the next time', () async {
+      await cloud().call('update_transaction', {
+        'budgetId': phone.budgetId,
+        'transactionId': phone.bankLine.id,
+        'memo': 'Weekly shop',
+      }, client: 'Claude');
+
+      // The edit goes in, then Drive fails before the outcome is saved, as
+      // when the app closes halfway through.
+      final stopped =
+          await McpExchange(
+            drive: drive,
+            key: key,
+            codec: const GzipMcpCodec(),
+          ).run(
+            engine: phone.engine,
+            platform: 'android',
+            pushApplied: () async =>
+                throw const DriveException('The connection dropped.'),
+            now: now,
+          );
+      expect(stopped.error, isNotNull);
+      expect(phone.bankLine.memo, 'Weekly shop');
+      expect(
+        (body(
+                  await cloud().call('list_requests', {
+                    'budgetId': phone.budgetId,
+                  }),
+                )['pending']
+                as List)
+            .length,
+        1,
+      );
+
+      final again = await phone.exchange(drive, key);
+      expect(again.applied, 1);
+      expect(again.refused, 0);
+      final done =
+          (body(
+                        await cloud().call('list_requests', {
+                          'budgetId': phone.budgetId,
+                        }),
+                      )['done']
+                      as List)
+                  .single
+              as Map;
+      expect(done['status'], 'applied');
+      expect(done['groupId'], startsWith('mcp-'));
+      expect(done['appliedBy'], 'android');
+      // Only one change went in.
+      expect(
+        phone.engine.history.entries().where(
+          (entry) => entry.groupId == done['groupId'],
+        ),
+        hasLength(1),
+      );
+    });
+
+    test('a rename asked for in a chat is applied by the app', () async {
+      final account = phone.engine.state.accounts.single;
+      final group = phone.engine.state.categoryGroups.single;
+      for (final (tool, arguments) in [
+        ('rename_account', {'accountId': account.id, 'name': 'Everyday'}),
+        ('rename_category_group', {'groupId': group.id, 'name': 'Monthly'}),
+      ]) {
+        final result = await cloud(writeTools: {tool})
+            .call(tool, {'budgetId': phone.budgetId, ...arguments});
+        expect(result.isError, isFalse, reason: result.text);
+      }
+      expect((await phone.exchange(drive, key)).applied, 2);
+      expect(phone.engine.state.account(account.id)!.name, 'Everyday');
+      expect(phone.engine.state.categoryGroup(group.id)!.name, 'Monthly');
+    });
+
     test('the Mac leaves a new request to the phone', () async {
       await cloud().call('update_transaction', {
         'budgetId': phone.budgetId,

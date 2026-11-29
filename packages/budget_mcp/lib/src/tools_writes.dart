@@ -334,7 +334,9 @@ final writeTools = <WriteTool>[
   ),
   WriteTool(
     name: 'rename_category',
-    description: 'Renames a Category. Its group, Target and lines stay.',
+    description:
+        'Renames a Category, hidden ones included. Its group, Target and '
+        'lines stay.',
     arguments: {
       'budgetId': BudgetTools._budgetId,
       'categoryId': _categoryId,
@@ -342,6 +344,33 @@ final writeTools = <WriteTool>[
     },
     required: ['budgetId', 'categoryId', 'name'],
     build: _renameCategory,
+  ),
+  WriteTool(
+    name: 'rename_category_group',
+    description:
+        'Renames a Category group. Its Categories stay. list_categories gives '
+        'the group ids.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'groupId': {'type': 'string'},
+      'name': {'type': 'string'},
+    },
+    required: ['budgetId', 'groupId', 'name'],
+    build: _renameCategoryGroup,
+  ),
+  WriteTool(
+    name: 'rename_account',
+    description:
+        'Renames an account. Its type, transactions and balances stay. '
+        'list_accounts gives the ids. A full account or card number is '
+        'refused; a last-4 suffix is fine.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'accountId': {'type': 'string'},
+      'name': {'type': 'string'},
+    },
+    required: ['budgetId', 'accountId', 'name'],
+    build: _renameAccount,
   ),
   WriteTool(
     name: 'archive_category',
@@ -409,6 +438,22 @@ final writeTools = <WriteTool>[
     },
     required: ['budgetId', 'transactionId', 'lineId', 'business'],
     build: _retagLine,
+  ),
+  WriteTool(
+    name: 'set_line_category',
+    description:
+        'Moves one line to another Category when the person asks for it. It '
+        'works on a Reviewed line, which stays Reviewed; the line’s Personal '
+        'or Business status, recipient and memo stay as they are. Not for a '
+        'transfer.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'transactionId': {'type': 'string'},
+      'lineId': {'type': 'string'},
+      'categoryId': _categoryId,
+    },
+    required: ['budgetId', 'transactionId', 'lineId', 'categoryId'],
+    build: _setLineCategory,
   ),
   WriteTool(
     name: 'split_line',
@@ -580,6 +625,25 @@ Command _renameCategory(ToolRequest request, CalendarMonth thisMonth) =>
     RenameCategory(
       categoryId: request.requireString('categoryId'),
       name: request.requireString('name'),
+    );
+
+Command _renameCategoryGroup(ToolRequest request, CalendarMonth thisMonth) =>
+    RenameCategoryGroup(
+      groupId: request.requireString('groupId'),
+      name: request.requireString('name'),
+    );
+
+Command _renameAccount(ToolRequest request, CalendarMonth thisMonth) =>
+    RenameAccount(
+      accountId: request.requireString('accountId'),
+      name: request.requireString('name'),
+    );
+
+Command _setLineCategory(ToolRequest request, CalendarMonth thisMonth) =>
+    SetLineCategory(
+      transactionId: request.requireString('transactionId'),
+      lineId: request.requireString('lineId'),
+      categoryId: request.requireString('categoryId'),
     );
 
 Command _archiveCategory(ToolRequest request, CalendarMonth thisMonth) =>

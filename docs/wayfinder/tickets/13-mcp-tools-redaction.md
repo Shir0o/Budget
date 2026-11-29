@@ -25,9 +25,12 @@ Which MCP tools does the local server expose, what are its write limits, and how
 - **Transactions:** `create_transaction`, `update_transaction` (payee, date, amount, memo, cleared), `split_transaction`.
 - **Assignments:** `assign(category, month, amount)`, `move_money(from, to, month, amount)`.
 - **Schedules and targets:** `create_schedule`, `update_schedule`, `set_target`, `clear_target`.
-- **Categories:** `create_category`, `rename_category`, `archive_category`.
+- **Categories:** `create_category`, `rename_category` (hidden ones too), `rename_category_group`, `archive_category`.
+- **Accounts:** `rename_account` (a full account or card number is refused; a last-4 suffix is fine).
+- **Lines:** `retag_line`, `split_line` and `set_line_category` change a line when the person asks for it in a chat, keeping its Review state (ADR 0003, amended).
 - **Review pre-fill:** `suggest_review(transaction, line, category, business, memo)` **fills in** category and business status, and the transaction's memo, but the line **stays Unreviewed** until you confirm it in the app. This keeps "I check each transaction myself" true.
 - **Revert:** `revert_change(groupId)`, only for groups whose actor is `mcp:*`.
+- **Requests applied once:** on the cloud server each write is a request the app applies. Its change is named after the request (`mcp-<request id>`), so a request that went in before a sync stopped halfway is reported as applied with its first time, never applied twice or refused as unchanged.
 
 ### Never exposed
 

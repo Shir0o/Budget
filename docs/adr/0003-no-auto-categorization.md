@@ -18,6 +18,8 @@ Nothing assigns a category or business status without a person's tap. The app ma
 
 **Amended a fourth time 2026-11-28:** the MCP write tool `split_line`, offered the same way, splits one line into two or more parts when the person asks for it in an AI chat, each with its own amount, business status and gift recipient. Every part keeps the line's Category and Review state, as with `retag_line`, so on a Reviewed line each part must need nothing more. Each split is one change the person can revert.
 
+**Amended a fifth time 2026-11-29:** the MCP write tool `set_line_category`, offered the same way, moves one line to another Category when the person asks for it in an AI chat. Like `retag_line` it never changes whether a line is Reviewed: a Reviewed line stays Reviewed, because the person named the new Category, and an Unreviewed one still waits for their tap. Its business status, recipient and memo stay. It refuses a transfer and a hidden Category. Each move is one change the person can revert.
+
 ## Consequences
 
 - More taps per transaction. This is by design: review is part of the product.

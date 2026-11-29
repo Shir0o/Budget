@@ -228,11 +228,16 @@ Event? redactedEvent(Event event, Iterable<RedactTarget> targets) {
           }
         }
       case EventType.accountCreated ||
+          EventType.accountRenamed ||
           EventType.categoryCreated ||
-          EventType.categoryGroupCreated:
+          EventType.categoryRenamed ||
+          EventType.categoryGroupCreated ||
+          EventType.categoryGroupRenamed:
         final kind = switch (event.type) {
-          EventType.accountCreated => EntityKind.account,
-          EventType.categoryCreated => EntityKind.category,
+          EventType.accountCreated ||
+          EventType.accountRenamed => EntityKind.account,
+          EventType.categoryCreated ||
+          EventType.categoryRenamed => EntityKind.category,
           _ => EntityKind.categoryGroup,
         };
         final idKey = switch (kind) {

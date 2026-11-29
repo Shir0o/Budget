@@ -77,6 +77,10 @@ abstract final class EventType {
   /// `{accountId, name, accountType}`
   static const accountCreated = 'AccountCreated';
 
+  /// `{accountId, name}`. An account's new name; its type, transactions and
+  /// balances stay.
+  static const accountRenamed = 'AccountRenamed';
+
   /// `{transactionId, accountId, date, payee, memo, cleared, amountCents,
   /// lines}`. Each line is `{lineId, amountCents, category, business,
   /// businessTag, memo, recipient?, note?, reviewed}`, where `category` is
@@ -113,6 +117,10 @@ abstract final class EventType {
 
   /// `{categoryGroupId, name}`
   static const categoryGroupCreated = 'CategoryGroupCreated';
+
+  /// `{categoryGroupId, name}`. A category group's new name; its Categories
+  /// stay.
+  static const categoryGroupRenamed = 'CategoryGroupRenamed';
 
   /// `{categoryId, categoryGroupId, name, cardAccountId?}`. A Card Payment
   /// Category has the card's `cardAccountId`.

@@ -146,6 +146,11 @@ final Map<String, EventSpec> eventSpecs = {
       }),
     ],
   ),
+  EventType.accountRenamed: EventSpec(
+    (p) => [
+      SetsFields(EntityRef.account(_id(p, 'accountId')), {'name': p['name']}),
+    ],
+  ),
   EventType.accountDeleted: _lifecycle(
     EntityKind.account,
     'accountId',
@@ -209,6 +214,14 @@ final Map<String, EventSpec> eventSpecs = {
       Creates(EntityRef(EntityKind.categoryGroup, _id(p, 'categoryGroupId')), {
         'name': p['name'],
       }),
+    ],
+  ),
+  EventType.categoryGroupRenamed: EventSpec(
+    (p) => [
+      SetsFields(
+        EntityRef(EntityKind.categoryGroup, _id(p, 'categoryGroupId')),
+        {'name': p['name']},
+      ),
     ],
   ),
   EventType.categoryGroupDeleted: _lifecycle(
@@ -444,24 +457,31 @@ List<PlannedEvent>? writeFields(EntityRef entity, Map<String, Object?> fields) {
         deleted ? events.add(event) : events.insert(0, event);
       }
       return events;
-    case EntityKind.account:
-      if (rest.isNotEmpty || deleted == null) return null;
-      return [
-        lifecycle(
-          EventType.accountDeleted,
-          EventType.accountRestored,
-          'accountId',
-        ),
-      ];
-    case EntityKind.categoryGroup:
-      if (rest.isNotEmpty || deleted == null) return null;
-      return [
-        lifecycle(
-          EventType.categoryGroupDeleted,
-          EventType.categoryGroupRestored,
-          'categoryGroupId',
-        ),
-      ];
+    case EntityKind.account || EntityKind.categoryGroup:
+      final account = entity.kind == EntityKind.account;
+      final key = account ? 'accountId' : 'categoryGroupId';
+      if (rest.remove('name') case final String name) {
+        events.add((
+          account ? EventType.accountRenamed : EventType.categoryGroupRenamed,
+          {key: entity.id, 'name': name},
+        ));
+      }
+      if (rest.isNotEmpty || (deleted == null && events.isEmpty)) return null;
+      if (deleted != null) {
+        final event = account
+            ? lifecycle(
+                EventType.accountDeleted,
+                EventType.accountRestored,
+                key,
+              )
+            : lifecycle(
+                EventType.categoryGroupDeleted,
+                EventType.categoryGroupRestored,
+                key,
+              );
+        deleted ? events.add(event) : events.insert(0, event);
+      }
+      return events;
     case EntityKind.budget:
       if (deleted != null || rest.keys.any((k) => k != priorityField)) {
         return null;
