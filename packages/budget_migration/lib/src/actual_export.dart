@@ -338,7 +338,7 @@ ActualExport _read(Database database, Map<String, Object?>? metadata) {
     'payees',
     (row, has) => ActualPayee(
       id: _string(row, 'id')!,
-      name: _string(row, 'name') ?? '',
+      name: decodeHtmlEntities(_string(row, 'name') ?? ''),
       transferAccountId: _string(row, 'transfer_acct'),
     ),
   );
@@ -355,7 +355,7 @@ ActualExport _read(Database database, Map<String, Object?>? metadata) {
           ? null
           : categoryMapping[category] ?? category,
       payeeId: payee == null ? null : payeeMapping[payee] ?? payee,
-      notes: _string(row, 'notes') ?? '',
+      notes: decodeHtmlEntities(_string(row, 'notes') ?? ''),
       cleared: _cleared(row),
       isParent: _bool(row, 'isParent'),
       isChild: _bool(row, 'isChild'),
@@ -494,6 +494,38 @@ String? _metadataText(Map<String, Object?>? metadata, String key) =>
       final String value when value.trim().isNotEmpty => value,
       _ => null,
     };
+
+/// Turns HTML entities that bank feeds leave in names and notes, such as
+/// `&amp;`, back into the characters they stand for.
+String decodeHtmlEntities(String text) {
+  if (!text.contains('&')) return text;
+  return text.replaceAllMapped(
+    RegExp(r'&(amp|lt|gt|quot|apos|nbsp|#\d{1,7}|#[xX][0-9a-fA-F]{1,6});'),
+    (match) {
+      final name = match[1]!;
+      switch (name) {
+        case 'amp':
+          return '&';
+        case 'lt':
+          return '<';
+        case 'gt':
+          return '>';
+        case 'quot':
+          return '"';
+        case 'apos':
+          return "'";
+        case 'nbsp':
+          return ' ';
+      }
+      final code = name[1] == 'x' || name[1] == 'X'
+          ? int.tryParse(name.substring(2), radix: 16)
+          : int.tryParse(name.substring(1));
+      if (code == null || code == 0 || code > 0x10FFFF) return match[0]!;
+      if (code >= 0xD800 && code <= 0xDFFF) return match[0]!;
+      return String.fromCharCode(code);
+    },
+  );
+}
 
 String? _string(Row row, String column) => switch (row[column]) {
   final String value => value,
