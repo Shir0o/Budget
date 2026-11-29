@@ -130,7 +130,7 @@ String businessDetailCsv(BusinessReport report) => _csv(
         line.transaction.payee,
         line.account,
         _decimal(line.line.amount.cents),
-        line.line.memo,
+        line.memo,
         line.tag.name,
         line.line.recipient ?? '',
         _decimal(line.deductible.cents),

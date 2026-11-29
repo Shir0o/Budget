@@ -534,6 +534,13 @@ class _LineRow extends StatelessWidget {
                   transaction.payee.isEmpty ? 'No payee' : transaction.payee,
                   style: const TextStyle(fontSize: 15),
                 ),
+                if (line.memo.isNotEmpty)
+                  Text(
+                    line.memo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, height: 1.3),
+                  ),
                 Text(
                   [
                     formatDate(transaction.date),

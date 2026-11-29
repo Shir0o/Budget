@@ -263,7 +263,7 @@ class GiftRecipientButton extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => const _RecipientDialog(),
+      builder: (_) => _RecipientDialog(line: line),
     );
     if (name == null || name.trim().isEmpty) return;
     final result = engine.execute(
@@ -292,7 +292,10 @@ class GiftRecipientButton extends StatelessWidget {
 }
 
 class _RecipientDialog extends StatefulWidget {
-  const _RecipientDialog();
+  const _RecipientDialog({required this.line});
+
+  /// The gift being named, shown so the person knows which one it is.
+  final BusinessLine line;
 
   @override
   State<_RecipientDialog> createState() => _RecipientDialogState();
@@ -310,13 +313,25 @@ class _RecipientDialogState extends State<_RecipientDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Who was the gift for?'),
-    content: TextField(
-      key: const ValueKey('gift-recipient-name'),
-      controller: _name,
-      autofocus: true,
-      textCapitalization: TextCapitalization.words,
-      decoration: const InputDecoration(hintText: 'Name'),
-      onSubmitted: (value) => Navigator.of(context).pop(value),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Text(
+          key: const ValueKey('gift-recipient-what'),
+          _giftSummary(widget.line),
+          style: const TextStyle(fontSize: 14, height: 1.4),
+        ),
+        TextField(
+          key: const ValueKey('gift-recipient-name'),
+          controller: _name,
+          autofocus: true,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(hintText: 'Name'),
+          onSubmitted: (value) => Navigator.of(context).pop(value),
+        ),
+      ],
     ),
     actions: [
       TextButton(
@@ -332,6 +347,14 @@ class _RecipientDialogState extends State<_RecipientDialog> {
   );
 }
 
+/// A gift in one line: payee, date, amount and what it was.
+String _giftSummary(BusinessLine line) => [
+  line.transaction.payee.isEmpty ? 'No payee' : line.transaction.payee,
+  formatDate(line.transaction.date),
+  line.gross.formatDollars(),
+  if (line.memo.isNotEmpty) line.memo,
+].join(' · ');
+
 /// What a Business warning says, in a sentence. The desktop report shows the
 /// same warnings beside its totals (ticket 67).
 String businessWarningText(
@@ -346,8 +369,10 @@ String businessWarningText(
   GiftWithoutRecipient(:final line) =>
     'A gift to '
         '${line.transaction.payee.isEmpty ? 'no payee' : line.transaction.payee} '
-        'on ${formatDate(line.transaction.date)} has no recipient, so it '
-        'doesn’t count.',
+        'on ${formatDate(line.transaction.date)}, '
+        '${line.gross.formatDollars()}'
+        '${line.memo.isEmpty ? '' : ' (${line.memo})'}, has no recipient, '
+        'so it doesn’t count.',
 };
 
 class _CardHeader extends StatelessWidget {
@@ -472,6 +497,13 @@ class _DetailRow extends StatelessWidget {
                   transaction.payee.isEmpty ? 'No payee' : transaction.payee,
                   style: const TextStyle(fontSize: 15),
                 ),
+                if (line.memo.isNotEmpty)
+                  Text(
+                    line.memo,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, height: 1.3),
+                  ),
                 Text(
                   [
                     formatDate(transaction.date),
