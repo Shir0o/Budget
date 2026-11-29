@@ -28,7 +28,8 @@ final class SyncBook {
   /// This device's own Events in its newest snapshot.
   final int snapshottedEvents;
 
-  /// Device folders seen on the last run, this one included.
+  /// Device folders that held a manifest or Events on the last run, this one
+  /// included.
   final int devices;
 
   /// When the last run finished on this device.

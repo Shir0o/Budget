@@ -75,8 +75,15 @@ final class InMemoryDrive implements DriveGateway {
   @override
   Future<void> delete(String fileId) async {
     final entry = _entries[fileId];
-    if (entry == null || entry.isFolder) {
-      throw const DriveException('No such file');
+    if (entry == null) throw const DriveException('No such file');
+    if (entry.isFolder) {
+      // Drive deletes a folder with its children; keep the same shape.
+      for (final child in [
+        for (final MapEntry(key: id, value: child) in _entries.entries)
+          if (child.parentId == fileId) id,
+      ]) {
+        await delete(child);
+      }
     }
     _entries.remove(fileId);
   }

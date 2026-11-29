@@ -28,6 +28,11 @@ final class McpFolder {
   /// The folder's name, which no device id can be: device ids are UUIDs.
   static const folderName = 'mcp';
 
+  /// Whether [name] is this folder, or the one older builds wrote Events
+  /// into. Neither is a device.
+  static bool isFolderName(String name) =>
+      name == folderName || name == 'cloud-mcp';
+
   final DriveGateway drive;
   final String budgetId;
   final BudgetKey key;
@@ -58,11 +63,8 @@ final class McpFolder {
 
   /// Whether the cloud MCP server is in use for this budget: its folder or
   /// this folder is in Drive. Only then does the app leave summaries.
-  static bool inUse(Iterable<DriveFile> budgetChildren) => budgetChildren.any(
-    (entry) =>
-        entry.isFolder &&
-        (entry.name == folderName || entry.name == 'cloud-mcp'),
-  );
+  static bool inUse(Iterable<DriveFile> budgetChildren) =>
+      budgetChildren.any((entry) => entry.isFolder && isFolderName(entry.name));
 
   Future<DriveFile?> _find(String name, String? parent) async {
     for (final entry in await drive.list(parent)) {

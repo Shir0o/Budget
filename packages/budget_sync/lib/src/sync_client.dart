@@ -60,6 +60,29 @@ final class JoinOutcome {
   final String? error;
 }
 
+/// The device folders in Drive, for the Encrypted sync screen.
+final class DevicesOutcome {
+  const DevicesOutcome({this.devices = const [], this.error});
+
+  /// Every device folder that still holds something, sorted by platform and
+  /// then by id.
+  final List<SyncDevice> devices;
+
+  /// What went wrong, or null when Drive was read.
+  final String? error;
+}
+
+/// What disconnecting one device did.
+final class DisconnectOutcome {
+  const DisconnectOutcome({required this.book, this.error});
+
+  /// This device's sync state after the folder was removed.
+  final SyncBook book;
+
+  /// What went wrong, or null when the device is disconnected.
+  final String? error;
+}
+
 /// What one key rotation did, for the Recovery phrase screen.
 final class RotationOutcome {
   const RotationOutcome({
@@ -271,7 +294,18 @@ final class SyncClient {
         uploadedEvents: uploaded,
         uploadedSeq: seq,
         snapshottedEvents: snapshotted,
-        devices: deviceFolders.length,
+        // Only folders that hold a manifest or Events are devices: a
+        // rotation leaves the other folders empty, and they rejoin when
+        // their device pairs again.
+        devices:
+            1 +
+            [
+              for (final folder in deviceFolders)
+                if (folder.name != deviceId &&
+                    !McpFolder.isFolderName(folder.name) &&
+                    (read[folder.name]?.isNotEmpty ?? false))
+                  folder,
+            ].length,
         lastSync: DateTime.now(),
         rewrittenFor: {...book.rewrittenFor, ...redacted},
       );
@@ -422,6 +456,187 @@ final class SyncClient {
     }
   }
 
+  /// The device folders this budget holds in Drive, with the platform and
+  /// last write each manifest names (ticket 12), for the Encrypted sync
+  /// screen. An empty folder left by a rotation is not a device, and the MCP
+  /// server's folder never is.
+  Future<DevicesOutcome> devices({
+    required String budgetId,
+    required BudgetKey key,
+  }) async {
+    try {
+      final budgetFolder = await _find(budgetId, null);
+      if (budgetFolder == null) return const DevicesOutcome();
+      final devices = <SyncDevice>[];
+      for (final folder in await drive.list(budgetFolder.id)) {
+        if (!folder.isFolder || McpFolder.isFolderName(folder.name)) continue;
+        final files = await drive.list(folder.id);
+        if (files.isEmpty) continue;
+        DeviceManifest? manifest;
+        for (final file in files) {
+          if (file.name != DeviceManifest.fileName) continue;
+          try {
+            manifest = DeviceManifest.fromJson(
+              await SealedFile.open(
+                name: _name(budgetId, folder.name, file.name),
+                file: await drive.download(file.id),
+                key: key,
+              ),
+            );
+          } on Object {
+            // Sealed with another key, or not a manifest: list the folder,
+            // with nothing to say about it.
+          }
+        }
+        devices.add(
+          SyncDevice(
+            deviceId: folder.name,
+            platform: manifest?.platform,
+            updatedMs: manifest?.updatedMs,
+          ),
+        );
+      }
+      devices.sort((a, b) {
+        final platform = (a.platform ?? '').compareTo(b.platform ?? '');
+        return platform != 0 ? platform : a.deviceId.compareTo(b.deviceId);
+      });
+      return DevicesOutcome(devices: devices);
+    } on DriveException catch (error) {
+      return DevicesOutcome(error: error.message);
+    } on SyncException catch (error) {
+      return DevicesOutcome(error: error.message);
+    }
+  }
+
+  /// Removes one device from this budget's sync (ticket 12): folds what its
+  /// folder holds into this device's log, publishes one snapshot of every
+  /// Event under this device's own folder so those Events outlive the
+  /// folder, then deletes that device's folder.
+  ///
+  /// It does not rotate the key: a device that still holds the Budget Key can
+  /// pair again, so a lost or stolen one is locked out with [rotate] instead.
+  /// This device's own folder is never removed here.
+  Future<DisconnectOutcome> disconnect({
+    required BudgetEngine engine,
+    required BudgetKey key,
+    required SyncBook book,
+    required String deviceId,
+  }) async {
+    final budget = engine.state.budget;
+    if (budget == null) {
+      return DisconnectOutcome(
+        book: book,
+        error: 'Create the budget before turning on sync.',
+      );
+    }
+    if (deviceId == engine.deviceId) {
+      return DisconnectOutcome(
+        book: book,
+        error: 'This device can’t disconnect itself. Turn sync off instead.',
+      );
+    }
+    if (McpFolder.isFolderName(deviceId)) {
+      return DisconnectOutcome(
+        book: book,
+        error: 'That folder belongs to the cloud MCP server, not a device.',
+      );
+    }
+    final budgetId = budget.id;
+    try {
+      final budgetFolder = await _find(budgetId, null);
+      if (budgetFolder == null) {
+        return DisconnectOutcome(
+          book: book,
+          error: 'This budget isn’t in Drive yet.',
+        );
+      }
+      DriveFile? target;
+      // This device always remains, whether or not its folder is in Drive.
+      var remaining = 1;
+      for (final entry in await drive.list(budgetFolder.id)) {
+        if (!entry.isFolder || McpFolder.isFolderName(entry.name)) continue;
+        if (entry.name == deviceId) {
+          target = entry;
+        } else if (entry.name != engine.deviceId &&
+            (await drive.list(entry.id)).isNotEmpty) {
+          // An empty folder is a rotated-out device that must pair again,
+          // not a device in the budget.
+          remaining++;
+        }
+      }
+      if (target == null) {
+        return DisconnectOutcome(
+          book: book,
+          error: 'That device isn’t in Drive any more.',
+        );
+      }
+
+      // Keep what the device wrote before its folder goes. A file the
+      // current key can't open is from before a rotation, so its Events are
+      // already out of the budget and can be skipped.
+      final kept = (await _readDevice(
+        target,
+        budgetId,
+        key,
+        skipUnreadable: true,
+      )).distinct;
+      if (kept.isNotEmpty) engine.merge(kept);
+
+      // Publish the whole log under this device's folder, so the removed
+      // device's Events reach every remaining device from here.
+      final events = engine.events;
+      if (events.isNotEmpty) {
+        final myFolder = await _folder(engine.deviceId, budgetFolder.id);
+        final snapshot = Snapshot(
+          budgetId: budgetId,
+          deviceId: engine.deviceId,
+          covered: events.last.hlc,
+          events: events,
+        );
+        final present = [
+          for (final file in await drive.list(myFolder))
+            if (file.name == snapshot.name) file,
+        ];
+        if (present.isEmpty) {
+          await _write(
+            budgetId,
+            engine.deviceId,
+            myFolder,
+            snapshot.name,
+            snapshot.toJson(),
+            key,
+          );
+        }
+      }
+
+      for (final file in await drive.list(target.id)) {
+        await drive.delete(file.id);
+      }
+      await drive.delete(target.id);
+
+      final own = [
+        for (final event in engine.events)
+          if (event.deviceId == engine.deviceId) event,
+      ];
+      return DisconnectOutcome(
+        book: SyncBook(
+          enabled: book.enabled,
+          uploadedEvents: book.uploadedEvents,
+          uploadedSeq: book.uploadedSeq,
+          // The fresh snapshot holds this device's own Events too.
+          snapshottedEvents: own.length,
+          devices: remaining,
+          lastSync: DateTime.now(),
+          rewrittenFor: book.rewrittenFor,
+        ),
+      );
+    } on DriveException catch (error) {
+      return DisconnectOutcome(book: book, error: error.message);
+    } on SyncException catch (error) {
+      return DisconnectOutcome(book: book, error: error.message);
+    }
+  }
+
   /// Rotates the Budget Key (ticket 12, for a lost or stolen device): seals a
   /// fresh snapshot of every Event with [newKey], deletes every file the old
   /// key sealed, and starts this device's folder again.
@@ -505,8 +720,9 @@ final class SyncClient {
           enabled: book.enabled,
           uploadedEvents: own.length,
           snapshottedEvents: own.length,
-          // New segments start at 1 again, beside the snapshot.
-          devices: deviceFolders.isEmpty ? 1 : deviceFolders.length,
+          // New segments start at 1 again, beside the snapshot. The other
+          // folders are empty now, so this is the only device.
+          devices: 1,
           lastSync: DateTime.now(),
           rewrittenFor: book.rewrittenFor,
         ),
@@ -682,12 +898,15 @@ final class SyncClient {
   }
 
   /// Every Event [folder] holds, from its segments and snapshots, and the
-  /// platform its manifest names.
+  /// platform its manifest names. With [skipUnreadable], a file this key
+  /// can't open (one from before a rotation) is passed over instead of
+  /// failing the whole folder.
   Future<SyncBatch> _readDevice(
     DriveFile folder,
     String budgetId,
     BudgetKey key, {
     List<DriveFile>? read,
+    bool skipUnreadable = false,
   }) async {
     final events = <Event>[];
     String? platform;
@@ -696,15 +915,19 @@ final class SyncClient {
         continue;
       }
       read?.add(file);
-      final body = await SealedFile.open(
-        name: _name(budgetId, folder.name, file.name),
-        file: await drive.download(file.id),
-        key: key,
-      );
-      if (file.name == DeviceManifest.fileName) {
-        platform = DeviceManifest.fromJson(body).platform;
-      } else {
-        events.addAll(readEvents(body));
+      try {
+        final body = await SealedFile.open(
+          name: _name(budgetId, folder.name, file.name),
+          file: await drive.download(file.id),
+          key: key,
+        );
+        if (file.name == DeviceManifest.fileName) {
+          platform = DeviceManifest.fromJson(body).platform;
+        } else {
+          events.addAll(readEvents(body));
+        }
+      } on SyncException {
+        if (!skipUnreadable) rethrow;
       }
     }
     return SyncBatch(deviceId: folder.name, platform: platform, events: events);
