@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.0](https://github.com/Shir0o/Budget/compare/v1.11.0...v1.12.0) (2026-11-29)
+
+
+### Features
+
+* **mcp:** rename accounts, categories and groups, move a line's category, and report a retried request as applied ([#66](https://github.com/Shir0o/Budget/issues/66)) ([93bb80d](https://github.com/Shir0o/Budget/commit/93bb80dcdea87f2c5215aae05a06a54e03dc7788))
+
 ## [1.11.0](https://github.com/Shir0o/Budget/compare/v1.10.0...v1.11.0) (2026-11-29)
 
 
