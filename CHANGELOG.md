@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.0](https://github.com/Shir0o/Budget/compare/v1.10.0...v1.11.0) (2026-11-29)
+
+
+### Features
+
+* **review:** add a memo field to Review, and let suggest_review fill it ([#64](https://github.com/Shir0o/Budget/issues/64)) ([343bc9f](https://github.com/Shir0o/Budget/commit/343bc9f5ade04e4d2fd2464116badbb4d6bbc3eb))
+
 ## [1.10.0](https://github.com/Shir0o/Budget/compare/v1.9.0...v1.10.0) (2026-11-29)
 
 
