@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.10.0](https://github.com/Shir0o/Budget/compare/v1.9.0...v1.10.0) (2026-11-29)
+
+
+### Features
+
+* show item names in the Business report, and keep Store item names responsive ([#59](https://github.com/Shir0o/Budget/issues/59)) ([cdd1a63](https://github.com/Shir0o/Budget/commit/cdd1a6350ac09cf08e9b7be70af3c883e5964551))
+
+
+### Bug Fixes
+
+* describe reconciles, reviews and recipient changes in Change History; decode HTML entities on import ([#58](https://github.com/Shir0o/Budget/issues/58)) ([445e777](https://github.com/Shir0o/Budget/commit/445e777c80cc5c2511080305796b03d5ffd2eef5))
+* give notes and other leftover light colors a dark version ([#61](https://github.com/Shir0o/Budget/issues/61)) ([52935d5](https://github.com/Shir0o/Budget/commit/52935d530dd075ad4cbacfb1ecd0f433fce8e51a))
+* keep Store item names responsive with hundreds of orders ([cdd1a63](https://github.com/Shir0o/Budget/commit/cdd1a6350ac09cf08e9b7be70af3c883e5964551))
+* **store:** break same-price ties by the words in the memo ([#62](https://github.com/Shir0o/Budget/issues/62)) ([802fc11](https://github.com/Shir0o/Budget/commit/802fc116c878b381d6b882b3524bec0df75c9f6c))
+
 ## [1.9.0](https://github.com/Shir0o/Budget/compare/v1.8.0...v1.9.0) (2026-11-29)
 
 
