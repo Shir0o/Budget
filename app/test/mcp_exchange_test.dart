@@ -67,10 +67,16 @@ void main() {
       client: 'Claude',
     );
 
+    expect(lastCloudEdits(services), isNull);
     final run = await syncNow(engine: engine, services: services);
     expect(run.sync.error, isNull);
     expect(run.mcp.error, isNull);
     expect(run.mcp.applied, 1);
+    // A later sync with nothing queued still knows what this one did, for
+    // the sync screen.
+    final again = await syncNow(engine: engine, services: services);
+    expect(again.mcp.applied, 0);
+    expect(lastCloudEdits(services)?.$1.applied, 1);
     expect(run.mcp.published, isTrue);
     expect(
       engine.state.transactions.firstWhere((t) => t.id == id).memo,

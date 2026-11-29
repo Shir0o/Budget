@@ -253,10 +253,19 @@ final class StoreMatch {
         : '${text.substring(0, maxLength - 1)}…';
   }
 
-  /// Whether the names are already in the transaction's memo.
+  /// Whether the names are already on the transaction: in its memo, or as
+  /// the memos of the lines it was split into, so an order that was split
+  /// isn't offered again.
   bool get applied {
     final memo = transaction.memo;
-    return memo.isNotEmpty && memo.contains(this.memo());
+    if (memo.isNotEmpty && memo.contains(this.memo())) return true;
+    final lines = transaction.lines;
+    return lines.length > 1 &&
+        lines.length >= charge.items.length &&
+        charge.items.every((item) {
+          final name = maskSensitiveNumbers(item.name);
+          return lines.any((line) => line.memo.contains(name));
+        });
   }
 
   /// Whether the bank line can become one line per item: it's a single
@@ -270,15 +279,22 @@ final class StoreMatch {
 
   /// One Unreviewed line per item, its name as the line memo, for an
   /// [EditTransaction] that splits the bank line. The lines sum to the
-  /// line's amount because the charge matched it exactly.
-  List<LineInput> splitLines() => [
-    for (final (i, item) in charge.items.indexed)
-      LineInput(
-        id: i == 0 ? transaction.lines.first.id : null,
-        amount: -item.amount,
-        memo: maskSensitiveNumbers(item.name),
-      ),
-  ];
+  /// line's amount because the charge matched it exactly. A note already on
+  /// the bank line stays on the first line, before its item name, and the
+  /// transaction's own memo isn't touched.
+  List<LineInput> splitLines() {
+    final note = transaction.lines.first.memo.trim();
+    return [
+      for (final (i, item) in charge.items.indexed)
+        LineInput(
+          id: i == 0 ? transaction.lines.first.id : null,
+          amount: -item.amount,
+          memo: i == 0 && note.isNotEmpty
+              ? '$note; ${maskSensitiveNumbers(item.name)}'
+              : maskSensitiveNumbers(item.name),
+        ),
+    ];
+  }
 }
 
 /// Pairs bank lines in [state] with [charges]: an outflow that isn't a

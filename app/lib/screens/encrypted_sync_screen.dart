@@ -147,7 +147,7 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
               ? 'Everything is up to date.'
               : '${_events(outcome.pulled)} from ${_from(outcome.others)}, '
                     '${_events(outcome.pushed)} from this one.',
-          ?_requests(run.mcp),
+          ?_requests(run.mcp) ?? _earlier(),
         ];
       }
     });
@@ -165,6 +165,16 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       if (mcp.waiting > 0) '${mcp.waiting} left for the phone',
     ];
     return parts.isEmpty ? null : '${parts.join(', ')}.';
+  }
+
+  /// What an earlier sync since the app opened did with the cloud MCP
+  /// server's edits, when this one had none, so edits applied by a sync
+  /// that ran on its own still show here.
+  String? _earlier() {
+    final (mcp, at) = lastCloudEdits(widget.services) ?? (null, null);
+    if (mcp == null || at == null) return null;
+    final text = _requests(mcp);
+    return text == null ? null : 'At ${formatTime(at)}: $text';
   }
 
   static String _events(int count) =>

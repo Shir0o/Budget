@@ -186,6 +186,9 @@ final class GoogleDesktopSignIn implements DriveAccess {
     }
   }
 
+  /// A refresh already under way, so files sent side by side share one.
+  Future<String?>? _refreshing;
+
   @override
   Future<String?> accessToken() async {
     final token = _accessToken;
@@ -195,6 +198,15 @@ final class GoogleDesktopSignIn implements DriveAccess {
         _now().isBefore(expiresAt.subtract(const Duration(minutes: 1)))) {
       return token;
     }
+    final refreshing = _refreshing ??= _refresh();
+    try {
+      return await refreshing;
+    } finally {
+      if (identical(_refreshing, refreshing)) _refreshing = null;
+    }
+  }
+
+  Future<String?> _refresh() async {
     final refresh = await store.read(refreshTokenKey);
     if (refresh == null) return null;
     final Map<String, Object?> tokens;

@@ -182,5 +182,40 @@ void main() {
       expect(edited.lines.every((line) => !line.reviewed), isTrue);
       expect(budget.engine.state.reviewQueue, hasLength(2));
     });
+
+    test('a split order is not offered again, and a line note stays', () {
+      final budget = _Budget()..bank('b-1', 'WALMART.COM 800-555', -1400, 6);
+      final charges = readStoreOrders(utf8.encode(_simpleCsv), Store.walmart);
+      final line = budget.engine.state.transactions
+          .firstWhere((t) => t.bankId == 'b-1')
+          .lines
+          .single;
+      budget.engine.execute(
+        EditTransaction(
+          transactionId: budget.engine.state.transactions
+              .firstWhere((t) => t.bankId == 'b-1')
+              .id,
+          lines: [
+            LineInput(id: line.id, amount: line.amount, memo: 'Sample note'),
+          ],
+        ),
+      );
+      final match = matchStoreOrders(budget.engine.state, charges).single;
+
+      budget.engine.execute(
+        EditTransaction(
+          transactionId: match.transaction.id,
+          lines: match.splitLines(),
+        ),
+      );
+
+      final edited = budget.engine.state.transaction(match.transaction.id)!;
+      expect(edited.memo, isEmpty);
+      expect(edited.lines.map((line) => line.memo), [
+        'Sample note; Paper towels',
+        'Bananas',
+      ]);
+      expect(matchStoreOrders(budget.engine.state, charges), isEmpty);
+    });
   });
 }
