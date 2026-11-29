@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.9.0](https://github.com/Shir0o/Budget/compare/v1.8.0...v1.9.0) (2026-11-29)
+
+
+### Features
+
+* Add names to all, Split all, and keep the order list until it's done ([#57](https://github.com/Shir0o/Budget/issues/57)) ([46265ba](https://github.com/Shir0o/Budget/commit/46265ba20dbbf1395971a98d4d9c6a7c6a6690f7))
+* dark mode that follows the system ([#53](https://github.com/Shir0o/Budget/issues/53)) ([470e3df](https://github.com/Shir0o/Budget/commit/470e3dfb9e414fe42fc1e7a26797c716fb35b529))
+* **sync:** list devices, disconnect one, and animate syncing ([#56](https://github.com/Shir0o/Budget/issues/56)) ([bf764a0](https://github.com/Shir0o/Budget/commit/bf764a0836fbee8aa2827400462d1e27829ad48a))
+
 ## [1.8.0](https://github.com/Shir0o/Budget/compare/v1.7.0...v1.8.0) (2026-11-28)
 
 
