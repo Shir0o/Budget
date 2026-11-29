@@ -230,7 +230,7 @@ class _AssignScreenState extends State<AssignScreen> {
                           Container(
                             padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
                             decoration: BoxDecoration(
-                              color: Color(0xFFF7F8F5),
+                              color: context.palette.subtle,
                               border: Border(
                                 top: BorderSide(
                                   color: context.palette.cardBorder,
@@ -282,11 +282,11 @@ class _AssignScreenState extends State<AssignScreen> {
                           ),
                           ...uncovered,
                           if (batch.isNotEmpty)
-                            const Text(
+                            Text(
                               'Uncheck a line above to free money for these.',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Color(0xFF5B4A3E),
+                                color: context.palette.warmText,
                               ),
                             ),
                         ],
@@ -558,7 +558,7 @@ class _Uncovered extends StatelessWidget {
           minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(horizontal: 14),
           foregroundColor: context.palette.problemText,
-          side: const BorderSide(color: Color(0xFFA84B0C)),
+          side: BorderSide(color: context.palette.problemOutline),
           textStyle: const TextStyle(
             fontFamily: sansFamily,
             fontSize: 13,

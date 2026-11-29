@@ -34,6 +34,12 @@ final class Palette extends ThemeExtension<Palette> {
     required this.summary,
     required this.heroAccent,
     required this.onHeroAccent,
+    required this.subtle,
+    required this.outline,
+    required this.warmText,
+    required this.problemOutline,
+    required this.disabledFill,
+    required this.disabledText,
   });
 
   static const light = Palette(
@@ -65,6 +71,12 @@ final class Palette extends ThemeExtension<Palette> {
     summary: Color(0xFFE7E9E4),
     heroAccent: Color(0xFF7FD4C1),
     onHeroAccent: Color(0xFF0B2B25),
+    subtle: Color(0xFFF7F8F5),
+    outline: Color(0xFF8C928A),
+    warmText: Color(0xFF5B4A3E),
+    problemOutline: Color(0xFFA84B0C),
+    disabledFill: Color(0xFFD5D8D2),
+    disabledText: Color(0xFF4A4F54),
   );
 
   static const dark = Palette(
@@ -96,6 +108,12 @@ final class Palette extends ThemeExtension<Palette> {
     summary: Color(0xFF1A1C1F),
     heroAccent: Color(0xFF6CB4FF),
     onHeroAccent: Color(0xFF031A33),
+    subtle: Color(0xFF0A0A0B),
+    outline: Color(0xFF6B716C),
+    warmText: Color(0xFFD9C2AE),
+    problemOutline: Color(0xFFC07A4A),
+    disabledFill: Color(0xFF1C1E21),
+    disabledText: Color(0xFF8A908B),
   );
 
   final Color background;
@@ -149,6 +167,24 @@ final class Palette extends ThemeExtension<Palette> {
   /// "after this batch" amount.
   final Color heroAccent;
   final Color onHeroAccent;
+
+  /// A faint fill for quiet rows and chips.
+  final Color subtle;
+
+  /// Drag handles and chip outlines.
+  final Color outline;
+
+  /// Brown hint text under the Assign batch.
+  final Color warmText;
+
+  /// The border of orange outlined buttons.
+  final Color problemOutline;
+
+  /// Disabled filled buttons.
+  final Color disabledFill;
+
+  /// Text on [disabledFill].
+  final Color disabledText;
 
   @override
   Palette copyWith() => this;

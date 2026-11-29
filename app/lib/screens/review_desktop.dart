@@ -552,8 +552,8 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                       onPressed: _canMark(row) ? () => _mark(rows) : null,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size(0, 48),
-                        disabledBackgroundColor: const Color(0xFFD5D8D2),
-                        disabledForegroundColor: const Color(0xFF4A4F54),
+                        disabledBackgroundColor: context.palette.disabledFill,
+                        disabledForegroundColor: context.palette.disabledText,
                       ),
                       child: const Text('Mark reviewed'),
                     ),
