@@ -306,8 +306,10 @@ final class StoreMatch {
 /// transfer, doesn't already carry the names, has the store's payee and exactly the
 /// charge's total, dated from [storeMatchDaysBefore] before to
 /// [storeMatchDaysAfter] after it. Each line and each order matches at most
-/// once, the closest date first. A match is only an offer: a person applies
-/// it.
+/// once, the closest date first. When dates tie, the order whose item names
+/// share the most words with the person's own memo wins, so two same-price
+/// orders on one day land on the lines whose notes name them. A match is
+/// only an offer: a person applies it.
 List<StoreMatch> matchStoreOrders(
   BudgetState state,
   List<StoreCharge> charges,
@@ -320,7 +322,7 @@ List<StoreMatch> matchStoreOrders(
     (byTotal[(charge.store, charge.total.cents)] ??= []).add(charge);
   }
   final stores = {for (final charge in charges) charge.store};
-  final options = <(int, Transaction, StoreCharge)>[];
+  final options = <(int, int, Transaction, StoreCharge)>[];
   for (final transaction in state.transactions) {
     if (!transaction.amount.isNegative || transaction.isTransfer) continue;
     final normalized = Store._normalize(transaction.payee);
@@ -332,15 +334,23 @@ List<StoreMatch> matchStoreOrders(
         if (days < -storeMatchDaysBefore || days > storeMatchDaysAfter) {
           continue;
         }
-        options.add((days.abs(), transaction, charge));
+        options.add((
+          days.abs(),
+          _sharedWords(transaction, charge),
+          transaction,
+          charge,
+        ));
       }
     }
   }
-  options.sort((a, b) => a.$1.compareTo(b.$1));
+  options.sort((a, b) {
+    final byDate = a.$1.compareTo(b.$1);
+    return byDate != 0 ? byDate : b.$2.compareTo(a.$2);
+  });
   final usedLines = <String>{};
   final usedCharges = <StoreCharge>{};
   final matches = <StoreMatch>[];
-  for (final (_, transaction, charge) in options) {
+  for (final (_, _, transaction, charge) in options) {
     if (usedLines.contains(transaction.id) || usedCharges.contains(charge)) {
       continue;
     }
@@ -351,6 +361,29 @@ List<StoreMatch> matchStoreOrders(
   }
   return matches;
 }
+
+/// How many words of the person's own notes on [transaction] (its memo and
+/// its lines' memos) appear in [charge]'s item names. A note word counts when
+/// an item word starts with it, so "earplug" finds "Earplugs". Words shorter
+/// than three letters and #tags are left out.
+int _sharedWords(Transaction transaction, StoreCharge charge) {
+  final notes = _words(
+    [
+      transaction.memo,
+      for (final line in transaction.lines) line.memo,
+    ].join(' ').replaceAll(RegExp(r'#\S+'), ' '),
+  );
+  if (notes.isEmpty) return 0;
+  final names = _words(charge.items.map((item) => item.name).join(' '));
+  return notes
+      .where((note) => names.any((name) => name.startsWith(note)))
+      .length;
+}
+
+Set<String> _words(String text) => {
+  for (final match in RegExp(r'[a-z0-9]+').allMatches(text.toLowerCase()))
+    if (match[0]!.length >= 3) match[0]!,
+};
 
 /// Days from [from] to [to], negative when [to] is earlier.
 int _days(CivilDate from, CivilDate to) => DateTime.utc(
