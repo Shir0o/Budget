@@ -26,7 +26,7 @@ Which MCP tools does the local server expose, what are its write limits, and how
 - **Assignments:** `assign(category, month, amount)`, `move_money(from, to, month, amount)`.
 - **Schedules and targets:** `create_schedule`, `update_schedule`, `set_target`, `clear_target`.
 - **Categories:** `create_category`, `rename_category`, `archive_category`.
-- **Review pre-fill:** `suggest_review(transaction, line, category, business)` **fills in** category and business status, but the line **stays Unreviewed** until you confirm it in the app. This keeps "I check each transaction myself" true.
+- **Review pre-fill:** `suggest_review(transaction, line, category, business, memo)` **fills in** category and business status, and the transaction's memo, but the line **stays Unreviewed** until you confirm it in the app. This keeps "I check each transaction myself" true.
 - **Revert:** `revert_change(groupId)`, only for groups whose actor is `mcp:*`.
 
 ### Never exposed

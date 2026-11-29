@@ -554,3 +554,51 @@ class _LineEditorState extends State<_LineEditor> {
     ),
   );
 }
+
+/// What [ReviewLine.memo] should be for [text] typed on the Review page:
+/// null when [transaction] is Reconciled, whose memo only the Transaction
+/// screen changes, after the person confirms (ticket 09).
+String? reviewMemo(Transaction transaction, String text) =>
+    transaction.cleared == ClearedStatus.reconciled ? null : text;
+
+/// The transaction's memo on the Review page. It starts with what's already
+/// there, such as item names from an import or a suggestion, and is saved
+/// when the person marks the line Reviewed.
+class ReviewMemoField extends StatelessWidget {
+  const ReviewMemoField({
+    super.key,
+    required this.controller,
+    required this.transaction,
+    this.errorText,
+  });
+
+  final TextEditingController controller;
+  final Transaction transaction;
+  final String? errorText;
+
+  @override
+  Widget build(BuildContext context) {
+    final reconciled = transaction.cleared == ClearedStatus.reconciled;
+    return LabeledField(
+      label: 'Memo',
+      child: TextField(
+        key: const ValueKey('review-memo'),
+        controller: controller,
+        enabled: !reconciled,
+        minLines: 1,
+        maxLines: 4,
+        style: const TextStyle(fontSize: 15),
+        decoration: InputDecoration(
+          hintText: 'What it was, or what it was for',
+          errorText: errorText,
+          helperText: errorText != null
+              ? null
+              : reconciled
+              ? 'Reconciled. Change the memo from the transaction.'
+              : accountNumberMessage,
+          helperStyle: TextStyle(fontSize: 12, color: context.palette.muted),
+        ),
+      ),
+    );
+  }
+}

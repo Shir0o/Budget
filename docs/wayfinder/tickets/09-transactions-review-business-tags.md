@@ -21,6 +21,7 @@ What does a transaction need before it counts as reviewed, how do Business Tags 
 - **Transfer lines skip business status.** A transfer is not spending.
 - **Hint chip:** shows the category and business status most recently used for the same payee. Nothing is applied until you tap it, and there is no "approve all" action that applies hints.
 - **Other sources of values:** bank sync, scheduled entries, and MCP may *fill in* fields, but only a person marks a line Reviewed (MCP limits are in ticket 13).
+- **Memo on Review:** the Review page shows the transaction's memo, starting with what's already there (item names, or a memo MCP filled in), and Mark reviewed saves what the person typed. A Reconciled transaction's memo is changed from the transaction, as before.
 - **Unreviewed lines still count in the budget math.** An uncategorized line sits in a virtual "Uncategorized" bucket, which reduces Ready to Assign until it is categorized.
 
 ### Imported history
