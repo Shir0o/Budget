@@ -392,6 +392,50 @@ void main() {
   });
 
   group('EditTransaction', () {
+    test('executeEdits runs many edits as separate changes', () {
+      final budget = _Budget();
+      final a = budget.enter(-1200, [
+        LineInput(amount: const Money(-1200), category: budget.groceries),
+      ]);
+      final b = budget.enter(-800, [
+        LineInput(amount: const Money(-800), category: budget.household),
+      ], payee: 'Corner Market');
+      final groups = budget.engine.history.entries().length;
+
+      final results = budget.engine.executeEdits([
+        EditTransaction(transactionId: a, memo: 'paper towels'),
+        EditTransaction(transactionId: b, memo: 'soap'),
+        const EditTransaction(transactionId: 'missing', memo: 'x'),
+      ]);
+
+      expect(results[0], isA<Accepted>());
+      expect(results[1], isA<Accepted>());
+      expect(results[2], isA<Rejected>());
+      expect(budget.state.transaction(a)!.memo, 'paper towels');
+      expect(budget.state.transaction(b)!.memo, 'soap');
+      expect(budget.engine.history.entries().length, groups + 2);
+      expect(
+        BudgetState.replay(budget.log.readAll()).transaction(b)!.memo,
+        'soap',
+      );
+    });
+
+    test('executeEdits refuses two edits of one transaction', () {
+      final budget = _Budget();
+      final a = budget.enter(-1200, [
+        LineInput(amount: const Money(-1200), category: budget.groceries),
+      ]);
+
+      expect(
+        () => budget.engine.executeEdits([
+          EditTransaction(transactionId: a, memo: 'one'),
+          EditTransaction(transactionId: a, memo: 'two'),
+        ]),
+        throwsArgumentError,
+      );
+      expect(budget.state.transaction(a)!.memo, '');
+    });
+
     test('sets only the fields that changed, as one group', () {
       final budget = _Budget();
       final id = budget.enter(-1250, [

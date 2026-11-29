@@ -24,10 +24,15 @@ enum Store {
 
   /// Whether a bank payee looks like this store, such as `AMZN Mktp US*2K4`
   /// or `WAL-MART #1234`.
-  bool matchesPayee(String payee) {
-    final normalized = payee.toLowerCase().replaceAll(RegExp(r'[^a-z.]'), '');
-    return _payeeWords.any(normalized.contains);
-  }
+  bool matchesPayee(String payee) => _matchesNormalized(_normalize(payee));
+
+  bool _matchesNormalized(String normalized) =>
+      _payeeWords.any(normalized.contains);
+
+  static final _notLetter = RegExp(r'[^a-z.]');
+
+  static String _normalize(String payee) =>
+      payee.toLowerCase().replaceAll(_notLetter, '');
 }
 
 /// One item in an order.
@@ -307,23 +312,28 @@ List<StoreMatch> matchStoreOrders(
   BudgetState state,
   List<StoreCharge> charges,
 ) {
-  final lines = [
-    for (final transaction in state.transactions)
-      if (transaction.amount.isNegative &&
-          !transaction.isTransfer &&
-          charges.any((c) => c.store.matchesPayee(transaction.payee)))
-        transaction,
-  ];
+  // A file can hold hundreds of orders and a budget thousands of lines, so
+  // charges are looked up by store and total instead of compared pairwise,
+  // and each payee is normalized once.
+  final byTotal = <(Store, int), List<StoreCharge>>{};
+  for (final charge in charges) {
+    (byTotal[(charge.store, charge.total.cents)] ??= []).add(charge);
+  }
+  final stores = {for (final charge in charges) charge.store};
   final options = <(int, Transaction, StoreCharge)>[];
-  for (final transaction in lines) {
-    for (final charge in charges) {
-      if (-transaction.amount != charge.total ||
-          !charge.store.matchesPayee(transaction.payee)) {
-        continue;
+  for (final transaction in state.transactions) {
+    if (!transaction.amount.isNegative || transaction.isTransfer) continue;
+    final normalized = Store._normalize(transaction.payee);
+    for (final store in stores) {
+      if (!store._matchesNormalized(normalized)) continue;
+      for (final charge
+          in byTotal[(store, -transaction.amount.cents)] ?? const []) {
+        final days = _days(charge.date, transaction.date);
+        if (days < -storeMatchDaysBefore || days > storeMatchDaysAfter) {
+          continue;
+        }
+        options.add((days.abs(), transaction, charge));
       }
-      final days = _days(charge.date, transaction.date);
-      if (days < -storeMatchDaysBefore || days > storeMatchDaysAfter) continue;
-      options.add((days.abs(), transaction, charge));
     }
   }
   options.sort((a, b) => a.$1.compareTo(b.$1));

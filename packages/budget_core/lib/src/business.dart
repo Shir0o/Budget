@@ -219,6 +219,17 @@ final class BusinessLine {
   /// The amount before its rule: income as it arrived, an expense without
   /// its minus sign.
   Money get gross => tag.isIncome ? line.amount : -line.amount;
+
+  /// What the line was: its own memo, then the transaction's memo when that
+  /// says something more, such as store item names added to the whole
+  /// charge. Empty when neither has one.
+  String get memo {
+    final own = line.memo.trim();
+    final whole = transaction.memo.trim();
+    if (whole.isEmpty || own.contains(whole)) return own;
+    if (own.isEmpty || whole.contains(own)) return whole;
+    return '$own; $whole';
+  }
 }
 
 /// One Business Tag's year: the gross amount it covers and what is

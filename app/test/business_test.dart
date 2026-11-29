@@ -216,12 +216,26 @@ void main() {
         ),
         isA<Accepted>(),
       );
+      // Store item names go on the whole transaction's memo.
+      expect(
+        engine.execute(
+          EditTransaction(transactionId: lunch.id, memo: 'Plush toy'),
+        ),
+        isA<Accepted>(),
+      );
       await tester.pumpWidget(BudgetApp(engine: engine));
       await _open(tester, 'Business report');
 
       expect(find.textContaining('has no recipient'), findsOneWidget);
+      expect(find.textContaining('(Plush toy)'), findsOneWidget);
       await tester.tap(find.byKey(ValueKey('gift-recipient-${line.id}')));
       await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('gift-recipient-what')))
+            .data,
+        contains('Plush toy'),
+      );
       await tester.enterText(
         find.byKey(const ValueKey('gift-recipient-name')),
         'Sam',

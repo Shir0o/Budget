@@ -147,10 +147,39 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
     }
   }
 
-  List<StoreMatch> get _matches => [
-    for (final match in matchStoreOrders(_state, _charges ?? const []))
-      if (!_applied.contains(match.transaction.id)) match,
-  ];
+  /// Matching hundreds of orders against thousands of lines is too slow
+  /// to repeat on every build, so it runs again only when the budget, the
+  /// orders or the finished ones change.
+  List<StoreMatch> get _matches {
+    final state = _state;
+    final charges = _charges;
+    final cached = _matchCache;
+    if (cached != null &&
+        identical(cached.state, state) &&
+        identical(cached.charges, charges) &&
+        cached.applied == _applied.length) {
+      return cached.matches;
+    }
+    final matches = [
+      for (final match in matchStoreOrders(state, charges ?? const []))
+        if (!_applied.contains(match.transaction.id)) match,
+    ];
+    _matchCache = (
+      state: state,
+      charges: charges,
+      applied: _applied.length,
+      matches: matches,
+    );
+    return matches;
+  }
+
+  ({
+    BudgetState state,
+    List<StoreCharge>? charges,
+    int applied,
+    List<StoreMatch> matches,
+  })?
+  _matchCache;
 
   Future<void> _choose() =>
       _read(['csv', 'zip'], (bytes) => readStoreOrders(bytes, _store));
@@ -192,7 +221,7 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
 
   /// Puts the item names in the memo, after any memo already there, so a
   /// note someone wrote stays.
-  static Command _namesCommand(StoreMatch match) {
+  static EditTransaction _namesCommand(StoreMatch match) {
     final memo = match.transaction.memo.trim();
     final names = match.memo();
     return EditTransaction(
@@ -205,7 +234,7 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
   }
 
   /// One line per item, each with its name and no Category yet.
-  static Command _splitCommand(StoreMatch match) => EditTransaction(
+  static EditTransaction _splitCommand(StoreMatch match) => EditTransaction(
     transactionId: match.transaction.id,
     lines: match.splitLines(),
   );
@@ -229,7 +258,7 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
       action: 'Add names',
     );
     if (!confirmed) return;
-    _apply([for (final match in matches) (match, _namesCommand(match))]);
+    await _apply([for (final match in matches) (match, _namesCommand(match))]);
   }
 
   Future<void> _splitAll(List<StoreMatch> matches) async {
@@ -245,7 +274,7 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
       action: 'Split',
     );
     if (!confirmed) return;
-    _apply([for (final match in matches) (match, _splitCommand(match))]);
+    await _apply([for (final match in matches) (match, _splitCommand(match))]);
   }
 
   Future<bool> _confirm({
@@ -276,23 +305,42 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
     return confirmed == true && mounted;
   }
 
-  void _apply(List<(StoreMatch, Command)> edits) {
+  /// Runs [edits] as one replay of the budget, however many there are, so
+  /// naming a whole order history doesn't freeze the phone. Each edit is
+  /// still its own change in Change History.
+  Future<void> _apply(List<(StoreMatch, EditTransaction)> edits) async {
+    if (_busy) return;
+    if (edits.length > 1) {
+      setState(() => _busy = true);
+      // Lets the spinner draw before the work starts.
+      await Future<void>.delayed(const Duration(milliseconds: 16));
+      if (!mounted) return;
+    }
     var failed = 0;
-    for (final (match, command) in edits) {
-      if (widget.engine.execute(command) is Accepted) {
-        _applied.add(match.transaction.id);
-      } else {
-        failed++;
+    try {
+      final results = widget.engine.executeEdits([
+        for (final (_, edit) in edits) edit,
+      ]);
+      for (final (i, (match, _)) in edits.indexed) {
+        if (results[i] is Accepted) {
+          _applied.add(match.transaction.id);
+        } else {
+          failed++;
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = switch (failed) {
+            0 => '',
+            1 when edits.length == 1 => 'Could not change that transaction.',
+            _ => 'Could not change $failed of ${edits.length} transactions.',
+          };
+        });
       }
     }
-    setState(() {
-      _error = switch (failed) {
-        0 => '',
-        1 when edits.length == 1 => 'Could not change that transaction.',
-        _ => 'Could not change $failed of ${edits.length} transactions.',
-      };
-    });
-    _save();
+    await _save();
   }
 
   @override
@@ -359,6 +407,10 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                     onPressed: _busy ? null : _chooseEmails,
                     child: const Text('Choose order emails from Gmail'),
                   ),
+                  if (_busy) ...[
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(key: ValueKey('store-busy')),
+                  ],
                   if (_error.isNotEmpty) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -399,7 +451,9 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                           Expanded(
                             child: OutlinedButton(
                               key: const ValueKey('store-add-names-all'),
-                              onPressed: () => _addNamesToAll(matches),
+                              onPressed: _busy
+                                  ? null
+                                  : () => _addNamesToAll(matches),
                               child: Text('Add names to all ${matches.length}'),
                             ),
                           ),
@@ -407,8 +461,11 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                             Expanded(
                               child: FilledButton(
                                 key: const ValueKey('store-split-all'),
-                                onPressed: () =>
-                                    _splitAll([...matches.where(_splittable)]),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _splitAll([
+                                        ...matches.where(_splittable),
+                                      ]),
                                 child: Text(
                                   'Split all ${matches.where(_splittable).length}',
                                 ),

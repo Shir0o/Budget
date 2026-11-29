@@ -155,6 +155,47 @@ final class BudgetEngine {
     return result;
   }
 
+  /// Runs [edits], each on a different transaction, as separate changes
+  /// that each revert on their own, but replays the budget once instead of
+  /// once per edit, so a store import that names hundreds of orders stays
+  /// quick. Every edit is decided against the budget as it stood before the
+  /// first, which is the same answer as running them one by one because no
+  /// two touch the same transaction.
+  List<CommandResult> executeEdits(List<EditTransaction> edits) {
+    final ids = <String>{};
+    for (final edit in edits) {
+      if (!ids.add(edit.transactionId)) {
+        throw ArgumentError.value(
+          edit.transactionId,
+          'edits',
+          'Two edits change the same transaction',
+        );
+      }
+    }
+    final before = _state;
+    final results = <CommandResult>[];
+    final added = <Event>[];
+    for (final edit in edits) {
+      final result = _decide(edit, before, _Stamp(this, actor));
+      results.add(result);
+      if (result is Accepted) {
+        _log.append(result.events);
+        added.addAll(result.events);
+      }
+    }
+    if (added.isEmpty) return results;
+    _events.addAll(added);
+    _state = BudgetState.replay(_events);
+    _history = null;
+    if (_reviewsIncome(before, added)) {
+      final now = DateTime.fromMillisecondsSinceEpoch(_nowMs());
+      _execute(
+        RunAutomation(month: CalendarMonth.of(CivilDate.fromDateTime(now))),
+      );
+    }
+    return results;
+  }
+
   CommandResult _execute(Command command, {Actor? as}) {
     final stamp = _Stamp(this, switch (command) {
       RunAutomation() => Actor.automation,

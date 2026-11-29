@@ -66,6 +66,7 @@ final class _Budget {
     CivilDate? date,
     String? recipient,
     String memo = '',
+    String transactionMemo = '',
   }) =>
       run(
             CreateTransaction(
@@ -73,6 +74,7 @@ final class _Budget {
               date: date ?? _jan20,
               amount: Money(-cents),
               payee: payee,
+              memo: transactionMemo,
               lines: [
                 LineInput(
                   amount: Money(-cents),
@@ -565,6 +567,45 @@ void main() {
         '2026-02-01,Florist,Checking,-30.00,,Gifts,Dana,25.00\r\n'
         '\r\n'
         'Records only. Not tax advice.\r\n',
+      );
+    });
+
+    test('puts the transaction memo, like store item names, in Memo', () {
+      final budget = _Budget();
+      budget.spend(
+        1299,
+        tag: giftsTag,
+        payee: 'Online Store',
+        transactionMemo: 'Plush toy',
+        date: _feb1,
+      );
+      budget.spend(
+        800,
+        tag: 'Meals',
+        payee: 'Grocer',
+        memo: 'Snacks for guests',
+        transactionMemo: 'Hard candy',
+        date: _feb1,
+      );
+      budget.spend(
+        500,
+        tag: 'Meals',
+        payee: 'Cafe',
+        memo: 'Coffee',
+        transactionMemo: 'Coffee',
+        date: _feb1,
+      );
+
+      final lines = budget.state.businessReport(2026).lines;
+
+      expect(lines.map((line) => line.memo), [
+        'Plush toy',
+        'Snacks for guests; Hard candy',
+        'Coffee',
+      ]);
+      expect(
+        businessDetailCsv(budget.state.businessReport(2026)),
+        contains('2026-02-01,Online Store,Checking,-12.99,Plush toy,Gifts,,'),
       );
     });
 
