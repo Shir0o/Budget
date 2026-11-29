@@ -603,6 +603,17 @@ final class BudgetState {
           name: p['name'] as String,
           type: AccountType.values.byName(p['accountType'] as String),
         );
+      case EventType.accountRenamed:
+        final id = p['accountId'] as String;
+        for (final accounts in [_accounts, _removedAccounts]) {
+          final account = accounts[id];
+          if (account == null) continue;
+          accounts[id] = Account(
+            id: id,
+            name: p['name'] as String,
+            type: account.type,
+          );
+        }
       case EventType.transactionCreated:
         final id = p['transactionId'] as String;
         if (_deleted.contains(id)) return;
@@ -721,6 +732,13 @@ final class BudgetState {
       case EventType.categoryGroupCreated:
         final id = p['categoryGroupId'] as String;
         _groups[id] = CategoryGroup(id: id, name: p['name'] as String);
+      case EventType.categoryGroupRenamed:
+        final id = p['categoryGroupId'] as String;
+        for (final groups in [_groups, _removedGroups]) {
+          if (groups.containsKey(id)) {
+            groups[id] = CategoryGroup(id: id, name: p['name'] as String);
+          }
+        }
       case EventType.categoryCreated:
         final id = p['categoryId'] as String;
         final card = p['cardAccountId'] as String?;

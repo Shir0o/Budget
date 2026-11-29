@@ -238,6 +238,8 @@ Map<String, Map<String, Object?>> _examples(_Seed seed) => {
   'clear_target': {'categoryId': seed.groceries},
   'create_category': {'groupId': seed.group, 'name': 'Coffee'},
   'rename_category': {'categoryId': seed.dining, 'name': 'Restaurants'},
+  'rename_category_group': {'groupId': seed.group, 'name': 'Day to day'},
+  'rename_account': {'accountId': seed.checking, 'name': 'Everyday'},
   'archive_category': {'categoryId': seed.unused},
   'suggest_review': {
     'transactionId': seed.unreviewed,
@@ -250,6 +252,11 @@ Map<String, Map<String, Object?>> _examples(_Seed seed) => {
     'lineId': seed.state.transaction(seed.reviewed)!.lines.single.id,
     'business': 'business',
     'businessTag': 'Meals',
+  },
+  'set_line_category': {
+    'transactionId': seed.reviewed,
+    'lineId': seed.state.transaction(seed.reviewed)!.lines.single.id,
+    'categoryId': seed.groceries,
   },
   'split_line': {
     'transactionId': seed.reviewed,
@@ -691,6 +698,30 @@ void main() {
         30000,
       );
       expect(result.content['summary'], 'Set name of Groceries');
+    });
+
+    test('set_line_category keeps a Reviewed line Reviewed', () async {
+      final seed = _Seed();
+      final before = seed.state.transaction(seed.reviewed)!.lines.single;
+      final result = await _call(seed, 'set_line_category', {
+        'transactionId': seed.reviewed,
+        'lineId': before.id,
+        'categoryId': seed.groceries,
+      });
+      expect(result.isError, isFalse, reason: result.text);
+      final line = seed.state.transaction(seed.reviewed)!.lines.single;
+      expect(line.category, seed.groceries);
+      expect(line.reviewed, isTrue);
+      expect(line.business, before.business);
+    });
+
+    test('rename_account refuses a full card number', () async {
+      final seed = _Seed();
+      final result = await _call(seed, 'rename_account', {
+        'accountId': seed.checking,
+        'name': 'Card 4111 1111 1111 1111',
+      });
+      expect(result.isError, isTrue);
     });
 
     test('revert_change undoes an MCP group only', () async {

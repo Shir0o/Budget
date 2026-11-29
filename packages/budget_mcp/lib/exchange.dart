@@ -91,6 +91,7 @@ final class McpExchange {
       ];
       final done = {for (final result in earlier) result['requestId']};
 
+      final writes = _EngineWrites(engine);
       final tools = BudgetTools(
         store: InMemoryMcpStore([
           McpBudget(
@@ -102,7 +103,7 @@ final class McpExchange {
           ),
         ]),
         events: _EngineEvents(engine),
-        writes: _EngineWrites(engine),
+        writes: writes,
         now: () => at,
       );
       final results = <Map<String, Object?>>[];
@@ -119,15 +120,35 @@ final class McpExchange {
           waiting++;
           continue;
         }
-        results.add(
-          await applyMcpRequest(
-            tools: tools,
-            budgetId: budget.id,
-            request: request.body!,
-            platform: platform,
-            now: at,
-          ),
+        // A request's change is named after the request, so one that went
+        // in before a sync stopped halfway (here or on the other device) is
+        // reported as applied, not tried again and refused.
+        final groupId = requestGroupId(request.id);
+        final earlierApply = _appliedBefore(
+          engine,
+          groupId,
+          request.body!,
+          platform,
         );
+        if (earlierApply != null) {
+          results.add(earlierApply);
+          handled.add(request.fileId);
+          continue;
+        }
+        writes.groupId = groupId;
+        try {
+          results.add(
+            await applyMcpRequest(
+              tools: tools,
+              budgetId: budget.id,
+              request: request.body!,
+              platform: platform,
+              now: at,
+            ),
+          );
+        } finally {
+          writes.groupId = null;
+        }
         handled.add(request.fileId);
       }
       final applied = results.where((r) => r['status'] == 'applied').length;
@@ -162,6 +183,41 @@ final class McpExchange {
   }
 }
 
+/// The change id an edit request's change gets: the same on every device,
+/// so whichever device applied it, the others can see it went in.
+String requestGroupId(String requestId) => 'mcp-$requestId';
+
+/// The outcome of [request] when a change named [groupId] is already in
+/// [engine]'s log, or null when it never went in. [platform] is this
+/// device's.
+Map<String, Object?>? _appliedBefore(
+  BudgetEngine engine,
+  String groupId,
+  Map<String, Object?> request,
+  String platform,
+) {
+  final event = engine.events
+      .where((event) => event.groupId == groupId)
+      .firstOrNull;
+  if (event == null) return null;
+  final summary = engine.history.entry(groupId)?.summary;
+  return {
+    'requestId': request['id'],
+    'tool': request['tool'] as String? ?? '',
+    'client': McpClient(request['client'] as String? ?? '').name,
+    'queuedAt': request['queuedAt'],
+    'status': 'applied',
+    'groupId': groupId,
+    'summary': ?summary,
+    'appliedAt': DateTime.fromMillisecondsSinceEpoch(
+      event.hlc.wallMs,
+      isUtc: true,
+    ).toIso8601String(),
+    // Another device's change doesn't say which kind of device it was.
+    if (event.deviceId == engine.deviceId) 'appliedBy': platform,
+  };
+}
+
 final class _EngineEvents implements EventSource {
   _EngineEvents(this._engine);
 
@@ -178,10 +234,13 @@ final class _EngineWrites implements BudgetWrites {
 
   final BudgetEngine _engine;
 
+  /// The change id for the request being applied, or null for a fresh one.
+  String? groupId;
+
   @override
   Future<CommandResult> write(
     McpBudget budget,
     Command command,
     Actor actor,
-  ) async => _engine.execute(command, as: actor);
+  ) async => _engine.execute(command, as: actor, groupId: groupId);
 }

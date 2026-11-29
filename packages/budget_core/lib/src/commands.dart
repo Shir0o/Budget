@@ -273,6 +273,23 @@ final class RetagLine extends Command {
   final bool recipientNeeded;
 }
 
+/// Moves one line to another Category when the person asks for it outside
+/// the app, such as in an AI chat (ADR 0003, amended). Like [RetagLine] it
+/// works on a Reviewed line, which stays Reviewed; its business status,
+/// recipient, memo and Review state never change. [categoryId] may be
+/// [readyToAssignCategory] for income.
+final class SetLineCategory extends Command {
+  const SetLineCategory({
+    required this.transactionId,
+    required this.lineId,
+    required this.categoryId,
+  });
+
+  final String transactionId;
+  final String lineId;
+  final String categoryId;
+}
+
 /// One part of a [SplitLine].
 final class LinePart {
   const LinePart({
@@ -348,6 +365,22 @@ final class RenameCategory extends Command {
   const RenameCategory({required this.categoryId, required this.name});
 
   final String categoryId;
+  final String name;
+}
+
+/// Renames a category group. Its Categories stay.
+final class RenameCategoryGroup extends Command {
+  const RenameCategoryGroup({required this.groupId, required this.name});
+
+  final String groupId;
+  final String name;
+}
+
+/// Renames an account. Its type, transactions and balances stay.
+final class RenameAccount extends Command {
+  const RenameAccount({required this.accountId, required this.name});
+
+  final String accountId;
   final String name;
 }
 
