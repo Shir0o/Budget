@@ -142,6 +142,50 @@ void main() {
     expect(find.text('Paper & Co.'), findsOneWidget);
   });
 
+  testWidgets('the memo field saves a note with Mark reviewed', (tester) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+
+    final memo = find.byKey(const ValueKey('review-memo'));
+    await tester.ensureVisible(memo);
+    await tester.enterText(memo, 'Dinner with a client');
+    await _tap(tester, find.text('Last time: Dining out · Business (Meals)'));
+    await _tap(tester, find.text('Mark reviewed'));
+
+    final transaction = seed.state.transactions.firstWhere(
+      (t) => t.payee == 'Corner Bistro' && t.amount == const Money(-4820),
+    );
+    expect(transaction.memo, 'Dinner with a client');
+    expect(transaction.lines.single.reviewed, isTrue);
+  });
+
+  testWidgets('the memo field starts with a suggested memo', (tester) async {
+    final seed = _Seed();
+    final line = seed.line('Corner Bistro', 4820);
+    final transactionId = seed.state.transactions
+        .firstWhere((t) => t.lines.single.id == line.id)
+        .id;
+    BudgetEngine(
+      log: seed.log,
+      deviceId: 'test-device',
+      actor: const Actor.fromValue('mcp:Claude'),
+    ).execute(
+      SuggestReview(
+        transactionId: transactionId,
+        lineId: line.id,
+        memo: 'Lunch meeting',
+      ),
+    );
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('review-memo')),
+    );
+    expect(field.controller!.text, 'Lunch meeting');
+  });
+
   testWidgets('a gift line needs a recipient before Mark reviewed', (
     tester,
   ) async {

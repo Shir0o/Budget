@@ -415,6 +415,25 @@ void main() {
       expect(person.history.entry(groupId)!.revertedBy, isNotNull);
     });
 
+    test('suggest_review fills the memo in the same change', () async {
+      final seed = _Seed();
+      final before = seed.log.readAll().length;
+      final result = await _call(seed, 'suggest_review', {
+        'transactionId': seed.unreviewed,
+        'lineId': seed.state.transaction(seed.unreviewed)!.lines.single.id,
+        'categoryId': seed.groceries,
+        'business': 'personal',
+        'memo': 'Paper bowls',
+      });
+      expect(result.isError, isFalse, reason: result.text);
+      final transaction = seed.state.transaction(seed.unreviewed)!;
+      expect(transaction.memo, 'Paper bowls');
+      expect(transaction.lines.single.reviewed, isFalse);
+      final added = seed.log.readAll().skip(before).toList();
+      expect(added, hasLength(2));
+      expect(added.map((e) => e.groupId).toSet(), hasLength(1));
+    });
+
     test('suggest_review fills values and never marks Reviewed', () async {
       final seed = _Seed();
       final lineId = seed.state.transaction(seed.unreviewed)!.lines.single.id;

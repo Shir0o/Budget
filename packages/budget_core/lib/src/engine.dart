@@ -738,14 +738,20 @@ CommandResult _reviewLine(ReviewLine command, BudgetState state, _Stamp stamp) {
   if (category != readyToAssignCategory && category != line.category) {
     if (_checkActive(state, category!) case final rejected?) return rejected;
   }
-  if (_checkText([recipient]) case final rejected?) return rejected;
+  final memo = _changedMemo(command.memo, transaction);
+  if (memo != null && transaction.cleared == ClearedStatus.reconciled) {
+    return const Rejected(Rejection.reconciledNeedsConfirmation);
+  }
+  if (_checkText([recipient, memo]) case final rejected?) return rejected;
   if (line.reviewed &&
       line.category == category &&
       line.business == business &&
-      line.recipient == recipient) {
+      line.recipient == recipient &&
+      memo == null) {
     return const Rejected(Rejection.noChange);
   }
   return Accepted([
+    ?_memoEvent(stamp, transaction, memo),
     stamp.event(EventType.reviewSet, {
       'transactionId': transaction.id,
       'lineId': line.id,
@@ -835,12 +841,16 @@ CommandResult _suggestReview(
   if (business case Business(:final tag) when tag.isEmpty) {
     return const Rejected(Rejection.businessTagRequired);
   }
-  if (_checkText([recipient]) case final rejected?) return rejected;
-  if (category == line.category &&
-      business == line.business &&
-      recipient == line.recipient) {
-    return const Rejected(Rejection.noChange);
+  final memo = _changedMemo(command.memo, transaction);
+  if (memo != null && transaction.cleared == ClearedStatus.reconciled) {
+    return const Rejected(Rejection.reconciledNeedsConfirmation);
   }
+  if (_checkText([recipient, memo]) case final rejected?) return rejected;
+  final lineChanged =
+      category != line.category ||
+      business != line.business ||
+      recipient != line.recipient;
+  if (!lineChanged && memo == null) return const Rejected(Rejection.noChange);
   final suggested = TransactionLine(
     id: line.id,
     amount: line.amount,
@@ -856,16 +866,34 @@ CommandResult _suggestReview(
     'note': ?line.note,
   };
   return Accepted([
-    stamp.event(EventType.transactionSplitSet, {
-      'transactionId': transaction.id,
-      'amountCents': transaction.amount.cents,
-      'lines': [
-        for (final other in transaction.lines)
-          stored(other.id == line.id ? suggested : other),
-      ],
-    }),
+    ?_memoEvent(stamp, transaction, memo),
+    if (lineChanged)
+      stamp.event(EventType.transactionSplitSet, {
+        'transactionId': transaction.id,
+        'amountCents': transaction.amount.cents,
+        'lines': [
+          for (final other in transaction.lines)
+            stored(other.id == line.id ? suggested : other),
+        ],
+      }),
   ]);
 }
+
+/// [memo] trimmed, or null when it's not given or matches [transaction]'s.
+String? _changedMemo(String? memo, Transaction transaction) =>
+    switch (memo?.trim()) {
+      final memo? when memo != transaction.memo => memo,
+      _ => null,
+    };
+
+/// The event that sets [transaction]'s memo to [memo], or null for none.
+Event? _memoEvent(_Stamp stamp, Transaction transaction, String? memo) =>
+    memo == null
+    ? null
+    : stamp.event(EventType.transactionFieldsSet, {
+        'transactionId': transaction.id,
+        'fields': {'memo': memo},
+      });
 
 /// Changes a line's business status, keeping its Category and Review state
 /// (ADR 0003, amended).

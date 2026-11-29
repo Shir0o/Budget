@@ -1079,4 +1079,170 @@ void main() {
       expect(reason(retag(budget, id, const Personal())), Rejection.noChange);
     });
   });
+
+  group('memo on Review', () {
+    test('Mark reviewed saves the memo the person typed', () {
+      final budget = _Budget();
+      final id = budget.spend(1250);
+
+      final events = budget.run(
+        ReviewLine(
+          transactionId: id,
+          lineId: budget.line(id).id,
+          category: budget.groceries,
+          business: const Business('Supplies'),
+          memo: '  Paper plates for the party  ',
+        ),
+      );
+
+      expect(events.map((e) => e.type), [
+        EventType.transactionFieldsSet,
+        EventType.reviewSet,
+      ]);
+      final transaction = budget.state.transaction(id)!;
+      expect(transaction.memo, 'Paper plates for the party');
+      expect(transaction.lines.single.reviewed, isTrue);
+    });
+
+    test('an unchanged memo adds no event', () {
+      final budget = _Budget();
+      final id = budget.spend(1250);
+
+      final events = budget.run(
+        ReviewLine(
+          transactionId: id,
+          lineId: budget.line(id).id,
+          category: budget.groceries,
+          business: const Personal(),
+          memo: '',
+        ),
+      );
+
+      expect(events.single.type, EventType.reviewSet);
+    });
+
+    test('a memo with an account number is refused', () {
+      final budget = _Budget();
+      final id = budget.spend(1250);
+
+      expect(
+        _rejected(
+          budget.execute(
+            ReviewLine(
+              transactionId: id,
+              lineId: budget.line(id).id,
+              category: budget.groceries,
+              business: const Personal(),
+              memo: 'Card 4111 1111 1111 1111',
+            ),
+          ),
+        ),
+        Rejection.accountNumberNotAllowed,
+      );
+      expect(budget.line(id).reviewed, isFalse);
+    });
+
+    test('a suggestion fills the memo and leaves the line Unreviewed', () {
+      final budget = _Budget();
+      final id = budget.spend(1250, actor: Actor.automation);
+
+      final events = budget.run(
+        SuggestReview(
+          transactionId: id,
+          lineId: budget.line(id).id,
+          category: budget.groceries,
+          business: const Business('Supplies'),
+          memo: 'Paper plates for the party',
+        ),
+        const Actor.fromValue('mcp:Claude'),
+      );
+
+      expect(events.map((e) => e.type), [
+        EventType.transactionFieldsSet,
+        EventType.transactionSplitSet,
+      ]);
+      final transaction = budget.state.transaction(id)!;
+      expect(transaction.memo, 'Paper plates for the party');
+      expect(transaction.lines.single.category, budget.groceries);
+      expect(transaction.lines.single.reviewed, isFalse);
+    });
+
+    test('a suggestion of only a memo leaves the line as it is', () {
+      final budget = _Budget();
+      final id = budget.spend(1250, actor: Actor.automation);
+      final before = budget.line(id);
+
+      final events = budget.run(
+        SuggestReview(
+          transactionId: id,
+          lineId: before.id,
+          memo: 'Spoons and bowls',
+        ),
+        const Actor.fromValue('mcp:Claude'),
+      );
+
+      expect(events.single.type, EventType.transactionFieldsSet);
+      expect(budget.state.transaction(id)!.memo, 'Spoons and bowls');
+      final after = budget.line(id);
+      expect(after.category, before.category);
+      expect(after.business, before.business);
+      expect(after.reviewed, isFalse);
+    });
+
+    test('a suggestion with the same memo is no change', () {
+      final budget = _Budget();
+      final id = budget.spend(1250, actor: Actor.automation);
+      SuggestReview suggest() => SuggestReview(
+        transactionId: id,
+        lineId: budget.line(id).id,
+        memo: 'Spoons and bowls',
+      );
+      const mcp = Actor.fromValue('mcp:Claude');
+
+      budget.run(suggest(), mcp);
+
+      expect(_rejected(budget.execute(suggest(), mcp)), Rejection.noChange);
+    });
+
+    test('a Reconciled transaction keeps its memo', () {
+      final budget = _Budget();
+      final id = budget.spend(1250, actor: Actor.automation);
+      budget.run(
+        EditTransaction(transactionId: id, cleared: ClearedStatus.cleared),
+      );
+      budget.run(
+        Reconcile(
+          accountId: budget.checking,
+          date: _nov12,
+          bankBalance: const Money(48750),
+        ),
+      );
+      expect(budget.state.transaction(id)!.cleared, ClearedStatus.reconciled);
+      final lineId = budget.line(id).id;
+
+      expect(
+        _rejected(
+          budget.execute(
+            SuggestReview(transactionId: id, lineId: lineId, memo: 'New'),
+            const Actor.fromValue('mcp:Claude'),
+          ),
+        ),
+        Rejection.reconciledNeedsConfirmation,
+      );
+      expect(
+        _rejected(
+          budget.execute(
+            ReviewLine(
+              transactionId: id,
+              lineId: lineId,
+              category: budget.groceries,
+              business: const Personal(),
+              memo: 'New',
+            ),
+          ),
+        ),
+        Rejection.reconciledNeedsConfirmation,
+      );
+    });
+  });
 }

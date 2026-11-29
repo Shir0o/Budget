@@ -204,6 +204,7 @@ final class ReviewLine extends Command {
     required this.category,
     required this.business,
     this.recipient,
+    this.memo,
   });
 
   final String transactionId;
@@ -213,11 +214,15 @@ final class ReviewLine extends Command {
   final String? category;
   final BusinessStatus? business;
   final String? recipient;
+
+  /// The transaction's memo, typed on the Review page. Null keeps it.
+  final String? memo;
 }
 
-/// Fills one line's Category and business status without marking it Reviewed
-/// (ticket 13): a person's tap in the app is still the only thing that
-/// finishes a Review (ADR 0003). Null fields keep the line's own values.
+/// Fills one line's Category and business status, and the transaction's
+/// memo, without marking it Reviewed (ticket 13): a person's tap in the app
+/// is still the only thing that finishes a Review (ADR 0003). Null fields
+/// keep the line's own values.
 final class SuggestReview extends Command {
   const SuggestReview({
     required this.transactionId,
@@ -225,6 +230,7 @@ final class SuggestReview extends Command {
     this.category,
     this.business,
     this.recipient,
+    this.memo,
   });
 
   final String transactionId;
@@ -234,6 +240,10 @@ final class SuggestReview extends Command {
   final String? category;
   final BusinessStatus? business;
   final String? recipient;
+
+  /// The transaction's memo, such as the items bought or what they were
+  /// for. Null keeps it.
+  final String? memo;
 }
 
 /// Changes one line's business status, and a gift's recipient, when the

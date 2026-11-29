@@ -37,12 +37,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
   String? _category;
   BusinessStatus? _business;
   final _recipient = TextEditingController();
+  final _memo = TextEditingController();
   var _allTags = false;
   String? _recipientError;
+  String? _memoError;
 
   @override
   void dispose() {
     _recipient.dispose();
+    _memo.dispose();
     super.dispose();
   }
 
@@ -55,11 +58,17 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _category = item.line.category;
     _business = item.transaction.isTransfer ? null : item.line.business;
     _recipient.text = item.line.recipient ?? '';
+    _memo.text = item.transaction.memo;
     _allTags = false;
     _recipientError = null;
+    _memoError = null;
   }
 
   void _markReviewed(ReviewItem item) {
+    if (containsSensitiveNumber(_memo.text)) {
+      setState(() => _memoError = accountNumberMessage);
+      return;
+    }
     final result = widget.engine.execute(
       ReviewLine(
         transactionId: item.transaction.id,
@@ -67,9 +76,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
         category: _category,
         business: _business,
         recipient: _recipient.text,
+        memo: reviewMemo(item.transaction, _memo.text),
       ),
     );
     setState(() {
+      _memoError = null;
       _recipientError =
           result is Rejected &&
               result.reason == Rejection.accountNumberNotAllowed
@@ -361,6 +372,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
             )
           else
             _businessField(state, item),
+          ReviewMemoField(
+            controller: _memo,
+            transaction: transaction,
+            errorText: _memoError,
+          ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,

@@ -384,6 +384,27 @@ void main() {
     expect(_inDetail('Paper & Co.'), findsOneWidget);
   });
 
+  testWidgets('the memo field saves a note with Mark reviewed', (tester) async {
+    final seed = _Seed();
+    await _pumpDesktop(tester, seed.app());
+    await _openReview(tester);
+
+    await _tap(tester, find.byKey(const ValueKey('review-category')));
+    await _tap(tester, find.byKey(ValueKey('pick-${seed.groceries}')));
+    await _tap(tester, find.text('Personal'));
+    final memo = find.byKey(const ValueKey('review-memo'));
+    await tester.ensureVisible(memo);
+    await tester.enterText(memo, 'Coffee beans');
+    await _tap(tester, find.byKey(const ValueKey('review-mark')));
+
+    final cafe = seed.state.transaction(seed.cafe)!;
+    expect(cafe.memo, 'Coffee beans');
+    expect(cafe.lines.single.reviewed, isTrue);
+    // The next line's memo field starts with its own memo.
+    final next = tester.widget<TextField>(memo);
+    expect(next.controller!.text, seed.state.transaction(seed.paper)!.memo);
+  });
+
   testWidgets('Skip leaves the line and selects the next', (tester) async {
     final seed = _Seed();
     await _pumpDesktop(tester, seed.app());

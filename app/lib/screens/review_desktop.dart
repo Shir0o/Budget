@@ -16,7 +16,9 @@ import 'transaction_parts.dart';
 /// at-a-time Review is unchanged.
 ///
 /// The detail panel starts empty and only the person's own taps fill it, so
-/// nothing is ever categorized for them (ADR 0003). ⌘↩ marks the selected
+/// nothing is ever categorized for them (ADR 0003). The memo is the one
+/// exception: it starts with the transaction's own, which says nothing about
+/// Category or business status. ⌘↩ marks the selected
 /// line Reviewed and selects the next one.
 class DesktopReviewScreen extends StatefulWidget {
   const DesktopReviewScreen({super.key, required this.engine});
@@ -44,12 +46,15 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
   BusinessStatus? _business;
   final _recipient = TextEditingController();
   String? _recipientError;
+  final _memo = TextEditingController();
+  String? _memoError;
 
   BudgetState get _state => widget.engine.state;
 
   @override
   void dispose() {
     _recipient.dispose();
+    _memo.dispose();
     super.dispose();
   }
 
@@ -94,6 +99,8 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
     _business = reviewed ? row.line.business : null;
     _recipient.text = reviewed ? (row.line.recipient ?? '') : '';
     _recipientError = null;
+    _memo.text = row.transaction.memo;
+    _memoError = null;
   }
 
   bool _canMark(_ReviewRow row) =>
@@ -111,6 +118,10 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
     final row = _selected(rows);
     if (row == null || !_canMark(row)) return;
     final index = rows.indexOf(row);
+    if (containsSensitiveNumber(_memo.text)) {
+      setState(() => _memoError = accountNumberMessage);
+      return;
+    }
     final result = widget.engine.execute(
       ReviewLine(
         transactionId: row.transaction.id,
@@ -118,10 +129,12 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
         category: _category,
         business: _business,
         recipient: _recipient.text,
+        memo: reviewMemo(row.transaction, _memo.text),
       ),
     );
     if (result is Rejected) {
       setState(() {
+        _memoError = null;
         _recipientError = result.reason == Rejection.accountNumberNotAllowed
             ? accountNumberMessage
             : null;
@@ -145,6 +158,7 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
     setState(() {
       _key = next?.key;
       _recipientError = null;
+      _memoError = null;
     });
   }
 
@@ -516,6 +530,11 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
                   ),
                 ),
               ),
+            ReviewMemoField(
+              controller: _memo,
+              transaction: transaction,
+              errorText: _memoError,
+            ),
           ],
           Row(
             spacing: 8,

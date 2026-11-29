@@ -358,8 +358,9 @@ final writeTools = <WriteTool>[
   WriteTool(
     name: 'suggest_review',
     description:
-        'Fills a line’s Category and business status. The line stays '
-        'Unreviewed: only a person marks it Reviewed in the app.',
+        'Fills a line’s Category and business status, and the '
+        'transaction’s memo. The line stays Unreviewed: only a person marks '
+        'it Reviewed in the app.',
     arguments: {
       'budgetId': BudgetTools._budgetId,
       'transactionId': {'type': 'string'},
@@ -371,6 +372,12 @@ final writeTools = <WriteTool>[
       },
       'businessTag': {'type': 'string'},
       'recipient': {'type': 'string', 'description': 'For a gift line.'},
+      'memo': {
+        'type': 'string',
+        'description':
+            'The transaction’s memo, such as the items bought or what they '
+            'were for. Left out, it stays as it is.',
+      },
     },
     required: ['budgetId', 'transactionId', 'lineId'],
     build: _suggestReview,
@@ -588,6 +595,7 @@ Command _suggestReview(ToolRequest request, CalendarMonth thisMonth) =>
       category: request.string('categoryId'),
       business: _business(request),
       recipient: request.text('recipient'),
+      memo: request.text('memo'),
     );
 
 Command _retagLine(ToolRequest request, CalendarMonth thisMonth) => RetagLine(
