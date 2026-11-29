@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:budget/app.dart';
 import 'package:budget/services.dart';
 import 'package:budget/widgets.dart';
@@ -225,4 +228,132 @@ void main() {
     expect(find.textContaining('Cafe Bistro'), findsWidgets);
     expect(seed.engine.state.transaction(id)!.payee, 'Cafe Bistro');
   });
+
+  testWidgets('the device list marks this device and can disconnect another', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final services = AppServices.inMemory();
+    final budgetId = seed.engine.state.budget!.id;
+    // Another device's folder, as the Mac would have left it.
+    await SyncClient(drive: services.drive).push(
+      budgetId: budgetId,
+      deviceId: 'mac-device',
+      events: const [],
+      afterSeq: 0,
+      eventCount: 0,
+      key: await services.keys.keyFor(budgetId),
+      platform: 'mac',
+    );
+
+    await tester.pumpWidget(BudgetApp(engine: seed.engine, services: services));
+    await _openSync(tester);
+    await _tap(tester, find.byKey(const ValueKey('turn-on-sync')));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    // This Android is listed first and marked; the Mac is a row of its own.
+    expect(find.text('This Android'), findsOneWidget);
+    expect(find.text('This device'), findsOneWidget);
+    expect(find.text('Mac'), findsOneWidget);
+    expect(find.text('2 devices'), findsOneWidget);
+
+    await _tap(tester, find.byKey(const ValueKey('disconnect-mac-device')));
+    expect(find.text('Disconnect the Mac?'), findsOneWidget);
+    await _tap(tester, find.text('Disconnect'));
+
+    // The row and its folder are gone; this device stays.
+    expect(find.text('Mac'), findsNothing);
+    expect(find.text('This Android'), findsOneWidget);
+    expect(find.text('This device only'), findsOneWidget);
+    expect(
+      (services.drive as InMemoryDrive).folderAt([budgetId, 'mac-device']),
+      isNull,
+    );
+    await tester.scrollUntilVisible(
+      find.textContaining('is disconnected'),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(
+      find.text('The Mac is disconnected. Its changes stay in the budget.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a running sync turns the sync mark', (tester) async {
+    final seed = _Seed();
+    final drive = _BlockingDrive(InMemoryDrive());
+    final services = AppServices(
+      keys: InMemoryBudgetKeyStore(),
+      prefs: InMemoryDevicePrefs(),
+      saver: InMemoryFileSaver(),
+      authenticator: FakeAuthenticator(),
+      drive: drive,
+    );
+    await tester.pumpWidget(BudgetApp(engine: seed.engine, services: services));
+    await _openSync(tester);
+    await _tap(tester, find.byKey(const ValueKey('turn-on-sync')));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    drive.block = true;
+    await tester.tap(find.byKey(const ValueKey('sync-now')));
+    await tester.pump();
+
+    final progress = find.byKey(const ValueKey('sync-progress'));
+    expect(progress, findsOneWidget);
+    expect(find.text('Syncing changes…'), findsOneWidget);
+    expect(
+      find.descendant(of: progress, matching: find.byType(RotationTransition)),
+      findsOneWidget,
+    );
+
+    drive
+      ..block = false
+      ..release();
+    await tester.pumpAndSettle();
+    expect(progress, findsNothing);
+    expect(find.byKey(const ValueKey('sync-now')), findsOneWidget);
+  });
+}
+
+/// A Drive that can hold every read until [release], so a test can look at
+/// the screen while a sync is running.
+final class _BlockingDrive implements DriveGateway {
+  _BlockingDrive(this._drive);
+
+  final DriveGateway _drive;
+  var block = false;
+  final _gate = Completer<void>();
+
+  Future<void> _wait() => block ? _gate.future : Future<void>.value();
+
+  void release() => _gate.complete();
+
+  @override
+  Future<List<DriveFile>> list(String? folderId) async {
+    await _wait();
+    return _drive.list(folderId);
+  }
+
+  @override
+  Future<String> createFolder(String name, {String? folderId}) {
+    return _drive.createFolder(name, folderId: folderId);
+  }
+
+  @override
+  Future<void> upload({
+    required String name,
+    required String folderId,
+    required Uint8List bytes,
+  }) {
+    return _drive.upload(name: name, folderId: folderId, bytes: bytes);
+  }
+
+  @override
+  Future<Uint8List> download(String fileId) => _drive.download(fileId);
+
+  @override
+  Future<void> delete(String fileId) => _drive.delete(fileId);
 }

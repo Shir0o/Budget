@@ -123,6 +123,22 @@ final class DeviceManifest {
   );
 }
 
+/// One device folder in Drive, as the Encrypted sync screen lists it: the
+/// platform its manifest names and when it last wrote (ticket 12).
+final class SyncDevice {
+  const SyncDevice({required this.deviceId, this.platform, this.updatedMs});
+
+  /// The folder's name, which is the device id.
+  final String deviceId;
+
+  /// `android` or `mac`, or null when the folder has no manifest yet.
+  final String? platform;
+
+  /// When the device last wrote its manifest, in milliseconds since the
+  /// epoch; null when it has never synced.
+  final int? updatedMs;
+}
+
 /// The merge input: every Event one other device's folder contributed, in
 /// HLC order, whatever mix of segments and snapshots it came from.
 final class SyncBatch {

@@ -51,8 +51,9 @@ abstract interface class DriveGateway {
   /// Reads the file [fileId].
   Future<Uint8List> download(String fileId);
 
-  /// Deletes the file [fileId]. Only a file this device wrote is ever
-  /// deleted, so a manifest can be replaced.
+  /// Deletes the file [fileId], or the folder [fileId] and everything in it.
+  /// Only what this device wrote is ever deleted, so a manifest can be
+  /// replaced and a disconnected device's folder can be removed.
   Future<void> delete(String fileId);
 }
 
