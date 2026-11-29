@@ -636,6 +636,8 @@ void main() {
       expect(rotation.deletedFiles, greaterThan(0));
       expect(rotation.book.uploadedEvents, greaterThan(0));
       expect(rotation.book.uploadedSeq, 0);
+      // The other folders are empty now, so only this device is a device.
+      expect(rotation.book.devices, 1);
 
       // Every file the old key sealed is gone, the phone's folder included.
       expect(drive.filesAt([budgetId, 'device-b']), isEmpty);
@@ -725,5 +727,126 @@ void main() {
         before,
       );
     });
+  });
+
+  group('Devices', () {
+    test(
+      'lists each folder’s platform and last write, not the MCP folder',
+      () async {
+        final budgetFolder = drive.folderAt([budgetId])!;
+        await drive.createFolder('mcp', folderId: budgetFolder);
+        await drive.createFolder('device-empty', folderId: budgetFolder);
+
+        final outcome = await client.devices(budgetId: budgetId, key: key);
+
+        expect(outcome.error, isNull);
+        expect(
+          {
+            for (final device in outcome.devices)
+              device.deviceId: device.platform,
+          },
+          {'device-a': 'mac', 'device-b': 'android'},
+        );
+        for (final device in outcome.devices) {
+          expect(device.updatedMs, isNotNull);
+        }
+        // A sync counts the two devices, not the empty folder or the MCP one.
+        expect((await sync(a)).book.devices, 2);
+      },
+    );
+
+    test('a wrong key is reported, not listed', () async {
+      final outcome = await client.devices(
+        budgetId: budgetId,
+        key: BudgetKey.generate(),
+      );
+      // The folders are listed; none of their manifests opens, so the rows
+      // carry no platform rather than failing the screen.
+      expect(outcome.error, isNull);
+      expect(outcome.devices, hasLength(2));
+      expect(
+        outcome.devices.every((device) => device.platform == null),
+        isTrue,
+      );
+
+      final missing = await client.devices(
+        budgetId: 'no-such-budget',
+        key: key,
+      );
+      expect(missing.devices, isEmpty);
+      expect(missing.error, isNull);
+    });
+
+    test(
+      'disconnect keeps the phone’s Events and removes its folder',
+      () async {
+        // The phone edits offline and syncs; the Mac has not pulled it yet.
+        b.clock.ms = 2000;
+        final hardware = _byPayee(b, 'Hardware').id;
+        b.engine.execute(
+          EditTransaction(transactionId: hardware, memo: 'Bolts'),
+        );
+        await sync(b);
+        final phoneEvent = b.engine.events.last;
+        expect(a.engine.state.transaction(hardware)!.memo, isEmpty);
+
+        final outcome = await client.disconnect(
+          engine: a.engine,
+          key: key,
+          book: a.book,
+          deviceId: 'device-b',
+        );
+
+        expect(outcome.error, isNull);
+        expect(outcome.book.devices, 1);
+        expect(drive.folderAt([budgetId, 'device-b']), isNull);
+        // The Mac has the phone's change, and it survives in Drive under the
+        // Mac's folder as one snapshot of the whole log.
+        expect(a.engine.state.transaction(hardware)!.memo, 'Bolts');
+        expect(
+          drive
+              .filesAt([budgetId, 'device-a'])
+              .any((name) => name.startsWith('snap-')),
+          isTrue,
+        );
+        final listed = await client.devices(budgetId: budgetId, key: key);
+        expect(listed.devices.map((device) => device.deviceId), ['device-a']);
+
+        final joined = await client.join(budgetId: budgetId, key: key);
+        expect(joined.error, isNull);
+        expect(joined.events.map((event) => event.id), contains(phoneEvent.id));
+        final fresh = BudgetEngine(
+          log: InMemoryEventLog()..append(joined.events),
+          deviceId: 'device-c',
+          actor: Actor.userAndroid,
+        );
+        expect(fresh.state.transaction(hardware)!.memo, 'Bolts');
+
+        // Sync still works after the folder went.
+        final mac = await sync(a);
+        expect(mac.pulled, 0);
+      },
+    );
+
+    test(
+      'this device, an unknown device and the MCP folder are refused',
+      () async {
+        for (final (deviceId, message) in [
+          ('device-a', contains('can’t disconnect itself')),
+          ('no-such-device', contains('isn’t in Drive any more')),
+          ('mcp', contains('cloud MCP server')),
+        ]) {
+          final outcome = await client.disconnect(
+            engine: a.engine,
+            key: key,
+            book: a.book,
+            deviceId: deviceId,
+          );
+          expect(outcome.error, message, reason: deviceId);
+          expect(outcome.book.devices, a.book.devices);
+        }
+        expect(drive.folderAt([budgetId, 'device-b']), isNotNull);
+      },
+    );
   });
 }

@@ -36,9 +36,17 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
   var _book = SyncBook.off;
   var _loaded = false;
   var _busy = false;
+
+  /// What the animated strip says while [_busy]: syncing, disconnecting or
+  /// rotating.
+  var _busyLabel = 'Syncing changes…';
   var _message = <String>[];
   var _errors = <String>[];
   var _attention = <NeedsAttention>[];
+
+  /// The device folders Drive holds, as the last read found them.
+  var _devices = <SyncDevice>[];
+  String? _devicesError;
 
   /// The Google account sync goes through, or null until one is connected.
   String? _driveAccount;
@@ -65,6 +73,22 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
     if (book.enabled && account != null) await _sync();
   }
 
+  /// Reads every device folder's manifest, so the list can say which platform
+  /// each device is and when it last synced. A Drive that can't be read keeps
+  /// whatever the last read found.
+  Future<void> _loadDevices() async {
+    final budget = widget.engine.state.budget;
+    if (budget == null) return;
+    final key = await widget.services.keys.keyFor(budget.id);
+    final outcome = await SyncClient(drive: widget.services.drive)
+        .devices(budgetId: budget.id, key: key);
+    if (!mounted) return;
+    setState(() {
+      _devices = outcome.devices;
+      _devicesError = outcome.error;
+    });
+  }
+
   void _driveChanged(String? account) {
     final connectedNow = _driveAccount == null && account != null;
     setState(() => _driveAccount = account);
@@ -83,6 +107,10 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       _message = enabled ? [] : ['Sync is off on this device.'];
       _errors = [];
       _attention = [];
+      if (!enabled) {
+        _devices = [];
+        _devicesError = null;
+      }
     });
     if (enabled) {
       await _sync();
@@ -96,11 +124,18 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
     if (_busy) return;
     setState(() {
       _busy = true;
+      _busyLabel = 'Syncing changes…';
       _message = [];
     });
     final run = await syncNow(engine: widget.engine, services: widget.services);
     if (!mounted) return;
     final outcome = run.sync;
+    // Read the folders while the strip is still up, so the list is already
+    // current when the sync says it is done.
+    if (outcome.error == null) {
+      await _loadDevices();
+      if (!mounted) return;
+    }
     setState(() {
       _busy = false;
       _book = outcome.book;
@@ -287,17 +322,21 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
         SettingsCard(
           section: SettingsSection(title: 'Sync', rows: rows),
         ),
+        _devicesCard(),
         CardBox(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 10,
             children: [
-              FilledButton(
-                key: const ValueKey('sync-now'),
-                onPressed: _busy || _driveAccount == null ? null : _sync,
-                child: Text(_busy ? 'Syncing…' : 'Sync now'),
-              ),
+              if (_busy)
+                _Syncing(label: _busyLabel)
+              else
+                FilledButton(
+                  key: const ValueKey('sync-now'),
+                  onPressed: _driveAccount == null ? null : _sync,
+                  child: const Text('Sync now'),
+                ),
               OutlinedButton(
                 key: const ValueKey('pair-device'),
                 onPressed: _busy ? null : _openPair,
@@ -346,6 +385,208 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
         ),
       ],
     );
+  }
+
+  /// The device folders Drive holds, the open one first and marked, each
+  /// other one with a disconnect action.
+  Widget _devicesCard() {
+    final palette = context.palette;
+    final devices = _listedDevices();
+    final platforms = <String, int>{};
+    for (final device in devices) {
+      platforms.update(
+        device.platform ?? '',
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.card,
+        border: Border.all(color: palette.cardBorder),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Text(
+              'DEVICES',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: palette.muted,
+                letterSpacing: 0.72,
+              ),
+            ),
+          ),
+          for (final (index, device) in devices.indexed) ...[
+            if (index > 0) Divider(height: 1, color: palette.divider),
+            _DeviceRow(
+              key: ValueKey('device-${device.deviceId}'),
+              device: device,
+              title: _deviceTitle(
+                device,
+                current: device.deviceId == widget.engine.deviceId,
+                duplicate: (platforms[device.platform ?? ''] ?? 0) > 1,
+              ),
+              lastSeen: _lastSeen(device),
+              current: device.deviceId == widget.engine.deviceId,
+              onDisconnect: _busy ? null : () => _confirmDisconnect(device),
+            ),
+          ],
+          if (_devicesError != null)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Hint(
+                'Couldn’t read the devices in Drive. Sync again when you’re '
+                'online.',
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Every device folder, plus this device when Drive doesn't know it yet, the
+  /// open one first.
+  List<SyncDevice> _listedDevices() {
+    final current = widget.engine.deviceId;
+    final seen = <String>{};
+    final devices = <SyncDevice>[
+      for (final device in _devices)
+        if (seen.add(device.deviceId)) device,
+    ];
+    if (!seen.contains(current)) {
+      devices.add(
+        SyncDevice(
+          deviceId: current,
+          platform: widget.engine.actor.value.split('@').last,
+          updatedMs: _book.lastSync?.millisecondsSinceEpoch,
+        ),
+      );
+    }
+    devices.sort((a, b) {
+      final aCurrent = a.deviceId == current;
+      final bCurrent = b.deviceId == current;
+      if (aCurrent != bCurrent) return aCurrent ? -1 : 1;
+      final platform = (a.platform ?? '').compareTo(b.platform ?? '');
+      return platform != 0 ? platform : a.deviceId.compareTo(b.deviceId);
+    });
+    return devices;
+  }
+
+  /// `This Mac`, `This Android`, `Device`, or the platform with the last four
+  /// id characters when two devices name the same platform.
+  String _deviceTitle(
+    SyncDevice device, {
+    required bool current,
+    required bool duplicate,
+  }) {
+    final label = switch (device.platform) {
+      'android' => 'Android',
+      'mac' => 'Mac',
+      'cloud' => 'Cloud MCP server',
+      _ => 'Device',
+    };
+    final name = duplicate ? '$label ${_shortId(device.deviceId)}' : label;
+    if (!current) return name;
+    return device.platform == null ? 'This device' : 'This $name';
+  }
+
+  /// `Android`, `Mac`, `cloud MCP server` or `device`, for a sentence.
+  static String _deviceNoun(SyncDevice device) => switch (device.platform) {
+    'android' => 'Android',
+    'mac' => 'Mac',
+    'cloud' => 'cloud MCP server',
+    _ => 'device',
+  };
+
+  static String _shortId(String deviceId) {
+    final id = deviceId.toUpperCase();
+    return id.length <= 4 ? id : id.substring(id.length - 4);
+  }
+
+  /// `Synced just now`, `Synced 12 min ago`, `Synced Nov 21`.
+  String _lastSeen(SyncDevice device) {
+    final current = device.deviceId == widget.engine.deviceId;
+    final ms =
+        device.updatedMs ??
+        (current ? _book.lastSync?.millisecondsSinceEpoch : null);
+    if (ms == null) return 'Not synced yet';
+    final at = DateTime.fromMillisecondsSinceEpoch(ms);
+    final diff = DateTime.now().difference(at);
+    if (diff.inMinutes < 1) return 'Synced just now';
+    if (diff.inMinutes < 60) return 'Synced ${diff.inMinutes} min ago';
+    if (diff.inHours < 24) {
+      return 'Synced ${diff.inHours} '
+          '${diff.inHours == 1 ? 'hour' : 'hours'} ago';
+    }
+    if (diff.inDays == 1) return 'Synced yesterday';
+    if (diff.inDays < 7) return 'Synced ${diff.inDays} days ago';
+    return 'Synced ${formatDay(CivilDate.fromDateTime(at))}';
+  }
+
+  /// Removes another device's folder from Drive (ticket 12). The confirmation
+  /// says what that does and does not do: a device that still holds the Budget
+  /// Key can come back, so a lost one is locked out by rotating the key.
+  Future<void> _confirmDisconnect(SyncDevice device) async {
+    final noun = _deviceNoun(device);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Disconnect the $noun?'),
+        content: const Text(
+          'Its folder is removed from Drive, so sync stops seeing it, and the '
+          'changes it made stay in your budget. A device that still has the '
+          'Budget Key could sync again: if it’s lost or stolen, rotate the key '
+          'after disconnecting.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Disconnect'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _busy = true;
+      _busyLabel = 'Disconnecting…';
+      _message = [];
+      _errors = [];
+      _attention = [];
+    });
+    final outcome = await disconnectDevice(
+      engine: widget.engine,
+      services: widget.services,
+      book: _book,
+      deviceId: device.deviceId,
+    );
+    if (!mounted) return;
+    if (outcome.error == null) {
+      await _loadDevices();
+      if (!mounted) return;
+    }
+    setState(() {
+      _busy = false;
+      _book = outcome.book;
+      if (outcome.error == null) {
+        _attention = needsAttention(widget.engine.state);
+        _message = [
+          'The $noun is disconnected. Its changes stay in the budget.',
+        ];
+      } else {
+        _errors = [outcome.error!];
+      }
+    });
   }
 
   /// Pushes the phrase screen. It asks for a fingerprint unless this is the
@@ -402,6 +643,7 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
     if (confirmed != true || !mounted) return;
     setState(() {
       _busy = true;
+      _busyLabel = 'Rotating the key…';
       _message = [];
       _errors = [];
     });
@@ -411,6 +653,10 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       book: _book,
     );
     if (!mounted) return;
+    if (outcome.error == null) {
+      await _loadDevices();
+      if (!mounted) return;
+    }
     setState(() {
       _busy = false;
       _book = outcome.book;
@@ -500,4 +746,203 @@ class _Banner extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// One device in the Devices card: its platform, when it last synced, and a
+/// badge when it is the one whose screen this is. Every other row carries a
+/// disconnect action.
+class _DeviceRow extends StatelessWidget {
+  const _DeviceRow({
+    super.key,
+    required this.device,
+    required this.title,
+    required this.lastSeen,
+    required this.current,
+    this.onDisconnect,
+  });
+
+  final SyncDevice device;
+  final String title;
+  final String lastSeen;
+  final bool current;
+  final VoidCallback? onDisconnect;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final icon = switch (device.platform) {
+      'mac' => Icons.laptop_mac_outlined,
+      'android' => Icons.smartphone,
+      'cloud' => Icons.cloud_outlined,
+      _ => Icons.devices_other,
+    };
+    return InkWell(
+      onTap: current ? null : onDisconnect,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+          child: Row(
+            spacing: 12,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: palette.zeroPill,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 19, color: palette.inkSoft),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Row(
+                      spacing: 8,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        if (current) const _ThisDeviceBadge(),
+                      ],
+                    ),
+                    Text(
+                      lastSeen,
+                      style: TextStyle(fontSize: 12, color: palette.muted),
+                    ),
+                  ],
+                ),
+              ),
+              if (!current)
+                IconButton(
+                  key: ValueKey('disconnect-${device.deviceId}'),
+                  onPressed: onDisconnect,
+                  tooltip: 'Disconnect $title',
+                  icon: const Icon(Icons.link_off, size: 20),
+                  color: palette.muted,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 44,
+                    height: 44,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The quiet teal pill that marks the device whose screen this is.
+class _ThisDeviceBadge extends StatelessWidget {
+  const _ThisDeviceBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: palette.positivePill,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        'This device',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: palette.positiveText,
+        ),
+      ),
+    );
+  }
+}
+
+/// The animated stand-in for the Sync now button while a sync, a disconnect or
+/// a rotation is running. The sync mark turns while the label says what is
+/// happening; with animations off it holds still.
+class _Syncing extends StatefulWidget {
+  const _Syncing({required this.label});
+
+  final String label;
+
+  @override
+  State<_Syncing> createState() => _SyncingState();
+}
+
+class _SyncingState extends State<_Syncing>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1100),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _spin.stop();
+      _spin.value = 0;
+    } else if (!_spin.isAnimating) {
+      _spin.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      liveRegion: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: Container(
+        key: const ValueKey('sync-progress'),
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: palette.positivePill,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: palette.cardBorder),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 10,
+          children: [
+            RotationTransition(
+              turns: _spin,
+              child: Icon(Icons.sync_rounded, size: 20, color: palette.accent),
+            ),
+            Flexible(
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: palette.positiveText,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

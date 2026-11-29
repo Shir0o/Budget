@@ -208,6 +208,35 @@ Future<RotationOutcome> rotateKey({
   return outcome;
 }
 
+/// Disconnects one device from the open budget (ticket 12): keeps what its
+/// folder holds in this budget, publishes one snapshot of every Event under
+/// this device, and deletes the other folder. The key is not rotated, so a
+/// lost or stolen device is locked out with [rotateKey] instead.
+Future<DisconnectOutcome> disconnectDevice({
+  required BudgetEngine engine,
+  required AppServices services,
+  required SyncBook book,
+  required String deviceId,
+}) async {
+  final budget = engine.state.budget;
+  if (budget == null) {
+    return DisconnectOutcome(
+      book: book,
+      error: 'Create the budget before turning on sync.',
+    );
+  }
+  final outcome = await SyncClient(drive: services.drive).disconnect(
+    engine: engine,
+    key: await services.keys.keyFor(budget.id),
+    book: book,
+    deviceId: deviceId,
+  );
+  if (outcome.error == null) {
+    await services.prefs.writeSyncBook(budget.id, outcome.book);
+  }
+  return outcome;
+}
+
 /// What a pairing code did, for the Join screen.
 final class JoinResult {
   const JoinResult({this.engine, this.error});
