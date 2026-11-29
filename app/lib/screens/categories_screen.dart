@@ -204,13 +204,13 @@ class _PriorityRow extends StatelessWidget {
               child: Semantics(
                 label: 'Reorder $name',
                 button: true,
-                child: const SizedBox(
+                child: SizedBox(
                   width: 32,
                   height: 44,
                   child: Icon(
                     Icons.drag_indicator,
                     size: 18,
-                    color: Color(0xFF8C928A),
+                    color: context.palette.outline,
                   ),
                 ),
               ),

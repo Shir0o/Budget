@@ -368,8 +368,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
               FilledButton(
                 onPressed: need == null ? () => _markReviewed(item) : null,
                 style: FilledButton.styleFrom(
-                  disabledBackgroundColor: const Color(0xFFD5D8D2),
-                  disabledForegroundColor: const Color(0xFF4A4F54),
+                  disabledBackgroundColor: context.palette.disabledFill,
+                  disabledForegroundColor: context.palette.disabledText,
                 ),
                 child: const Text('Mark reviewed'),
               ),
@@ -522,8 +522,8 @@ class _HintChip extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
-          color: const Color(0xFFF7F8F5),
-          border: Border.all(color: const Color(0xFF8C928A)),
+          color: context.palette.subtle,
+          border: Border.all(color: context.palette.outline),
           borderRadius: BorderRadius.circular(999),
         ),
         child: Row(

@@ -44,7 +44,7 @@ class InfoNote extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     decoration: BoxDecoration(
-      color: const Color(0xFFE7E9E4),
+      color: context.palette.summary,
       borderRadius: BorderRadius.circular(16),
     ),
     child: Row(
