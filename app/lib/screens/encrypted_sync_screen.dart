@@ -390,6 +390,7 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
   /// The device folders Drive holds, the open one first and marked, each
   /// other one with a disconnect action.
   Widget _devicesCard() {
+    final palette = context.palette;
     final devices = _listedDevices();
     final platforms = <String, int>{};
     for (final device in devices) {
@@ -401,28 +402,28 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
     }
     return Container(
       decoration: BoxDecoration(
-        color: Palette.card,
-        border: Border.all(color: Palette.cardBorder),
+        color: palette.card,
+        border: Border.all(color: palette.cardBorder),
         borderRadius: BorderRadius.circular(16),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 10, 16, 4),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Text(
               'DEVICES',
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: Palette.muted,
+                color: palette.muted,
                 letterSpacing: 0.72,
               ),
             ),
           ),
           for (final (index, device) in devices.indexed) ...[
-            if (index > 0) const Divider(height: 1, color: Palette.divider),
+            if (index > 0) Divider(height: 1, color: palette.divider),
             _DeviceRow(
               key: ValueKey('device-${device.deviceId}'),
               device: device,
@@ -768,6 +769,7 @@ class _DeviceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
     final icon = switch (device.platform) {
       'mac' => Icons.laptop_mac_outlined,
       'android' => Icons.smartphone,
@@ -786,11 +788,11 @@ class _DeviceRow extends StatelessWidget {
               Container(
                 width: 36,
                 height: 36,
-                decoration: const BoxDecoration(
-                  color: Palette.zeroPill,
+                decoration: BoxDecoration(
+                  color: palette.zeroPill,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 19, color: Palette.inkSoft),
+                child: Icon(icon, size: 19, color: palette.inkSoft),
               ),
               Expanded(
                 child: Column(
@@ -816,10 +818,7 @@ class _DeviceRow extends StatelessWidget {
                     ),
                     Text(
                       lastSeen,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: Palette.muted,
-                      ),
+                      style: TextStyle(fontSize: 12, color: palette.muted),
                     ),
                   ],
                 ),
@@ -830,7 +829,7 @@ class _DeviceRow extends StatelessWidget {
                   onPressed: onDisconnect,
                   tooltip: 'Disconnect $title',
                   icon: const Icon(Icons.link_off, size: 20),
-                  color: Palette.muted,
+                  color: palette.muted,
                   constraints: const BoxConstraints.tightFor(
                     width: 44,
                     height: 44,
@@ -849,21 +848,24 @@ class _ThisDeviceBadge extends StatelessWidget {
   const _ThisDeviceBadge();
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-    decoration: BoxDecoration(
-      color: Palette.positivePill,
-      borderRadius: BorderRadius.circular(999),
-    ),
-    child: const Text(
-      'This device',
-      style: TextStyle(
-        fontSize: 11,
-        fontWeight: FontWeight.w600,
-        color: Palette.positiveText,
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: palette.positivePill,
+        borderRadius: BorderRadius.circular(999),
       ),
-    ),
-  );
+      child: Text(
+        'This device',
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: palette.positiveText,
+        ),
+      ),
+    );
+  }
 }
 
 /// The animated stand-in for the Sync now button while a sync, a disconnect or
@@ -903,45 +905,44 @@ class _SyncingState extends State<_Syncing>
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    label: widget.label,
-    excludeSemantics: true,
-    child: Container(
-      key: const ValueKey('sync-progress'),
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: Palette.positivePill,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Palette.cardBorder),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 10,
-        children: [
-          RotationTransition(
-            turns: _spin,
-            child: const Icon(
-              Icons.sync_rounded,
-              size: 20,
-              color: Palette.teal,
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      liveRegion: true,
+      label: widget.label,
+      excludeSemantics: true,
+      child: Container(
+        key: const ValueKey('sync-progress'),
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        decoration: BoxDecoration(
+          color: palette.positivePill,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: palette.cardBorder),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 10,
+          children: [
+            RotationTransition(
+              turns: _spin,
+              child: Icon(Icons.sync_rounded, size: 20, color: palette.accent),
             ),
-          ),
-          Flexible(
-            child: Text(
-              widget.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: Palette.positiveText,
+            Flexible(
+              child: Text(
+                widget.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: palette.positiveText,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
