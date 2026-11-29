@@ -192,6 +192,15 @@ final class SecureDevicePrefs implements DevicePrefs {
     key: 'sync-book:$budgetId',
     value: jsonEncode(book.toJson()),
   );
+
+  @override
+  Future<String?> readStoreOrders(String budgetId) =>
+      _storage.read(key: 'store-orders:$budgetId');
+
+  @override
+  Future<void> writeStoreOrders(String budgetId, String? json) => json == null
+      ? _storage.delete(key: 'store-orders:$budgetId')
+      : _storage.write(key: 'store-orders:$budgetId', value: json);
 }
 
 /// Secure storage for a Google sign-in's refresh token and account.

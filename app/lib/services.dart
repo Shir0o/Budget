@@ -60,6 +60,13 @@ abstract interface class DevicePrefs {
   /// Event, so it never syncs, and sync is off until it says otherwise.
   Future<SyncBook> readSyncBook(String budgetId);
   Future<void> writeSyncBook(String budgetId, SyncBook book);
+
+  /// The store orders read on this device for [budgetId] that still wait
+  /// for a tap, as JSON, so the list survives closing the app until the
+  /// person finishes it. Item names, amounts and dates only. Null when none
+  /// are kept; writing null forgets them.
+  Future<String?> readStoreOrders(String budgetId);
+  Future<void> writeStoreOrders(String budgetId, String? json);
 }
 
 /// Hands a finished file to the person to save where they choose.
@@ -342,6 +349,21 @@ final class InMemoryDevicePrefs implements DevicePrefs {
   @override
   Future<void> writeSyncBook(String budgetId, SyncBook book) async =>
       _syncBooks[budgetId] = book;
+
+  final _storeOrders = <String, String>{};
+
+  @override
+  Future<String?> readStoreOrders(String budgetId) async =>
+      _storeOrders[budgetId];
+
+  @override
+  Future<void> writeStoreOrders(String budgetId, String? json) async {
+    if (json == null) {
+      _storeOrders.remove(budgetId);
+    } else {
+      _storeOrders[budgetId] = json;
+    }
+  }
 }
 
 /// Keeps "saved" files in [saved] instead of writing them anywhere.

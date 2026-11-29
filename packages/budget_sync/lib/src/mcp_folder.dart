@@ -253,35 +253,50 @@ final class McpListing {
   }) async {
     final present = {for (final file in this.files) file.name};
     final names = <String, String>{};
+    final uploads = <Future<void> Function()>[];
     for (final MapEntry(key: name, value: body) in files.entries) {
       final text = jsonEncode(body);
       final fileName =
           'v-${name.replaceAll('/', '_')}-${contentHash(text)}.bin';
       names[name] = fileName;
       if (present.contains(fileName)) continue;
-      await _folder._write(folderId, fileName, body, compress: true);
+      uploads.add(
+        () => _folder._write(folderId, fileName, body, compress: true),
+      );
     }
+    // A change to an early month rewrites every month after it, so a sync
+    // that applied edits can have dozens of files to send: a few at a time
+    // instead of one after another. The index goes last, once every file
+    // it names is there.
+    await _inBatches(uploads);
     final stamp = (now ?? DateTime.now()).millisecondsSinceEpoch;
     await _folder._write(folderId, 'index-$stamp.bin', {
       ...index,
       'files': names,
     }, compress: true);
 
-    for (final id in done) {
-      await _folder.drive.delete(id);
-    }
     final keep = {
       ...names.values,
       ...((previous?['files'] as Map?)?.values.whereType<String>() ??
           const <String>[]),
     };
-    for (final file in this.files) {
-      if (file.name.startsWith('v-') && !keep.contains(file.name)) {
-        await _folder.drive.delete(file.id);
-      }
-    }
-    for (final old in indexes.skip(1)) {
-      await _folder.drive.delete(old.id);
+    await _inBatches([
+      for (final id in done) () => _folder.drive.delete(id),
+      for (final file in this.files)
+        if (file.name.startsWith('v-') && !keep.contains(file.name))
+          () => _folder.drive.delete(file.id),
+      for (final old in indexes.skip(1)) () => _folder.drive.delete(old.id),
+    ]);
+  }
+
+  /// Runs [tasks] [size] at a time, each batch finishing before the next.
+  static Future<void> _inBatches(
+    List<Future<void> Function()> tasks, {
+    int size = 6,
+  }) async {
+    for (var i = 0; i < tasks.length; i += size) {
+      final end = i + size < tasks.length ? i + size : tasks.length;
+      await Future.wait([for (final task in tasks.sublist(i, end)) task()]);
     }
   }
 

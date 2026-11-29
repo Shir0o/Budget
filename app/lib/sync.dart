@@ -21,6 +21,13 @@ final class SyncRun {
 /// the Sync screen and one after an applied request never overlap, so a
 /// request is applied once.
 final _lastRun = Expando<Future<void>>('sync');
+final _lastEdits = Expando<(McpExchangeOutcome, DateTime)>('cloud edits');
+
+/// The last sync since the app opened that applied or refused edits from
+/// the cloud MCP server, and when it ran, so a sync that ran on its own
+/// (on opening the app or coming back to it) still shows what it did.
+(McpExchangeOutcome, DateTime)? lastCloudEdits(AppServices services) =>
+    _lastEdits[services];
 
 /// Runs one sync for the open budget: pulls every other device's folder,
 /// merges the Events it finds, pushes this device's new ones into its own
@@ -34,9 +41,13 @@ Future<SyncRun> syncNow({
   required BudgetEngine engine,
   required AppServices services,
 }) {
-  final run = (_lastRun[services] ?? Future<void>.value()).then(
-    (_) => _syncOnce(engine, services),
-  );
+  final run = (_lastRun[services] ?? Future<void>.value()).then((_) async {
+    final run = await _syncOnce(engine, services);
+    if (run.mcp.applied > 0 || run.mcp.refused > 0) {
+      _lastEdits[services] = (run.mcp, DateTime.now());
+    }
+    return run;
+  });
   _lastRun[services] = run.then<void>((_) {}, onError: (_) {});
   return run;
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:budget_core/budget_core.dart';
 import 'package:budget_migration/budget_migration.dart';
 import 'package:budget_sync/budget_sync.dart';
@@ -10,10 +12,14 @@ import '../widgets.dart';
 /// Store item names (issue 4): read an Amazon, Walmart or AliExpress order
 /// history export, or a Gmail Takeout export of their order emails, on the
 /// phone, match its orders to bank lines by store, amount and date, and
-/// offer the item names as a memo or as split lines. The file is read in
-/// memory and never kept; nothing is signed in to. Every offer waits for a
-/// tap. A Reviewed line only takes the names in its memo, and split lines
-/// stay Unreviewed (ADR 0003).
+/// offer the item names as a memo or as split lines. The file itself is
+/// never kept; the orders that still match a bank line (item names, amounts
+/// and dates only) stay on this device until the person finishes them or
+/// clears the list, so closing the app loses nothing. Nothing is signed in
+/// to. Every offer waits for a tap, one at a time or all at once after a
+/// confirmation. Names go after a memo already there, so notes stay. A
+/// Reviewed line only takes the names in its memo, and split lines stay
+/// Unreviewed (ADR 0003).
 class StoreOrdersScreen extends StatefulWidget {
   const StoreOrdersScreen({
     super.key,
@@ -41,7 +47,77 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
   @override
   void initState() {
     super.initState();
-    _loadGmailOffers();
+    _load();
+  }
+
+  Future<void> _load() async {
+    await _loadSaved();
+    await _loadGmailOffers();
+  }
+
+  /// The orders kept from the last time, so the list picks up where it was.
+  Future<void> _loadSaved() async {
+    final budget = _state.budget;
+    if (budget == null) return;
+    try {
+      final text = await widget.services.prefs.readStoreOrders(budget.id);
+      if (text == null) return;
+      final json = jsonDecode(text);
+      if (json is! Map) return;
+      final charges = [
+        for (final charge in json['charges'] as List? ?? const [])
+          ?StoreCharge.fromJson(charge),
+      ];
+      if (charges.isEmpty || !mounted) return;
+      setState(() => _charges = _merge(_charges, charges));
+    } on Exception {
+      // Nothing usable was kept; the file buttons still work.
+    }
+  }
+
+  /// Keeps what was there and adds the orders it doesn't have yet.
+  static List<StoreCharge> _merge(
+    List<StoreCharge>? kept,
+    List<StoreCharge> added,
+  ) {
+    final all = [...?kept];
+    final seen = {for (final charge in all) _key(charge)};
+    for (final charge in added) {
+      if (seen.add(_key(charge))) all.add(charge);
+    }
+    return all;
+  }
+
+  static String _key(StoreCharge charge) => jsonEncode(charge.toJson());
+
+  /// Keeps the orders that still wait for a tap, or forgets the list once
+  /// none do.
+  Future<void> _save() async {
+    final budget = _state.budget;
+    if (budget == null) return;
+    final open = _charges == null ? const <StoreMatch>[] : _matches;
+    try {
+      await widget.services.prefs.writeStoreOrders(
+        budget.id,
+        open.isEmpty
+            ? null
+            : jsonEncode({
+                'charges': [for (final match in open) match.charge.toJson()],
+              }),
+      );
+    } on Exception {
+      // The list still works; it just won't be there next time.
+    }
+  }
+
+  Future<void> _clear() async {
+    setState(() {
+      _charges = null;
+      _fromGmail = false;
+      _applied.clear();
+      _error = '';
+    });
+    await _save();
   }
 
   /// Loads the orders the cloud server's daily Gmail check left in Drive,
@@ -61,10 +137,10 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
           for (final json in body['charges'] as List? ?? const [])
             ?StoreCharge.fromJson(json),
       ];
-      if (charges.isEmpty || !mounted || _charges != null) return;
+      if (charges.isEmpty || !mounted) return;
       setState(() {
-        _charges = charges;
-        _fromGmail = true;
+        _fromGmail = _charges == null;
+        _charges = _merge(_charges, charges);
       });
     } on Exception {
       // Drive isn't reachable now; the file buttons still work.
@@ -98,10 +174,10 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
       final charges = read(bytes);
       if (mounted) {
         setState(() {
-          _charges = charges;
+          _charges = _merge(_charges, charges);
           _fromGmail = false;
-          _applied.clear();
         });
+        await _save();
       }
     } on StoreOrdersException catch (error) {
       if (mounted) setState(() => _error = error.message);
@@ -114,40 +190,109 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
     }
   }
 
-  /// Puts the item names in the memo, after any memo already there.
-  void _addNames(StoreMatch match) {
+  /// Puts the item names in the memo, after any memo already there, so a
+  /// note someone wrote stays.
+  static Command _namesCommand(StoreMatch match) {
     final memo = match.transaction.memo.trim();
     final names = match.memo();
-    _apply(
-      match,
-      EditTransaction(
-        transactionId: match.transaction.id,
-        memo: memo.isEmpty || memo.contains(names) ? names : '$memo; $names',
-        // The button says it only adds names to the memo, and the amount
-        // and lines stay as they were reconciled.
-        confirmReconciled: true,
-      ),
+    return EditTransaction(
+      transactionId: match.transaction.id,
+      memo: memo.isEmpty || memo.contains(names) ? names : '$memo; $names',
+      // The button says it only adds names to the memo, and the amount and
+      // lines stay as they were reconciled.
+      confirmReconciled: true,
     );
   }
 
   /// One line per item, each with its name and no Category yet.
-  void _split(StoreMatch match) => _apply(
-    match,
-    EditTransaction(
-      transactionId: match.transaction.id,
-      lines: match.splitLines(),
-    ),
+  static Command _splitCommand(StoreMatch match) => EditTransaction(
+    transactionId: match.transaction.id,
+    lines: match.splitLines(),
   );
 
-  void _apply(StoreMatch match, Command command) {
-    final result = widget.engine.execute(command);
-    setState(() {
-      if (result is Accepted) {
+  static bool _splittable(StoreMatch match) =>
+      match.canSplit && match.charge.items.length > 1;
+
+  void _addNames(StoreMatch match) => _apply([(match, _namesCommand(match))]);
+
+  void _split(StoreMatch match) => _apply([(match, _splitCommand(match))]);
+
+  Future<void> _addNamesToAll(List<StoreMatch> matches) async {
+    final count = matches.length;
+    final confirmed = await _confirm(
+      key: 'store-add-names-all-dialog',
+      title:
+          'Add item names to $count ${count == 1 ? 'transaction' : 'transactions'}?',
+      body:
+          'The names go after any memo already there, so your notes stay. '
+          'Amounts, lines and Categories don’t change.',
+      action: 'Add names',
+    );
+    if (!confirmed) return;
+    _apply([for (final match in matches) (match, _namesCommand(match))]);
+  }
+
+  Future<void> _splitAll(List<StoreMatch> matches) async {
+    final count = matches.length;
+    final confirmed = await _confirm(
+      key: 'store-split-all-dialog',
+      title:
+          'Split $count ${count == 1 ? 'transaction' : 'transactions'} by item?',
+      body:
+          'Each becomes one line per item, with no Category yet, and waits '
+          'in Review. Memos and notes stay. Reviewed lines and orders whose '
+          'prices don’t add up are left for Add item names.',
+      action: 'Split',
+    );
+    if (!confirmed) return;
+    _apply([for (final match in matches) (match, _splitCommand(match))]);
+  }
+
+  Future<bool> _confirm({
+    required String key,
+    required String title,
+    required String body,
+    required String action,
+  }) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        key: ValueKey(key),
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('store-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true && mounted;
+  }
+
+  void _apply(List<(StoreMatch, Command)> edits) {
+    var failed = 0;
+    for (final (match, command) in edits) {
+      if (widget.engine.execute(command) is Accepted) {
         _applied.add(match.transaction.id);
       } else {
-        _error = 'Could not change that transaction.';
+        failed++;
       }
+    }
+    setState(() {
+      _error = switch (failed) {
+        0 => '',
+        1 when edits.length == 1 => 'Could not change that transaction.',
+        _ => 'Could not change $failed of ${edits.length} transactions.',
+      };
     });
+    _save();
   }
 
   @override
@@ -195,10 +340,10 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                         ButtonSegment(value: store, label: Text(store.label)),
                     ],
                     selected: {_store},
+                    // Only picks which store's file to read next: orders
+                    // already read stay in the list.
                     onSelectionChanged: (selected) => setState(() {
                       _store = selected.first;
-                      _charges = null;
-                      _applied.clear();
                       _error = '';
                     }),
                   ),
@@ -232,7 +377,8 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                       'zip here. Or label your Amazon, Walmart and '
                       'AliExpress order emails in Gmail, export that label '
                       'with Google Takeout and choose its .mbox or zip. The '
-                      'file stays on this phone and is not kept.',
+                      'file stays on this phone. Orders that match stay in '
+                      'this list until you finish them or clear it.',
                     )
                   else ...[
                     Text(
@@ -245,13 +391,39 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                         color: context.palette.muted,
                       ),
                     ),
+                    if (matches.length > 1) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              key: const ValueKey('store-add-names-all'),
+                              onPressed: () => _addNamesToAll(matches),
+                              child: Text('Add names to all ${matches.length}'),
+                            ),
+                          ),
+                          if (matches.where(_splittable).length > 1)
+                            Expanded(
+                              child: FilledButton(
+                                key: const ValueKey('store-split-all'),
+                                onPressed: () =>
+                                    _splitAll([...matches.where(_splittable)]),
+                                child: Text(
+                                  'Split all ${matches.where(_splittable).length}',
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     for (final match in matches) ...[
                       const SizedBox(height: 12),
                       _MatchCard(
                         state: _state,
                         match: match,
                         onAddNames: () => _addNames(match),
-                        onSplit: match.canSplit && match.charge.items.length > 1
+                        onSplit: _splittable(match)
                             ? () => _split(match)
                             : null,
                       ),
@@ -259,11 +431,18 @@ class _StoreOrdersScreenState extends State<StoreOrdersScreen> {
                     if (matches.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       const Hint(
-                        'Nothing changes until you tap. A Reviewed line only '
-                        'takes the names in its memo. Split lines have no '
-                        'Category yet and wait in Review like any other.',
+                        'Nothing changes until you tap. Names go after any '
+                        'memo already there. A Reviewed line only takes the '
+                        'names in its memo. Split lines have no Category yet '
+                        'and wait in Review like any other.',
                       ),
                     ],
+                    const SizedBox(height: 8),
+                    TextButton(
+                      key: const ValueKey('store-clear'),
+                      onPressed: _clear,
+                      child: const Text('Clear this list'),
+                    ),
                   ],
                 ],
               ),
