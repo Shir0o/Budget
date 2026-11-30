@@ -257,6 +257,44 @@ void main() {
       );
     });
 
+    testWidgets('picks a gift recipient already used from the drop-down', (
+      tester,
+    ) async {
+      final engine = _studio();
+      final lunch = engine.state.transactions.firstWhere(
+        (t) => t.payee == 'Corner Bistro',
+      );
+      final line = lunch.lines.single;
+      expect(
+        engine.execute(
+          RetagLine(
+            transactionId: lunch.id,
+            lineId: line.id,
+            business: const Business(giftsTag),
+            recipientNeeded: true,
+          ),
+          as: const Actor.fromValue('mcp:Claude'),
+        ),
+        isA<Accepted>(),
+      );
+      await tester.pumpWidget(BudgetApp(engine: engine));
+      await _open(tester, 'Business report');
+
+      await tester.tap(find.byKey(ValueKey('gift-recipient-${line.id}')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recipient-drop-down')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('recipient-option-Dana')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('gift-recipient-save')));
+      await tester.pumpAndSettle();
+
+      expect(
+        engine.state.transaction(lunch.id)!.lines.single.recipient,
+        'Dana',
+      );
+    });
+
     testWidgets('clears the missing business-use warning once it is set', (
       tester,
     ) async {

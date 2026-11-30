@@ -324,6 +324,23 @@ extension BusinessQueries on BudgetState {
       tag: Map.unmodifiable(byYear),
   };
 
+  /// Every gift recipient named on a line, once each and sorted A to Z, for
+  /// the recipient drop-down. Names that differ only in case or outer spaces
+  /// count as one, as they do for the $25 cap; the first spelling is kept.
+  List<String> get giftRecipients {
+    final byKey = <String, String>{};
+    for (final transaction in _transactions.values) {
+      for (final line in transaction.lines) {
+        final name = line.recipient?.trim() ?? '';
+        if (name.isNotEmpty) byKey.putIfAbsent(name.toLowerCase(), () => name);
+      }
+    }
+    return List.unmodifiable(
+      byKey.values.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase())),
+    );
+  }
+
   /// The Business report for [year].
   BusinessReport businessReport(int year) {
     final ordered =

@@ -670,3 +670,110 @@ class Segmented<T> extends StatelessWidget {
     ),
   );
 }
+
+/// A gift's recipient: pick a name already used from the drop-down, or type
+/// a new one. Picking keeps one spelling per person, so the $25 cap counts
+/// their gifts together.
+class RecipientField extends StatefulWidget {
+  const RecipientField({
+    super.key,
+    required this.controller,
+    required this.names,
+    this.fieldKey,
+    this.decoration = const InputDecoration(),
+    this.style,
+    this.autofocus = false,
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+
+  /// The recipients to offer, from [BusinessQueries.giftRecipients].
+  final List<String> names;
+
+  /// The text field's own key, for tests.
+  final Key? fieldKey;
+  final InputDecoration decoration;
+  final TextStyle? style;
+  final bool autofocus;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  State<RecipientField> createState() => _RecipientFieldState();
+}
+
+class _RecipientFieldState extends State<RecipientField> {
+  final _focus = FocusNode();
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  /// Every name that contains what's typed, all of them when nothing is.
+  Iterable<String> _options(TextEditingValue value) {
+    final typed = value.text.trim().toLowerCase();
+    return widget.names.where((name) {
+      final lower = name.toLowerCase();
+      return lower.contains(typed) && lower != typed;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => RawAutocomplete<String>(
+    textEditingController: widget.controller,
+    focusNode: _focus,
+    optionsBuilder: _options,
+    onSelected: (name) => widget.onChanged?.call(name),
+    fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
+        TextField(
+          key: widget.fieldKey,
+          controller: controller,
+          focusNode: focusNode,
+          autofocus: widget.autofocus,
+          textCapitalization: TextCapitalization.words,
+          style: widget.style,
+          onChanged: widget.onChanged,
+          onSubmitted: (value) {
+            onFieldSubmitted();
+            widget.onSubmitted?.call(value);
+          },
+          decoration: widget.decoration.copyWith(
+            suffixIcon: widget.names.isEmpty
+                ? null
+                : IconButton(
+                    key: const ValueKey('recipient-drop-down'),
+                    tooltip: 'Pick a recipient',
+                    icon: const Icon(Icons.arrow_drop_down),
+                    onPressed: focusNode.requestFocus,
+                  ),
+          ),
+        ),
+    optionsViewBuilder: (context, onSelected, options) => Align(
+      alignment: AlignmentDirectional.topStart,
+      child: Material(
+        elevation: 4,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 240, maxWidth: 360),
+          child: ListView(
+            padding: EdgeInsets.zero,
+            shrinkWrap: true,
+            children: [
+              for (final name in options)
+                ListTile(
+                  key: ValueKey('recipient-option-$name'),
+                  dense: true,
+                  title: Text(name),
+                  onTap: () => onSelected(name),
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
