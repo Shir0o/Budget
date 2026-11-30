@@ -7,6 +7,7 @@ import 'package:budget/screens/history_screen.dart';
 import 'package:budget/screens/review_screen.dart';
 import 'package:budget/screens/settings_screen.dart';
 import 'package:budget/screens/welcome_screen.dart';
+import 'package:budget/updater.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
@@ -550,4 +551,31 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
+
+  testWidgets('Check for Updates… runs the Mac updater', (tester) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      updaterChannel,
+      (call) async {
+        calls.add(call.method);
+        return call.method == 'isAvailable';
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        updaterChannel,
+        null,
+      ),
+    );
+
+    await _pumpAt(tester, const Size(1280, 820), _MonthSeed().app());
+
+    // A build with the updater carries the item above Settings.
+    final budget = _menu(tester, 'Budget');
+    expect(_labels(budget).first, 'Check for Updates…');
+
+    _item(budget, 'Check for Updates…').onSelected!();
+    await tester.pumpAndSettle();
+    expect(calls, contains('checkForUpdates'));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 }

@@ -17,6 +17,7 @@ import 'screens/welcome_screen.dart';
 import 'services.dart';
 import 'sync.dart';
 import 'theme.dart';
+import 'updater.dart';
 import 'widgets.dart';
 
 /// The app window. Below [desktopBreakpoint] it is the phone app, untouched.
@@ -280,6 +281,12 @@ class _DesktopShellState extends State<DesktopShell>
   /// Does what a menu item or its key does: the same action as the toolbar or
   /// sidebar button of that name (ticket 69).
   void _run(DesktopAction action) {
+    // Updating the app belongs to the window's menu rather than its content,
+    // so a sheet or a route over it does not hold it back.
+    if (action == DesktopAction.checkForUpdates) {
+      checkForUpdates();
+      return;
+    }
     if (!_answers(action)) return;
     // A sheet or a screen over the section keeps the window's keys to itself.
     if (action != DesktopAction.search &&
@@ -311,6 +318,9 @@ class _DesktopShellState extends State<DesktopShell>
         _newTransaction();
       case DesktopAction.goToReview:
         _go(Section.review);
+      // The updater's item, run above.
+      case DesktopAction.checkForUpdates:
+        break;
       // The View menu's sections, run above.
       case DesktopAction.sectionBudget ||
           DesktopAction.sectionReview ||
