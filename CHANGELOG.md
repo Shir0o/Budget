@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.13.0](https://github.com/Shir0o/Budget/compare/v1.12.0...v1.13.0) (2026-11-30)
+
+
+### Features
+
+* **app:** pick a gift recipient from a drop-down ([#68](https://github.com/Shir0o/Budget/issues/68)) ([5647549](https://github.com/Shir0o/Budget/commit/56475490446be87ab9945ed7071cbc43e0598a73))
+
 ## [1.12.0](https://github.com/Shir0o/Budget/compare/v1.11.0...v1.12.0) (2026-11-29)
 
 
