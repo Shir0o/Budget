@@ -15,16 +15,18 @@ class AppDelegate: FlutterAppDelegate {
 
 /// In-app updates through Sparkle, fed by the appcast.xml that each GitHub
 /// release carries. It checks once a day, downloads a newer release in the
-/// background and installs it when the app quits; Budget > Check for
-/// Updates… checks now. Builds without the public key (local and unsigned
-/// ones) leave it off, since they can't verify an update.
+/// background and installs it when the app quits. The window's menus come
+/// from Dart, which replaces the native menu bar, so this answers the menu's
+/// Check for Updates… over a channel instead of adding its own item. Builds
+/// without the public key (local and unsigned ones) leave it off, since they
+/// can't verify an update.
 final class AppUpdater {
   static let shared = AppUpdater()
 
   private var controller: SPUStandardUpdaterController?
+  private var channel: FlutterMethodChannel?
 
-  /// Starts the updater once the app has finished launching, so the main menu
-  /// exists for the Check for Updates item.
+  /// Starts the updater once the app has finished launching.
   func startWhenLaunched() {
     NotificationCenter.default.addObserver(
       forName: NSApplication.didFinishLaunchingNotification,
@@ -35,28 +37,52 @@ final class AppUpdater {
     }
   }
 
-  private func start() {
-    guard controller == nil else { return }
+  /// Answers the menu's Check for Updates…, and whether this build has an
+  /// updater at all.
+  func register(with messenger: FlutterBinaryMessenger) {
+    guard channel == nil else { return }
+    let channel = FlutterMethodChannel(
+      name: "io.github.shir0o.budget/updater",
+      binaryMessenger: messenger
+    )
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "isAvailable":
+        result(self?.hasKey ?? false)
+      case "checkForUpdates":
+        self?.start()
+        guard let controller = self?.controller else {
+          result(
+            FlutterError(
+              code: "unavailable",
+              message: "This build of Budget can't check for updates.",
+              details: nil
+            )
+          )
+          return
+        }
+        controller.checkForUpdates(nil)
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+    self.channel = channel
+  }
+
+  /// Whether the release workflow built the Sparkle key in, which is what
+  /// turns the updater on.
+  private var hasKey: Bool {
     let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String ?? ""
-    guard !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-    let controller = SPUStandardUpdaterController(
+    return !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+  }
+
+  private func start() {
+    guard controller == nil, hasKey else { return }
+    controller = SPUStandardUpdaterController(
       startingUpdater: true,
       updaterDelegate: nil,
       userDriverDelegate: nil
     )
-    self.controller = controller
-    addMenuItem(target: controller)
-  }
-
-  /// Puts Check for Updates… under About in the app menu.
-  private func addMenuItem(target: SPUStandardUpdaterController) {
-    guard let appMenu = NSApp.mainMenu?.items.first?.submenu else { return }
-    let item = NSMenuItem(
-      title: "Check for Updates…",
-      action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)),
-      keyEquivalent: ""
-    )
-    item.target = target
-    appMenu.insertItem(item, at: min(1, appMenu.items.count))
   }
 }

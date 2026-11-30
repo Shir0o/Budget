@@ -14,6 +14,7 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    AppUpdater.shared.register(with: flutterViewController.engine.binaryMessenger)
     AppUpdater.shared.startWhenLaunched()
 
     super.awakeFromNib()

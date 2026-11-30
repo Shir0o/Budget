@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'desktop.dart';
+import 'updater.dart';
 import 'widgets.dart';
 
 /// The menus a Mac window carries (ticket 69), in the order macOS shows them.
@@ -33,6 +34,7 @@ enum DesktopAction {
     title: 'Settings…',
     shortcut: SingleActivator(LogicalKeyboardKey.comma, meta: true),
   ),
+  checkForUpdates(DesktopMenu.budget, title: 'Check for Updates…'),
   undo(
     DesktopMenu.edit,
     title: 'Undo',
@@ -113,7 +115,12 @@ enum DesktopAction {
 
 /// The window's menu bar: seven menus whose items run [onAction] (ticket 69).
 /// Each item carries the key that also runs it, as macOS lists it.
-List<PlatformMenuItem> desktopMenus(ValueChanged<DesktopAction> onAction) {
+/// [showCheckForUpdates] adds the updater's item, which only a signed release
+/// build with the Sparkle key has.
+List<PlatformMenuItem> desktopMenus(
+  ValueChanged<DesktopAction> onAction, {
+  bool showCheckForUpdates = false,
+}) {
   PlatformMenuItem item(DesktopAction action) => PlatformMenuItem(
     label: action.label,
     shortcut: action.shortcut,
@@ -139,8 +146,10 @@ List<PlatformMenuItem> desktopMenus(ValueChanged<DesktopAction> onAction) {
   ];
 
   return [
-    // The app menu, as macOS names it: the app's own settings and quitting.
+    // The app menu, as macOS names it: updating, the app's own settings and
+    // quitting.
     menu(DesktopMenu.budget, [
+      if (showCheckForUpdates) [item(DesktopAction.checkForUpdates)],
       [item(DesktopAction.settings)],
       provided([
         PlatformProvidedMenuItemType.hide,
@@ -223,6 +232,18 @@ class DesktopMenuHost extends StatefulWidget {
 class _DesktopMenuHostState extends State<DesktopMenuHost> {
   final _commands = DesktopCommands();
 
+  /// Whether this build carries the Mac updater. Every other platform and an
+  /// unsigned build say no, so the item stays out of their menus.
+  var _updatesAvailable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    updatesAvailable().then((available) {
+      if (mounted && available) setState(() => _updatesAvailable = true);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = DesktopCommandsScope(commands: _commands, child: widget.child);
@@ -231,7 +252,10 @@ class _DesktopMenuHostState extends State<DesktopMenuHost> {
       return app;
     }
     return PlatformMenuBar(
-      menus: desktopMenus((action) => _commands.run?.call(action)),
+      menus: desktopMenus(
+        (action) => _commands.run?.call(action),
+        showCheckForUpdates: _updatesAvailable,
+      ),
       child: app,
     );
   }
