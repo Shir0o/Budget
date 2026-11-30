@@ -423,6 +423,17 @@ void main() {
       expect(report.warnings, isEmpty);
     });
 
+    test('lists gift recipients once each, A to Z', () {
+      final budget = _Budget();
+      budget.spend(3000, tag: giftsTag, date: _jan20, recipient: 'Sam');
+      budget.spend(1000, tag: giftsTag, date: _jan5, recipient: 'Dana');
+      budget.spend(1000, tag: giftsTag, date: _feb1, recipient: ' dana ');
+      budget.spend(500, tag: giftsTag, date: _old, recipient: 'alex');
+      budget.spend(2000, tag: giftsTag, payee: 'Florist');
+
+      expect(budget.state.giftRecipients, ['alex', 'Dana', 'Sam']);
+    });
+
     test('leaves a gift without a recipient at 0.00 and warns', () {
       final budget = _Budget();
       budget.spend(2000, tag: giftsTag, payee: 'Florist');

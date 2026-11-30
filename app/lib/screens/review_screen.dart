@@ -487,9 +487,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
           if (tag == giftsTag)
             LabeledField(
               label: 'Recipient',
-              child: TextField(
-                key: const ValueKey('review-recipient'),
+              child: RecipientField(
+                fieldKey: const ValueKey('review-recipient'),
                 controller: _recipient,
+                names: widget.engine.state.giftRecipients,
                 onChanged: (_) => setState(() {}),
                 style: const TextStyle(fontSize: 15),
                 decoration: InputDecoration(

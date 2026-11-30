@@ -263,7 +263,8 @@ class GiftRecipientButton extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final name = await showDialog<String>(
       context: context,
-      builder: (_) => _RecipientDialog(line: line),
+      builder: (_) =>
+          _RecipientDialog(line: line, names: engine.state.giftRecipients),
     );
     if (name == null || name.trim().isEmpty) return;
     final result = engine.execute(
@@ -292,10 +293,13 @@ class GiftRecipientButton extends StatelessWidget {
 }
 
 class _RecipientDialog extends StatefulWidget {
-  const _RecipientDialog({required this.line});
+  const _RecipientDialog({required this.line, required this.names});
 
   /// The gift being named, shown so the person knows which one it is.
   final BusinessLine line;
+
+  /// Recipients already used, offered in the drop-down.
+  final List<String> names;
 
   @override
   State<_RecipientDialog> createState() => _RecipientDialogState();
@@ -323,11 +327,11 @@ class _RecipientDialogState extends State<_RecipientDialog> {
           _giftSummary(widget.line),
           style: const TextStyle(fontSize: 14, height: 1.4),
         ),
-        TextField(
-          key: const ValueKey('gift-recipient-name'),
+        RecipientField(
+          fieldKey: const ValueKey('gift-recipient-name'),
           controller: _name,
+          names: widget.names,
           autofocus: true,
-          textCapitalization: TextCapitalization.words,
           decoration: const InputDecoration(hintText: 'Name'),
           onSubmitted: (value) => Navigator.of(context).pop(value),
         ),
