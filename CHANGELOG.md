@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.14.0](https://github.com/Shir0o/Budget/compare/v1.13.0...v1.14.0) (2026-12-01)
+
+
+### Features
+
+* **design:** document the design system and harden the app shell ([#73](https://github.com/Shir0o/Budget/issues/73)) ([f0e8277](https://github.com/Shir0o/Budget/commit/f0e82777acadc31abb7257ab7985404e9acd3f6c))
+
+
+### Bug Fixes
+
+* **macos:** put Check for Updates… back in the app menu ([#71](https://github.com/Shir0o/Budget/issues/71)) ([e0a7e6d](https://github.com/Shir0o/Budget/commit/e0a7e6d4b1c08deff26da9f0eca7ab3220168379))
+
 ## [1.13.0](https://github.com/Shir0o/Budget/compare/v1.12.0...v1.13.0) (2026-11-30)
 
 
