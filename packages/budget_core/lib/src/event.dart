@@ -81,6 +81,13 @@ abstract final class EventType {
   /// balances stay.
   static const accountRenamed = 'AccountRenamed';
 
+  /// `{accountId}`. An account at a 0.00 balance is hidden from the active
+  /// lists; its transactions and history stay.
+  static const accountArchived = 'AccountArchived';
+
+  /// `{accountId}`
+  static const accountUnarchived = 'AccountUnarchived';
+
   /// `{transactionId, accountId, date, payee, memo, cleared, amountCents,
   /// lines}`. Each line is `{lineId, amountCents, category, business,
   /// businessTag, memo, recipient?, note?, reviewed}`, where `category` is

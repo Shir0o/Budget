@@ -558,6 +558,7 @@ final class BudgetTools {
           'name': redactAccountName(account.name),
           'type': account.type.name,
           'onBudget': account.type.onBudget,
+          'archived': account.archived,
           'balanceCents': state.balance(account.id).cents,
           'clearedBalanceCents': state.clearedBalance(account.id).cents,
         },

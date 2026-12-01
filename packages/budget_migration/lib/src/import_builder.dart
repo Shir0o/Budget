@@ -36,12 +36,17 @@ ImportPlan buildImportPlan({
       ),
   ];
   final accountFor = {for (final a in accounts) a.actualId: a};
-  final closed = accounts.where((a) => a.closed).length;
-  if (closed > 0) {
+  // A closed account at 0.00 arrives archived. One that still holds money
+  // can't be, until its balance is 0.00, so it stays open.
+  final keptOpen = accounts
+      .where((a) => a.closed && a.balanceCents != 0)
+      .length;
+  if (keptOpen > 0) {
     warnings.add(
-      '$closed ${_plural(closed, 'account')} closed in Actual '
-      '${closed == 1 ? 'stays' : 'stay'} open here; the app can’t archive an '
-      'account.',
+      '$keptOpen closed ${_plural(keptOpen, 'account')} still '
+      '${keptOpen == 1 ? 'holds' : 'hold'} money, so '
+      '${keptOpen == 1 ? 'it stays' : 'they stay'} open; archive '
+      '${keptOpen == 1 ? 'it' : 'them'} once the balance is 0.00.',
     );
   }
 

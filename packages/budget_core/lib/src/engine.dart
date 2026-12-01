@@ -284,9 +284,7 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       ]);
 
     case RecordIncome(:final accountId, :final amount):
-      if (state.account(accountId) == null) {
-        return const Rejected(Rejection.unknownAccount);
-      }
+      if (_checkAccount(state, accountId) case final rejected?) return rejected;
       if (!amount.isPositive) {
         return const Rejected(Rejection.incomeMustBePositive);
       }
@@ -302,9 +300,7 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       ]);
 
     case CreateTransaction(:final accountId, :final amount, :final lines):
-      if (state.account(accountId) == null) {
-        return const Rejected(Rejection.unknownAccount);
-      }
+      if (_checkAccount(state, accountId) case final rejected?) return rejected;
       if (_checkText([command.payee, command.memo]) case final rejected?) {
         return rejected;
       }
@@ -419,6 +415,25 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
         }),
       ]);
 
+    case ArchiveAccount(:final accountId):
+      final account = state.account(accountId);
+      if (account == null) return const Rejected(Rejection.unknownAccount);
+      if (account.archived) return const Rejected(Rejection.noChange);
+      if (state.balance(accountId) != Money.zero) {
+        return const Rejected(Rejection.accountHasBalance);
+      }
+      return Accepted([
+        stamp.event(EventType.accountArchived, {'accountId': accountId}),
+      ]);
+
+    case UnarchiveAccount(:final accountId):
+      final account = state.account(accountId);
+      if (account == null) return const Rejected(Rejection.unknownAccount);
+      if (!account.archived) return const Rejected(Rejection.noChange);
+      return Accepted([
+        stamp.event(EventType.accountUnarchived, {'accountId': accountId}),
+      ]);
+
     case SetLineCategory():
       return _setLineCategory(command, state, stamp);
 
@@ -466,6 +481,50 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       return Accepted([
         stamp.event(EventType.categoryArchived, {'categoryId': categoryId}),
       ]);
+
+    case AssignAllUnderfunded(:final month):
+      var remaining = state.readyToAssign(month);
+      final events = <Event>[];
+      if (remaining.isPositive) {
+        for (final category in state.priority) {
+          if (!remaining.isPositive) break;
+          final gap = state.underfunded(category.id, month);
+          if (!gap.isPositive) continue;
+          final amount = gap.compareTo(remaining) < 0 ? gap : remaining;
+          remaining -= amount;
+          events.add(
+            _assignment(
+              stamp,
+              category.id,
+              month,
+              amount,
+              note: 'assigned all underfunded',
+            ),
+          );
+        }
+      }
+      if (events.isEmpty) return const Rejected(Rejection.noChange);
+      return Accepted(events);
+
+    case ReduceOverfunding(:final month):
+      final events = <Event>[];
+      for (final category in state.priority) {
+        final holding = state.targetHolding(category.id, month);
+        if (holding == null) continue;
+        final excess = state.available(category.id, month) - holding;
+        if (!excess.isPositive) continue;
+        events.add(
+          _assignment(
+            stamp,
+            category.id,
+            month,
+            -excess,
+            note: 'reduced overfunding',
+          ),
+        );
+      }
+      if (events.isEmpty) return const Rejected(Rejection.noChange);
+      return Accepted(events);
 
     case RevertGroup():
       final compensation = stamp._engine.history.compensate(
@@ -581,6 +640,14 @@ Rejected? _checkActive(BudgetState state, String categoryId) {
   final category = state.category(categoryId);
   if (category == null) return const Rejected(Rejection.unknownCategory);
   if (category.archived) return const Rejected(Rejection.categoryArchived);
+  return null;
+}
+
+/// Rejects an account that doesn't exist or is archived.
+Rejected? _checkAccount(BudgetState state, String accountId) {
+  final account = state.account(accountId);
+  if (account == null) return const Rejected(Rejection.unknownAccount);
+  if (account.archived) return const Rejected(Rejection.accountArchived);
   return null;
 }
 

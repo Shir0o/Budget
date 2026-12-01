@@ -193,4 +193,59 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Reconcile Checking'), findsOneWidget);
   });
+
+  testWidgets('archives a zero-balance account and brings it back', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    seed.engine.execute(
+      AddAccount(
+        name: 'Old savings',
+        type: AccountType.savings,
+        startingBalance: Money.zero,
+        asOf: today(),
+      ),
+    );
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Accounts'));
+
+    await _tap(tester, find.text('Old savings'));
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Archive account'));
+
+    expect(find.text('Archived accounts'), findsOneWidget);
+    expect(seed.state.account(seed.accountId('Old savings'))!.archived, isTrue);
+    // Its balance still counts, and the archive list shows it.
+    expect(find.text('Archived'), findsOneWidget);
+
+    await _tap(tester, find.text('Old savings'));
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Unarchive account'));
+    await _tap(tester, find.byTooltip('Back'));
+
+    expect(find.text('Archived accounts'), findsNothing);
+    expect(
+      seed.state.account(seed.accountId('Old savings'))!.archived,
+      isFalse,
+    );
+  });
+
+  testWidgets('will not archive an account that still holds money', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Accounts'));
+
+    await _tap(tester, find.text('Checking'));
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Archive account'));
+
+    expect(find.text('Empty its balance first'), findsOneWidget);
+    await _tap(tester, find.text('OK'));
+    expect(seed.state.account(seed.accountId('Checking'))!.archived, isFalse);
+  });
 }

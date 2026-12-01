@@ -79,6 +79,28 @@ extension AutomationQueries on BudgetState {
     return gap.isPositive ? gap : Money.zero;
   }
 
+  /// What [categoryId] should hold in [month] for its Target, or null when
+  /// "reduce overfunding" doesn't apply: no Target, a By-date Target whose
+  /// date has passed, a short Repeating Target with no due date this month,
+  /// or a Driven-by-schedule Target, which has no fixed amount of its own.
+  Money? targetHolding(String categoryId, CalendarMonth month) {
+    final target = this.target(categoryId);
+    if (target == null) return null;
+    return switch (target) {
+      RepeatingTarget target when target.isShort => switch (target.dueDatesIn(
+        month,
+      )) {
+        0 => null,
+        final count => Money(target.amount.cents * count),
+      },
+      RepeatingTarget(:final amount) => amount,
+      ByDateTarget target when target.isCompleteIn(month) => null,
+      ByDateTarget(:final amount) => amount,
+      KeepAtLeastTarget(:final amount) => amount,
+      DrivenByScheduleTarget() => null,
+    };
+  }
+
   /// The Suggestion Batch for [month]: the suggest-mode lines of a run.
   List<Suggestion> suggestionBatch(CalendarMonth month) =>
       _fill(month, AutomationMode.suggest);

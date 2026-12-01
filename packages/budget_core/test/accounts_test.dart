@@ -468,4 +468,117 @@ void main() {
       );
     });
   });
+
+  group('Archiving accounts', () {
+    test('hides a zero-balance account and brings it back', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+
+      _accepted(budget.engine.execute(ArchiveAccount(accountId: savings)));
+      var state = budget.state;
+      expect(state.account(savings)!.archived, isTrue);
+      // Still in the full list, for history and net worth, but not active.
+      expect(state.accounts.map((a) => a.id), contains(savings));
+      expect(state.activeAccounts.map((a) => a.id), isNot(contains(savings)));
+      expect(state.netWorth, const Money(100000));
+      expect(
+        budget.engine.history.entries().first.events.first.type,
+        EventType.accountArchived,
+      );
+
+      _accepted(budget.engine.execute(UnarchiveAccount(accountId: savings)));
+      state = budget.state;
+      expect(state.account(savings)!.archived, isFalse);
+      expect(state.activeAccounts.map((a) => a.id), contains(savings));
+    });
+
+    test('refuses an account that still holds money', () {
+      final budget = _Budget();
+      expect(
+        _rejected(
+          budget.engine.execute(ArchiveAccount(accountId: budget.checking)),
+        ),
+        Rejection.accountHasBalance,
+      );
+      expect(budget.state.account(budget.checking)!.archived, isFalse);
+    });
+
+    test('reverting the archive brings the account back', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+      final events = _accepted(
+        budget.engine.execute(ArchiveAccount(accountId: savings)),
+      );
+
+      _accepted(
+        budget.engine.execute(RevertGroup(groupId: events.single.groupId)),
+      );
+
+      expect(budget.state.account(savings)!.archived, isFalse);
+      expect(budget.state.activeAccounts.map((a) => a.id), contains(savings));
+    });
+
+    test('refuses money, transfers and schedules in an archived account', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+      _accepted(budget.engine.execute(ArchiveAccount(accountId: savings)));
+      final engine = budget.engine;
+      final date = CivilDate(2026, 11, 9);
+
+      expect(
+        _rejected(
+          engine.execute(
+            RecordIncome(
+              accountId: savings,
+              amount: const Money(1000),
+              date: date,
+            ),
+          ),
+        ),
+        Rejection.accountArchived,
+      );
+      expect(
+        _rejected(
+          engine.execute(
+            CreateTransaction(
+              accountId: savings,
+              date: date,
+              amount: const Money(-1000),
+              lines: const [LineInput(amount: Money(-1000))],
+            ),
+          ),
+        ),
+        Rejection.accountArchived,
+      );
+      expect(
+        _rejected(
+          engine.execute(
+            CreateTransfer(
+              fromAccountId: budget.checking,
+              toAccountId: savings,
+              amount: const Money(1000),
+              date: date,
+            ),
+          ),
+        ),
+        Rejection.accountArchived,
+      );
+      expect(
+        _rejected(
+          engine.execute(
+            CreateSchedule(
+              accountId: savings,
+              payee: 'Rent',
+              amount: const Money(-1000),
+              category: budget.groceries,
+              every: 1,
+              interval: TargetInterval.months,
+              nextDue: date,
+            ),
+          ),
+        ),
+        Rejection.accountArchived,
+      );
+    });
+  });
 }

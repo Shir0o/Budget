@@ -62,6 +62,7 @@ Future<void> main() async {
     // encrypted store files.
     mcp: Platform.isMacOS ? FileMcpStore(dir.path) : null,
     appLockEnabled: await prefs.readAppLockEnabled(),
+    lockTimeout: await prefs.readLockTimeoutMinutes(),
   );
   // Arrange or stop the 6-hourly fetch to match the bank book on this
   // device (ticket 10): on after a connection, off after an auth failure.

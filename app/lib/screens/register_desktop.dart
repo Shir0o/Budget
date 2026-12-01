@@ -61,6 +61,40 @@ class _DesktopAccountRegisterState extends State<DesktopAccountRegister> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _archive() async {
+    final result = widget.engine.execute(
+      ArchiveAccount(accountId: widget.accountId),
+    );
+    if (!mounted) return;
+    if (result is Accepted) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Empty its balance first'),
+        content: const Text(
+          'An account can only be archived once its balance is 0.00. '
+          'Transfer or pay off what is left, then try again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _unarchive() {
+    final result = widget.engine.execute(
+      UnarchiveAccount(accountId: widget.accountId),
+    );
+    if (result is Accepted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = _state;
@@ -107,7 +141,15 @@ class _DesktopAccountRegisterState extends State<DesktopAccountRegister> {
                       ),
                     ),
                   ),
-                  if (card != null)
+                  if (account.archived)
+                    Text(
+                      'Archived',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: context.palette.muted,
+                      ),
+                    ),
+                  if (!account.archived && card != null)
                     OutlinedButton(
                       onPressed: () => _openFlow(
                         _RecordPaymentSheet(
@@ -121,29 +163,48 @@ class _DesktopAccountRegisterState extends State<DesktopAccountRegister> {
                       ),
                       child: const Text('Record payment'),
                     ),
-                  OutlinedButton(
-                    onPressed: () => _openFlow(
-                      ReconcileScreen(engine: widget.engine, accountId: id),
+                  if (!account.archived)
+                    OutlinedButton(
+                      onPressed: () => _openFlow(
+                        ReconcileScreen(engine: widget.engine, accountId: id),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      child: const Text('Reconcile'),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                    child: const Text('Reconcile'),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () => _openFlow(
-                      NewTransactionScreen(
-                        engine: widget.engine,
-                        accountId: id,
+                  if (!account.archived)
+                    FilledButton.icon(
+                      onPressed: () => _openFlow(
+                        NewTransactionScreen(
+                          engine: widget.engine,
+                          accountId: id,
+                        ),
+                      ),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('New transaction'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
                       ),
                     ),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('New transaction'),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
+                  PopupMenuButton<VoidCallback>(
+                    tooltip: 'Account options',
+                    icon: Icon(Icons.more_vert, color: context.palette.muted),
+                    onSelected: (action) => action(),
+                    itemBuilder: (_) => [
+                      if (account.archived)
+                        PopupMenuItem(
+                          value: _unarchive,
+                          child: const Text('Unarchive account'),
+                        )
+                      else
+                        PopupMenuItem(
+                          value: _archive,
+                          child: const Text('Archive account'),
+                        ),
+                    ],
                   ),
                 ],
               ),
@@ -537,7 +598,7 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
   BudgetState get _state => widget.engine.state;
 
   /// The account the money comes from: the first cash one.
-  late String? _fromId = _state.accounts
+  late String? _fromId = _state.activeAccounts
       .where((a) => a.type.onBudget && a.type != AccountType.creditCard)
       .firstOrNull
       ?.id;
@@ -642,7 +703,7 @@ class _RecordPaymentSheetState extends State<_RecordPaymentSheet> {
                             tooltip: 'Choose account to pay from',
                             onSelected: (id) => setState(() => _fromId = id),
                             itemBuilder: (_) => [
-                              for (final account in _state.accounts)
+                              for (final account in _state.activeAccounts)
                                 if (account.type.onBudget &&
                                     account.type != AccountType.creditCard)
                                   PopupMenuItem(

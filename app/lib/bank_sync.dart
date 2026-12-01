@@ -138,10 +138,17 @@ Future<BankSyncOutcome> _fetch({
     return _outcome(failed);
   }
 
+  final state = engine.state;
   final applied = engine.execute(
     ImportBankTransactions(
-      entries: bankEntries(counted, result),
-      fetchedAccounts: fetchedAccountIds(counted, result),
+      entries: [
+        for (final entry in bankEntries(counted, result))
+          if (state.account(entry.accountId)?.archived == false) entry,
+      ],
+      fetchedAccounts: [
+        for (final accountId in fetchedAccountIds(counted, result))
+          if (state.account(accountId)?.archived == false) accountId,
+      ],
     ),
   );
   // A successful fetch proves the access URL works again, and the bridge's
