@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T16:05:43Z",
+  "title": "Design System: Budget",
+  "extensions": {
+    "colorMeta": {
+      "canvas": { "role": "neutral", "displayName": "Warm Paper", "canonical": "#F2F3F0" },
+      "canvas-night": { "role": "neutral", "displayName": "True Black", "canonical": "#000000" },
+      "surface": { "role": "neutral", "displayName": "Card White", "canonical": "#FFFFFF" },
+      "surface-night": { "role": "neutral", "displayName": "Night Card", "canonical": "#111214" },
+      "ink": { "role": "neutral", "displayName": "Ledger Ink", "canonical": "#17191B" },
+      "ink-night": { "role": "neutral", "displayName": "Night Ink", "canonical": "#ECEEEA" },
+      "muted": { "role": "neutral", "displayName": "Pencil Grey", "canonical": "#5B6066" },
+      "muted-night": { "role": "neutral", "displayName": "Night Pencil", "canonical": "#9AA09B" },
+      "accent": { "role": "primary", "displayName": "Ledger Teal", "canonical": "#0A6B5C" },
+      "accent-night": { "role": "primary", "displayName": "Night Signal", "canonical": "#6CB4FF" },
+      "positive": { "role": "semantic", "displayName": "Funded Green", "canonical": "#0A5A4D" },
+      "positive-night": { "role": "semantic", "displayName": "Funded Blue", "canonical": "#8CC4FF" },
+      "problem": { "role": "semantic", "displayName": "Problem Orange", "canonical": "#8F3F09" },
+      "problem-night": { "role": "semantic", "displayName": "Night Problem Orange", "canonical": "#F4B183" },
+      "problem-fill": { "role": "semantic", "displayName": "Problem Fill", "canonical": "#8F3F09" },
+      "problem-fill-night": { "role": "semantic", "displayName": "Night Problem Fill", "canonical": "#F4B183" },
+      "selected-row": { "role": "neutral", "displayName": "Selected Row", "canonical": "#DDE0DA" },
+      "selected-row-night": { "role": "neutral", "displayName": "Night Selected Row", "canonical": "#292D32" },
+      "problem-outline": { "role": "semantic", "displayName": "Problem Edge", "canonical": "#A84B0C" },
+      "problem-outline-night": { "role": "semantic", "displayName": "Night Problem Edge", "canonical": "#C07A4A" },
+      "subtle": { "role": "neutral", "displayName": "Quiet Wash", "canonical": "#F7F8F5" },
+      "subtle-night": { "role": "neutral", "displayName": "Night Quiet Wash", "canonical": "#0A0A0B" },
+      "outline": { "role": "neutral", "displayName": "Pencil Outline", "canonical": "#8C928A" },
+      "outline-night": { "role": "neutral", "displayName": "Night Outline", "canonical": "#6B716C" },
+      "warm-hint": { "role": "semantic", "displayName": "Warm Hint", "canonical": "#5B4A3E" },
+      "warm-hint-night": { "role": "semantic", "displayName": "Night Warm Hint", "canonical": "#D9C2AE" },
+      "disabled-fill": { "role": "neutral", "displayName": "Disabled Fill", "canonical": "#D5D8D2" },
+      "disabled-fill-night": { "role": "neutral", "displayName": "Night Disabled Fill", "canonical": "#1C1E21" },
+      "disabled-text": { "role": "neutral", "displayName": "Disabled Text", "canonical": "#4A4F54" },
+      "disabled-text-night": { "role": "neutral", "displayName": "Night Disabled Text", "canonical": "#8A908B" },
+      "hero": { "role": "neutral", "displayName": "Ledger Black", "canonical": "#17191B" },
+      "hero-night": { "role": "neutral", "displayName": "Night Ledger Navy", "canonical": "#0A1626" },
+      "hero-accent": { "role": "secondary", "displayName": "Mint Signal", "canonical": "#7FD4C1" },
+      "actor-mcp": { "role": "tertiary", "displayName": "MCP Violet", "canonical": "#4B3A99" },
+      "actor-bank": { "role": "tertiary", "displayName": "Bank Blue", "canonical": "#24508F" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Hero Figure", "purpose": "The single largest number on a screen, as on the Ready to Assign card." },
+      "headline": { "displayName": "Screen Title", "purpose": "Screen and dialog titles." },
+      "title": { "displayName": "Sheet Title", "purpose": "Sheet titles, form headers and panel headings." },
+      "body": { "displayName": "Reading Default", "purpose": "Category names, payees, menu labels and body copy." },
+      "body-dense": { "displayName": "Dense Body", "purpose": "Account rows, table values and supporting copy." },
+      "caption": { "displayName": "Metadata", "purpose": "Dates, account metadata, status lines and helper text." },
+      "label": { "displayName": "Ruled Label", "purpose": "Tracked 11 px column headings, group titles and field labels; only column headings and the hero label are uppercased." },
+      "badge": { "displayName": "Count Badge", "purpose": "The mono count inside the 18 px Review badge." },
+      "amount": { "displayName": "Amount", "purpose": "Formatted amounts in tables, rows and pills." },
+      "amount-small": { "displayName": "Small Amount", "purpose": "Amounts inside pills and compact totals." },
+      "amount-hero": { "displayName": "Hero Amount", "purpose": "The Ready to Assign figure only." }
+    },
+    "shadows": [
+      {
+        "name": "sheet-lift",
+        "value": "Flutter Material elevation 16; no custom BoxShadow exists in app code",
+        "purpose": "The transient Mac flow sheet only. Persistent surfaces never lift."
+      }
+    ],
+    "motion": [
+      {
+        "name": "sync-spin",
+        "value": "1100ms linear, infinite",
+        "purpose": "The one authored loop in the app: the syncing indicator."
+      }
+    ],
+    "breakpoints": [
+      { "name": "desktop", "value": "900px" },
+      { "name": "desktop-min-height", "value": "600px" },
+      { "name": "panel-beside", "value": "760px" },
+      { "name": "compact-phone", "value": "340px" },
+      { "name": "large-text", "value": "1.3x text scale" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action in a flow: accent pill, white text, 48 px tall; disabled uses the explicit disabled pair.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">New transaction</button><button class=\"ds-btn-primary\" type=\"button\" disabled>Mark reviewed</button>",
+      "css": ".ds-btn-primary { font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; font-size: 15px; font-weight: 600; line-height: 1.2; color: #FFFFFF; background: #0A6B5C; border: none; border-radius: 999px; min-height: 48px; padding: 0 20px; cursor: pointer; transition: box-shadow 120ms ease; } .ds-btn-primary + .ds-btn-primary { margin-left: 8px; } .ds-btn-primary:hover:not(:disabled) { box-shadow: inset 0 0 0 999px rgba(0, 0, 0, 0.06); } .ds-btn-primary:active:not(:disabled) { box-shadow: inset 0 0 0 999px rgba(0, 0, 0, 0.12); } .ds-btn-primary:disabled { background: #D5D8D2; color: #4A4F54; cursor: not-allowed; } .ds-btn-primary:focus-visible { outline: 2px solid #0A6B5C; outline-offset: 2px; }"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "Stacked secondary actions on the Budget month: white pill with a hairline.",
+      "html": "<button class=\"ds-btn-outlined\" type=\"button\">Add category</button>",
+      "css": ".ds-btn-outlined { font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; font-size: 15px; font-weight: 500; line-height: 1.2; color: #17191B; background: #FFFFFF; border: 1px solid #8C928A; border-radius: 999px; min-height: 48px; padding: 0 18px; cursor: pointer; transition: box-shadow 120ms ease, border-color 120ms ease; } .ds-btn-outlined:hover { box-shadow: inset 0 0 0 999px rgba(23, 25, 27, 0.04); } .ds-btn-outlined:active { box-shadow: inset 0 0 0 999px rgba(23, 25, 27, 0.08); } .ds-btn-outlined:focus-visible { outline: 2px solid #0A6B5C; outline-offset: 2px; }"
+    },
+    {
+      "name": "Choice Chip",
+      "kind": "chip",
+      "refersTo": "chip-choice",
+      "description": "Selection by fill inversion; the 48 px tap area is larger than the 36 px pill.",
+      "html": "<div class=\"ds-chip-row\"><button class=\"ds-chip\" type=\"button\">Personal</button><button class=\"ds-chip ds-chip-selected\" type=\"button\">Business</button></div>",
+      "css": ".ds-chip-row { display: flex; gap: 8px; flex-wrap: wrap; } .ds-chip { font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; font-size: 13px; font-weight: 400; line-height: 1.2; color: #17191B; background: #FFFFFF; border: 1px solid #8C928A; border-radius: 999px; height: 36px; padding: 0 14px; cursor: pointer; transition: box-shadow 120ms ease; } .ds-chip:hover { box-shadow: inset 0 0 0 999px rgba(23, 25, 27, 0.04); } .ds-chip-selected { color: #F2F3F0; background: #17191B; border-color: #17191B; font-weight: 500; } .ds-chip:focus-visible { outline: 2px solid #0A6B5C; outline-offset: 2px; }"
+    },
+    {
+      "name": "Hint Chip",
+      "kind": "chip",
+      "refersTo": "hint-chip",
+      "description": "The quiet \"Last time\" suggestion: subtle fill, 1 px outline, history icon; fills fields but never selects.",
+      "html": "<button class=\"ds-hint-chip\" type=\"button\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#5B6066\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 12a9 9 0 1 0 3-6.7L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l3 2\"/></svg><span>Corner Bistro · Groceries</span></button>",
+      "css": ".ds-hint-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; box-sizing: border-box; padding: 0 14px; background: #F7F8F5; color: #17191B; border: 1px solid #8C928A; border-radius: 999px; font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; font-size: 13px; line-height: 1.35; cursor: pointer; transition: box-shadow 120ms ease; } .ds-hint-chip:hover { box-shadow: inset 0 0 0 999px rgba(23, 25, 27, 0.04); } .ds-hint-chip:focus-visible { outline: 2px solid #0A6B5C; outline-offset: 2px; } .ds-hint-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "A flat white container with a hairline; rows inside use a divider, not their own borders.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-head\">Everyday</div><div class=\"ds-card-row\"><span>Groceries</span><span class=\"ds-card-amount\">$120.00</span></div><div class=\"ds-card-row\"><span>Dining out</span><span class=\"ds-card-amount\">$30.00</span></div></div>",
+      "css": ".ds-card { background: #FFFFFF; border: 1px solid #E1E3DE; border-radius: 16px; padding: 16px; color: #17191B; font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; max-width: 360px; } .ds-card-head { font-size: 13px; font-weight: 600; color: #5B6066; padding-bottom: 6px; } .ds-card-row { display: flex; justify-content: space-between; align-items: center; min-height: 48px; border-top: 1px solid #EEF0EC; font-size: 15px; } .ds-card-amount { font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-variant-numeric: tabular-nums; color: #3E4348; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Filled white surface, 1 px field line, accent border on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Payee</span><input class=\"ds-field-input\" type=\"text\" placeholder=\"Corner Bistro\"></label>",
+      "css": ".ds-field { display: grid; gap: 6px; font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; max-width: 360px; } .ds-field-label { font-size: 13px; font-weight: 500; color: #3E4348; } .ds-field-input { box-sizing: border-box; width: 100%; font-family: inherit; font-size: 15px; color: #17191B; background: #FFFFFF; border: 1px solid #8C928A; border-radius: 10px; padding: 12px; outline: none; transition: border-color 120ms ease; } .ds-field-input:hover { border-color: #5B6066; } .ds-field-input:focus { border-color: #0A6B5C; } .ds-field-input::placeholder { color: #5B6066; }"
+    },
+    {
+      "name": "Phone Nav Tab",
+      "kind": "nav",
+      "refersTo": "nav-tab-selected",
+      "description": "Bottom navigation tab: selected icon in a positive pill, 12 px label, optional Review badge.",
+      "html": "<nav class=\"ds-tabbar\"><button class=\"ds-tab ds-tab-selected\" type=\"button\"><span class=\"ds-tab-pill\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg><span class=\"ds-tab-badge\">1</span></span><span class=\"ds-tab-label\">Review</span></button><button class=\"ds-tab\" type=\"button\"><span class=\"ds-tab-pill\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5h18v14H3zM3 10h18M9 10v9\"/></svg></span><span class=\"ds-tab-label\">Budget</span></button></nav>",
+      "css": ".ds-tabbar { display: flex; justify-content: space-around; align-items: center; gap: 4px; background: #FFFFFF; border-top: 1px solid #E1E3DE; padding: 8px 12px 12px; font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; } .ds-tab { display: grid; justify-items: center; gap: 4px; border: none; background: transparent; padding: 0; cursor: pointer; } .ds-tab-pill { position: relative; display: grid; place-items: center; width: 56px; height: 30px; border-radius: 999px; color: #5B6066; } .ds-tab-selected .ds-tab-pill { background: #DDEFEA; color: #0A5A4D; } .ds-tab-label { font-size: 12px; font-weight: 400; color: #5B6066; } .ds-tab-selected .ds-tab-label { font-weight: 600; color: #17191B; } .ds-tab-badge { position: absolute; top: -2px; right: 6px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 999px; background: #8F3F09; color: #FFFFFF; font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; display: grid; place-items: center; } .ds-tab:focus-visible { outline: 2px solid #0A6B5C; outline-offset: 2px; border-radius: 8px; }"
+    },
+    {
+      "name": "Sidebar Row",
+      "kind": "nav",
+      "refersTo": "sidebar-row-selected",
+      "description": "Mac sidebar section row: 34 px, 8 px radius, selected-row fill and a 3 px ink rail when selected.",
+      "html": "<div class=\"ds-sidebar\"><button class=\"ds-side-row ds-side-row-selected\" type=\"button\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 5h18v14H3zM3 10h18M9 10v9\"/></svg><span>Budget</span><span class=\"ds-side-badge\">1</span></button><button class=\"ds-side-row\" type=\"button\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M20 6 9 17l-5-5\"/></svg><span>Review</span></button></div>",
+      "css": ".ds-sidebar { width: 240px; box-sizing: border-box; padding: 10px; background: #FFFFFF; border-right: 1px solid #E1E3DE; font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; } .ds-side-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 8px; border: none; border-radius: 8px; background: transparent; color: #17191B; font-family: inherit; font-size: 14px; font-weight: 400; text-align: left; cursor: pointer; } .ds-side-row svg { color: #5B6066; flex: none; } .ds-side-row span:not(.ds-side-badge) { flex: 1; } .ds-side-row:hover { background: #F2F3F0; } .ds-side-row-selected { background: #DDE0DA; box-shadow: inset 3px 0 0 #17191B; font-weight: 600; } .ds-side-row-selected svg { color: #17191B; } .ds-side-badge { min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 999px; background: #8F3F09; color: #FFFFFF; font-family: 'IBM Plex Mono', ui-monospace, Menlo, monospace; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; display: grid; place-items: center; } .ds-side-row:focus-visible { outline: 2px solid #0A6B5C; outline-offset: 1px; }"
+    },
+    {
+      "name": "Available Pill",
+      "kind": "chip",
+      "refersTo": "pill-positive",
+      "description": "The three money states: funded, zero, overspent. Colour plus figure, never colour alone.",
+      "html": "<div class=\"ds-pill-row\"><span class=\"ds-pill ds-pill-positive\">$120.00</span><span class=\"ds-pill ds-pill-zero\">$0.00</span><span class=\"ds-pill ds-pill-problem\">−$30.00</span></div>",
+      "css": ".ds-pill-row { display: flex; gap: 8px; align-items: center; font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; } .ds-pill { display: inline-grid; place-items: center; padding: 3px 9px; border-radius: 999px; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.3; } .ds-pill-positive { background: #DDEFEA; color: #0A5A4D; } .ds-pill-zero { background: #ECEDEA; color: #5B6066; } .ds-pill-problem { background: #FBE8DA; color: #8F3F09; }"
+    },
+    {
+      "name": "Ready to Assign Card",
+      "kind": "card",
+      "refersTo": "hero-card",
+      "description": "The one ink-inverted surface: 34 px mono figure, tracked label, light Assign pill.",
+      "html": "<div class=\"ds-hero\"><div><div class=\"ds-hero-label\">READY TO ASSIGN</div><div class=\"ds-hero-amount\">$1,240.00</div></div><button class=\"ds-hero-btn\" type=\"button\">Assign</button></div>",
+      "css": ".ds-hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; background: #17191B; color: #F2F3F0; border-radius: 16px; padding: 18px 18px 16px; font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; max-width: 560px; } .ds-hero-label { font-size: 12px; letter-spacing: 0.08em; color: #B9BEB8; } .ds-hero-amount { margin-top: 4px; font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 34px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #F2F3F0; } .ds-hero-btn { font-family: 'IBM Plex Sans', -apple-system, system-ui, sans-serif; font-size: 15px; font-weight: 600; color: #0B2B25; background: #7FD4C1; border: none; border-radius: 999px; min-height: 44px; padding: 0 20px; cursor: pointer; transition: box-shadow 120ms ease; } .ds-hero-btn:hover { box-shadow: inset 0 0 0 999px rgba(0, 0, 0, 0.08); } .ds-hero-btn:focus-visible { outline: 2px solid #7FD4C1; outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Private Ledger",
+    "overview": "Budget looks like a ledger kept for one person and no one else: warm paper in the day, true black at night, ruled columns, and figures that are always exact. The interface is quiet, exact, and unhurried. It never decorates a dollar amount, never competes with the number the person came to read, and never suggests that money sorting is automatic.\n\nThe design is a working surface first. White cards sit on a warm canvas with a single hairline around them; rows are tight enough that a month of Categories fits on a phone, and a wide table at desktop width uses the same columns and the same rhythm. Colour behaves like ink and signal: near-black for text, a deep teal for the one action that matters, orange only when something needs attention. Type does the explaining; there is no iconography doing work that a label could do better.\n\nDepth is tonal, not theatrical. Custom surfaces are flat, separated by fill and a 1 px border, and only transient surfaces — the Mac flow sheet, framework popups — are allowed to lift. The result should feel like a tool that has been used for years: worn-in, legible, and never in the way.",
+    "keyCharacteristics": [
+      "Two first-class themes, light and night, with a value for every role.",
+      "Warm neutral canvas, white surfaces, 1 px hairlines, no decorative shadow.",
+      "IBM Plex Sans for language, IBM Plex Mono with tabular figures for money.",
+      "Dense, scan-first rows with a 48 px minimum touch height.",
+      "Pills for actions, chips, and status; rounded rectangles for containers.",
+      "One accent signal, one problem orange, and quiet tints for everything else."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Rarity Rule",
+        "body": "The accent is a signal, not a surface. It appears on primary actions, the Add affordance, and focused fields; it never becomes a large background. Its rarity is what makes it read.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Palettes Rule",
+        "body": "A role without a night value is an unfinished role. New colors ship in both themes or they do not ship.",
+        "section": "colors"
+      },
+      {
+        "name": "The Orange Means Problem Rule",
+        "body": "Problem orange is reserved for money that is overspent, negative, mismatched, or waiting on the person. Never use it for emphasis or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mono Is for Money Rule",
+        "body": "IBM Plex Mono is never the voice of prose, dates, headings, or buttons. It is for amounts and the occasional code-like identifier, always with tabular figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Ruled Label Rule",
+        "body": "The 11 px tracked label is a column heading, a group title, or a field label — never a sentence. Only column headings and the hero label are uppercased.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Big Number Rule",
+        "body": "A screen may have one hero figure. Assigning a second 30 px number demotes the first and flattens the hierarchy.",
+        "section": "typography"
+      },
+      {
+        "name": "The 900 Rule",
+        "body": "Below 900 px it is the phone app. At or above 900 px it is the Mac window. There is no third layout and no fluid in-between.",
+        "section": "layout"
+      },
+      {
+        "name": "The 48 px Row Rule",
+        "body": "Anything a finger taps is at least 48 px tall. Desktop-only rows may be 32–34 px because the pointer is precise.",
+        "section": "layout"
+      },
+      {
+        "name": "The Two-Line Row Rule",
+        "body": "A row that needs metadata puts it on a second line at 12 px, muted; it never widens the row into a second column.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat Ledger Rule",
+        "body": "Custom surfaces are flat. If two areas need separating, change the fill or draw a hairline; do not add a shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Temporary Lift Rule",
+        "body": "Only surfaces that will disappear — sheets, menus, dialogs — may lift. A persistent card that floats has lost the plot.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Pill Is an Action Rule",
+        "body": "999 px radius belongs to buttons, chips, tabs, status pills, and count badges. Cards and panels stay rectangles with a human corner.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "One pixel, one colour, no glow, no double border. If a border needs to be stronger, the fill is wrong.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do keep both themes complete: add a `-night` value for every colour role you add.",
+      "Do use IBM Plex Mono with tabular figures for every amount, including pills and table totals.",
+      "Do keep rows at 48 px minimum on touch and use a second 12 px line for metadata.",
+      "Do use a 1 px hairline and a fill change to separate surfaces.",
+      "Do keep the accent for primary actions, the Add affordance, and focused fields only.",
+      "Do use the disabled-fill and disabled-text pair for a disabled filled button, and keep its label readable.",
+      "Do let long text wrap to two lines inside a row before truncating it, and use `scaleDown` for a figure that must stay on one line.",
+      "Do keep the Ready to Assign card the only ink-inverted surface of its size."
+    ],
+    "donts": [
+      "Don't add a `BoxShadow` to a card, panel, chip, nav bar, or row.",
+      "Don't use problem orange for emphasis, hover, or decoration.",
+      "Don't set prose, dates, or headings in IBM Plex Mono.",
+      "Don't put a second 30 px figure on a screen that already has a hero amount.",
+      "Don't use a pill as a container for paragraphs or lists.",
+      "Don't wash out a disabled control with opacity; use muted text and keep the surface.",
+      "Don't introduce a third layout between the phone and the 900 px Mac window."
+    ]
+  }
+}

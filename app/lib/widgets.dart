@@ -212,25 +212,30 @@ class MainNav extends StatelessWidget {
         color: context.palette.card,
         border: Border(top: BorderSide(color: context.palette.cardBorder)),
       ),
-      child: SafeArea(
-        top: false,
-        child: SizedBox(
-          height: 80,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                for (final section in _tabs)
-                  Expanded(
-                    child: _NavTab(
-                      label: section.label,
-                      icon: section.icon,
-                      badge: section.badge(state),
-                      selected: section == current,
-                      onTap: () => _go(context, section),
+      // The tabs' press and hover ink paints on this surface rather than
+      // behind the bar's own fill.
+      child: Material(
+        color: Colors.transparent,
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 80,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  for (final section in _tabs)
+                    Expanded(
+                      child: _NavTab(
+                        label: section.label,
+                        icon: section.icon,
+                        badge: section.badge(state),
+                        selected: section == current,
+                        onTap: () => _go(context, section),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -261,6 +266,9 @@ class _NavTab extends StatelessWidget {
     selected: selected,
     button: true,
     label: badge > 0 ? '$label, $badge to review' : label,
+    // The InkWell's own semantics are excluded, so the node a screen reader
+    // lands on has to carry the tap itself.
+    onTap: onTap,
     excludeSemantics: true,
     child: InkWell(
       onTap: onTap,
@@ -276,6 +284,12 @@ class _NavTab extends StatelessWidget {
                 height: 30,
                 decoration: BoxDecoration(
                   color: selected ? context.palette.positivePill : null,
+                  // The pill fill alone is only 1.19:1 against the bar, so the
+                  // selected capsule carries an ink hairline. Unselected tabs
+                  // stay undecorated.
+                  border: selected
+                      ? Border.all(color: context.palette.positiveText)
+                      : null,
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Icon(
@@ -299,7 +313,7 @@ class _NavTab extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 5),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: context.palette.problemText,
+                      color: context.palette.problemFill,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     // The pill grows with the text scale, so the count has to
@@ -355,9 +369,6 @@ class MonthSwitcher extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const size = BoxConstraints.tightFor(width: 44, height: 44);
-    // The label grows with the text, so a scaled-up month stays on one line.
-    final labelWidth =
-        96 * (MediaQuery.textScalerOf(context).scale(15) / 15).clamp(1.0, 1.7);
     return Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 2,
@@ -368,8 +379,12 @@ class MonthSwitcher extends StatelessWidget {
           constraints: size,
           icon: Icon(Icons.chevron_left, color: context.palette.muted),
         ),
-        SizedBox(
-          width: labelWidth,
+        // The label takes its intrinsic width at the current text scale, so a
+        // scaled-up month keeps both ends instead of being clipped by a fixed
+        // column. 96 px is the 1x width; the compact phone header gives the
+        // switcher a line of its own, so it has the width to grow into.
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 96),
           child: Text(
             formatMonth(month),
             maxLines: 1,
@@ -453,7 +468,7 @@ class LabeledField extends StatelessWidget {
 }
 
 /// A choice chip in the canvas style: dark when selected. The tap target is
-/// 44 px tall even though the pill is 36.
+/// 48 px even though the pill is 36.
 class SelectChip extends StatelessWidget {
   const SelectChip({
     super.key,
@@ -470,37 +485,46 @@ class SelectChip extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
-        child: Center(
-          widthFactor: 1,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 36),
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            decoration: BoxDecoration(
-              color: selected ? context.palette.ink : context.palette.card,
-              border: Border.all(
-                color: selected
-                    ? context.palette.ink
-                    : context.palette.fieldBorder,
-              ),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            // Sized to the label, so a chip in a Wrap doesn't fill the row.
-            child: Align(
-              widthFactor: 1,
-              heightFactor: 1,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+      // A transparent Material inside the 48 px target lets the pill's own
+      // fill be an Ink decoration, so a tap's ink paints above it. The tap
+      // target stays 48 even though the pill is 36.
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(999),
+          child: Center(
+            widthFactor: 1,
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: selected ? context.palette.ink : context.palette.card,
+                border: Border.all(
                   color: selected
-                      ? context.palette.background
-                      : context.palette.ink,
+                      ? context.palette.ink
+                      : context.palette.outline,
+                ),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 36),
+                // Sized to the label, so a chip in a Wrap doesn't fill the
+                // row.
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                      color: selected
+                          ? context.palette.background
+                          : context.palette.ink,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -572,15 +596,33 @@ class DateField extends StatelessWidget {
   final ValueChanged<CivilDate> onChanged;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    borderRadius: BorderRadius.circular(10),
-    onTap: () async {
-      final picked = await pickDate(context, value);
-      if (picked != null) onChanged(picked);
-    },
-    child: InputDecorator(
-      decoration: const InputDecoration(),
-      child: Text(formatDate(value), style: const TextStyle(fontSize: 15)),
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
+    // The card behind the field is not a Material, so the ripple would be
+    // painted under it. A transparent Material gives the InkWell a layer above
+    // the card, and the field leaves its fill to that card so the ink stays
+    // visible.
+    child: Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () async {
+          final picked = await pickDate(context, value);
+          if (picked != null) onChanged(picked);
+        },
+        // The field keeps its own height at 1x; the extra height is a
+        // transparent tap strip around it, so the target reaches 48.
+        child: Align(
+          alignment: Alignment.center,
+          child: InputDecorator(
+            decoration: const InputDecoration(filled: false),
+            child: Text(
+              formatDate(value),
+              style: const TextStyle(fontSize: 15),
+            ),
+          ),
+        ),
+      ),
     ),
   );
 }
@@ -622,7 +664,7 @@ class Segmented<T> extends StatelessWidget {
     padding: const EdgeInsets.all(3),
     decoration: BoxDecoration(
       color: context.palette.zeroPill,
-      border: Border.all(color: context.palette.cardBorder),
+      border: Border.all(color: context.palette.outline),
       borderRadius: BorderRadius.circular(12),
     ),
     child: Row(
@@ -633,6 +675,11 @@ class Segmented<T> extends StatelessWidget {
             child: Semantics(
               button: true,
               selected: value == selected,
+              label: label,
+              // The InkWell's own semantics are excluded, so the node a
+              // screen reader lands on has to carry the tap itself.
+              onTap: () => onChanged(value),
+              excludeSemantics: true,
               child: Material(
                 color: value == selected
                     ? context.palette.ink

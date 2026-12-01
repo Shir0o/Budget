@@ -284,15 +284,60 @@ class _BudgetScreenState extends State<BudgetScreen> {
   }
 }
 
-/// A narrow phone, or large text: the month takes its own line, and the
-/// Assigned and Available columns tighten, so nothing is clipped.
+/// A narrow phone, or large text: the month takes its own line, so nothing is
+/// clipped.
 bool _isCompact(double width, double textScale) =>
-    width < 340 || textScale > 1.3;
+    width < 340 || textScale > _largeText;
+
+/// Above this scale a Category row puts its money on its own line under the
+/// name, so the figures grow with the text instead of being shrunk to fit a
+/// fixed column.
+const _largeText = 1.3;
 
 const _assignedWidth = 84.0;
 const _availableWidth = 96.0;
 const _compactAssignedWidth = 68.0;
 const _compactAvailableWidth = 80.0;
+
+/// The gap between the Assigned and Available columns when they sit on their
+/// own line.
+const _moneyGap = 8.0;
+
+/// The Category group card's 1 px border on each side. The rows' content is
+/// inset by it, so the headings outside the card give up the same 2 px to keep
+/// their columns over the rows'.
+const _cardBorder = 2.0;
+
+/// The Assigned and Available column widths for a row.
+class _MoneyColumns {
+  const _MoneyColumns(this.assigned, this.available);
+
+  final double assigned;
+  final double available;
+}
+
+/// The money columns for a row [innerWidth] wide at [textScale].
+///
+/// Up to [_largeText] these are the ledger's fixed columns. Above it the row
+/// stacks and the columns grow with the text, so 200% text gets 200% figures.
+/// They stop growing at 200%; beyond that the row is out of width and the
+/// figure's `FittedBox` scales it down, so nothing overflows.
+_MoneyColumns _moneyColumns(
+  double innerWidth,
+  double textScale, {
+  required bool compact,
+}) {
+  if (textScale <= _largeText) {
+    return compact
+        ? const _MoneyColumns(_compactAssignedWidth, _compactAvailableWidth)
+        : const _MoneyColumns(_assignedWidth, _availableWidth);
+  }
+  final scale = textScale > 2 ? 2.0 : textScale;
+  final assigned = _compactAssignedWidth * scale;
+  final available = _compactAvailableWidth * scale;
+  final room = innerWidth - assigned - _moneyGap;
+  return _MoneyColumns(assigned, available < room ? available : room);
+}
 
 class _ColumnLabels extends StatelessWidget {
   const _ColumnLabels({required this.compact});
@@ -301,48 +346,65 @@ class _ColumnLabels extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     final style = TextStyle(
       fontSize: 11,
       letterSpacing: 0.88,
       color: context.palette.muted,
     );
-    final assignedWidth = compact ? _compactAssignedWidth : _assignedWidth;
-    final availableWidth = compact ? _compactAvailableWidth : _availableWidth;
+    Widget label(String text, double width) => SizedBox(
+      width: width,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(text, style: style),
+        ),
+      ),
+    );
+    final category = Align(
+      alignment: Alignment.centerLeft,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text('CATEGORY', style: style),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 6, 24, 6),
-      child: Row(
-        spacing: 8,
-        children: [
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('CATEGORY', style: style),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: assignedWidth,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('ASSIGNED', style: style),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: availableWidth,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text('AVAILABLE', style: style),
-              ),
-            ),
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final columns = _moneyColumns(
+            constraints.maxWidth - _cardBorder,
+            textScale,
+            compact: compact,
+          );
+          final assigned = label('ASSIGNED', columns.assigned);
+          final available = label('AVAILABLE', columns.available);
+          if (textScale > _largeText) {
+            // The rows' money sits under the name, so the headings stack too
+            // rather than squeezing CATEGORY into the last few pixels.
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                category,
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  spacing: _moneyGap,
+                  children: [assigned, available],
+                ),
+              ],
+            );
+          }
+          return Row(
+            spacing: 8,
+            children: [
+              Expanded(child: category),
+              assigned,
+              available,
+            ],
+          );
+        },
       ),
     );
   }
@@ -402,9 +464,8 @@ class _CategoryRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final available = state.available(category.id, month);
-    final assignedWidth = compact ? _compactAssignedWidth : _assignedWidth;
-    final availableWidth = compact ? _compactAvailableWidth : _availableWidth;
+    final amount = state.available(category.id, month);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -413,66 +474,87 @@ class _CategoryRow extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(top: BorderSide(color: context.palette.divider)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 6,
-          children: [
-            Row(
-              children: [
-                Expanded(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = _moneyColumns(
+              constraints.maxWidth,
+              textScale,
+              compact: compact,
+            );
+            final name = Text(
+              category.name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 15),
+            );
+            final assigned = SizedBox(
+              width: columns.assigned,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
                   child: Text(
-                    category.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                ),
-                SizedBox(
-                  width: assignedWidth,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        state.assigned(category.id, month).format(),
-                        textAlign: TextAlign.right,
-                        style: amountStyle(
-                          fontSize: 13,
-                          color: context.palette.muted,
-                        ),
-                      ),
+                    state.assigned(category.id, month).format(),
+                    textAlign: TextAlign.right,
+                    style: amountStyle(
+                      fontSize: 13,
+                      color: context.palette.muted,
                     ),
                   ),
                 ),
-                SizedBox(
-                  width: availableWidth,
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: AvailablePill(available),
-                  ),
-                ),
-              ],
-            ),
-            for (final note in [
-              if (state.cashOverspending(category.id, month).isPositive)
-                'Overspent · comes out of '
-                    '${monthName(month.next)}’s Ready to Assign',
-              if (state.creditOverspending(category.id, month).isPositive)
-                'Overspent on a card · stays as unfunded card debt',
-              if (category.cardAccountId case final card?
-                  when state.unfundedDebt(card, month).isPositive)
-                '${state.unfundedDebt(card, month).formatDollars()} of card '
-                    'debt not funded',
-            ])
-              Text(
-                note,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: context.palette.problemText,
-                ),
               ),
-          ],
+            );
+            final available = SizedBox(
+              width: columns.available,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: AvailablePill(amount),
+              ),
+            );
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 6,
+              children: [
+                if (textScale > _largeText) ...[
+                  // Large text: the money gets its own line under the name, so
+                  // both the Category and the figures can grow. The name never
+                  // runs into the amounts.
+                  name,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: _moneyGap,
+                    children: [assigned, available],
+                  ),
+                ] else
+                  Row(
+                    children: [
+                      Expanded(child: name),
+                      assigned,
+                      available,
+                    ],
+                  ),
+                for (final note in [
+                  if (state.cashOverspending(category.id, month).isPositive)
+                    'Overspent · comes out of '
+                        '${monthName(month.next)}’s Ready to Assign',
+                  if (state.creditOverspending(category.id, month).isPositive)
+                    'Overspent on a card · stays as unfunded card debt',
+                  if (category.cardAccountId case final card?
+                      when state.unfundedDebt(card, month).isPositive)
+                    '${state.unfundedDebt(card, month).formatDollars()} of card '
+                        'debt not funded',
+                ])
+                  Text(
+                    note,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.problemText,
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     );

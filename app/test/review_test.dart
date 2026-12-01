@@ -1,7 +1,9 @@
 import 'package:budget/app.dart';
+import 'package:budget/screens/review_screen.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A synthetic budget: Checking, Dining out and Groceries, an earlier
@@ -245,5 +247,163 @@ void main() {
     expect(find.byKey(const ValueKey('Review-badge')), findsNothing);
     await _tap(tester, find.text('Review'));
     expect(find.text('All caught up'), findsOneWidget);
+  });
+
+  testWidgets('the Review tab is a button a screen reader can tap', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+
+    final review = find.semantics.byLabel('Review, 2 to review');
+    final data = review.evaluate().single.getSemanticsData();
+    expect(data.hasFlag(SemanticsFlag.isButton), isTrue);
+    expect(data.hasFlag(SemanticsFlag.isSelected), isFalse);
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+
+    // Activating the node, as VoiceOver does, opens Review and marks the tab
+    // selected.
+    tester.semantics.tap(review);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewScreen), findsOneWidget);
+    expect(
+      find.semantics
+          .byLabel('Review, 2 to review')
+          .evaluate()
+          .single
+          .getSemanticsData()
+          .hasFlag(SemanticsFlag.isSelected),
+      isTrue,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the Personal/Business segments are buttons a screen reader can '
+      'tap', (tester) async {
+    final handle = tester.ensureSemantics();
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+    await _tap(tester, find.byKey(const ValueKey('review-category')));
+    // Giving the line a category leaves Personal/Business as the next need.
+    await _tap(tester, find.text('Groceries').last);
+
+    SemanticsData segment(String label) =>
+        find.semantics.byLabel(label).evaluate().single.getSemanticsData();
+
+    expect(segment('Personal').hasFlag(SemanticsFlag.isButton), isTrue);
+    expect(segment('Personal').hasFlag(SemanticsFlag.isSelected), isFalse);
+    expect(segment('Personal').hasAction(SemanticsAction.tap), isTrue);
+    expect(segment('Business').hasAction(SemanticsAction.tap), isTrue);
+
+    // Activating Business from the semantics tree selects it and moves the
+    // form on to its tag, as a tap does.
+    tester.semantics.tap(find.semantics.byLabel('Business'));
+    await tester.pumpAndSettle();
+    expect(segment('Business').hasFlag(SemanticsFlag.isSelected), isTrue);
+    expect(segment('Personal').hasFlag(SemanticsFlag.isSelected), isFalse);
+    expect(
+      find.text('Choose a Business Tag to finish this line'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('the hint chip is a 48 px target with ink above its pill', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+
+    final ink = find
+        .ancestor(
+          of: find.text('Last time: Dining out · Business (Meals)'),
+          matching: find.byType(InkWell),
+        )
+        .first;
+    // The target is at least 48 px even when a longer hint makes the pill
+    // itself taller than 44.
+    expect(tester.getSize(ink).height, greaterThanOrEqualTo(48));
+    // The ink paints on a transparent Material above the pill's own fill,
+    // so a tap or a focus is visible.
+    expect(
+      tester
+          .widget<Material>(
+            find.ancestor(of: ink, matching: find.byType(Material)).first,
+          )
+          .color,
+      Colors.transparent,
+    );
+
+    // The top edge of the target, above the pill, still fills the fields.
+    final rect = tester.getRect(ink);
+    await tester.tapAt(Offset(rect.center.dx, rect.top + 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Dining out'), findsOneWidget);
+    expect(_markReviewed(tester), isNotNull);
+  });
+
+  testWidgets('a possible bank match row paints its ink above the card', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    BudgetEngine(
+      log: seed.log,
+      deviceId: 'test-device',
+      actor: const Actor.fromValue('bank-sync'),
+    ).execute(
+      ImportBankTransactions(
+        entries: [
+          BankEntry(
+            accountId: seed.state.accounts.single.id,
+            bankId: 'bank-1',
+            date: today().addDays(-7),
+            amount: const Money(-3100),
+            description: 'Corner Bistro',
+          ),
+        ],
+      ),
+    );
+    expect(seed.state.proposedMatches, hasLength(1));
+
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+
+    final row = find.byKey(const ValueKey('review-possible-matches'));
+    expect(tester.getSize(row).height, greaterThanOrEqualTo(48));
+    // The card paints its own fill, so the row's ink needs a transparent
+    // Material above it.
+    expect(
+      tester
+          .widget<Material>(
+            find.ancestor(of: row, matching: find.byType(Material)).first,
+          )
+          .color,
+      Colors.transparent,
+    );
+
+    await _tap(tester, row);
+    expect(find.text('Possible match'), findsOneWidget);
+  });
+
+  testWidgets('the category picker border is the palette outline', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+    await _tap(tester, find.byKey(const ValueKey('review-category')));
+    await _tap(tester, find.text('Groceries').last);
+
+    final button = tester.widget<OutlinedButton>(
+      find.byKey(const ValueKey('review-category')),
+    );
+    // The theme's `outline`, not the lighter `fieldBorder`.
+    expect(
+      button.style?.side?.resolve(<WidgetState>{}),
+      const BorderSide(color: Color(0xFF8C928A)),
+    );
   });
 }

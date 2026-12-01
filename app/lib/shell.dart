@@ -1,6 +1,7 @@
 import 'package:budget_core/budget_core.dart';
 import 'package:budget_simplefin/budget_simplefin.dart';
 import 'package:budget_sync/budget_sync.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -19,13 +20,18 @@ import 'sync.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-/// The app window. Below [desktopBreakpoint] it is the phone app, untouched.
-/// Above it, the app's screens run in a Mac window instead of one centred
-/// column (ticket 61): a toolbar with the budget name, the month, New
-/// transaction and Settings, and a sidebar of sections and accounts beside
-/// them. A section swaps the content area with no route animation, and the
-/// screens push their own routes into that area, so the sidebar is always
-/// there.
+/// The app. The size decides the chrome: a window ([isWindowSize]: past
+/// [desktopBreakpoint] in width and [desktopMinHeight] in height) runs the
+/// app's screens in a Mac window (ticket 61): a toolbar with the budget name,
+/// the month, New transaction and Settings, and a sidebar of sections and
+/// accounts beside them. Below it is the phone app, where each screen carries
+/// the bottom navigation itself.
+///
+/// The content area is one Navigator in both layouts, so crossing the
+/// breakpoint switches the chrome only: a register, Settings, a flow sheet or
+/// half-typed text that was open stays open. A section swaps the content area
+/// with no route animation, and the screens push their own routes into that
+/// area, so the sidebar is always there.
 class DesktopShell extends StatefulWidget {
   const DesktopShell({super.key});
 
@@ -39,11 +45,15 @@ class _DesktopShellState extends State<DesktopShell>
   /// run in.
   final _contentKey = GlobalKey<NavigatorState>();
 
-  /// The toolbar's search field, which Cmd+F focuses (ticket 69).
+  /// The toolbar's search field. A click, Cmd+F or typing opens the results.
   final _searchFocus = FocusNode();
 
-  /// Whether the window is at desktop width and is the one on screen: only
-  /// then do its menu items and keys act (ticket 69).
+  /// The toolbar's search, which Cmd+F asks to open the results directly, so
+  /// the key still works when the field already has the cursor (ticket 69).
+  final _searchKey = GlobalKey<_ToolbarSearchState>();
+
+  /// Whether the window is window-sized ([isWindowSize]) and is the one on
+  /// screen: only then do its menu items and keys act (ticket 69).
   var _windowed = false;
   var _current = true;
 
@@ -152,26 +162,25 @@ class _DesktopShellState extends State<DesktopShell>
     });
   }
 
-  PageRoute<void> _sectionRoute(
-    BudgetEngine engine,
-    AppServices services,
-    Section section,
-  ) => PageRouteBuilder<void>(
+  /// A section's screen in the content area, with no route animation. The
+  /// page reads the section from [_SectionScope] rather than closing over it,
+  /// so the route already open follows a section change and a change of
+  /// layout instead of being rebuilt from a new route.
+  PageRoute<void> _sectionRoute() => PageRouteBuilder<void>(
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
-    pageBuilder: (_, _, _) => section.screen(engine, services),
+    pageBuilder: (_, _, _) => const _SectionPage(),
   );
 
   /// Swaps the content area for [section]'s screen, with no route animation.
   /// Whatever was open over the old section (a register, Settings, a sheet)
-  /// goes with it, so the section is the only route left in the area.
+  /// goes with it, so the section is the only route left in the area. This is
+  /// the window's sidebar and the phone's bottom navigation alike, so both
+  /// switch sections inside the one content Navigator.
   void _go(Section section) {
     final content = _contentKey.currentState!;
     if (section == _section && !content.canPop()) return;
-    content.pushAndRemoveUntil(
-      _sectionRoute(_library!.current, AppServicesScope.of(context), section),
-      (_) => false,
-    );
+    content.pushAndRemoveUntil(_sectionRoute(), (_) => false);
     setState(() => _section = section);
   }
 
@@ -213,10 +222,7 @@ class _DesktopShellState extends State<DesktopShell>
     if (library.entries.any((entry) => entry.id == id && entry.isOpen)) return;
     final engine = await library.switchTo(id);
     if (!mounted) return;
-    _contentKey.currentState?.pushAndRemoveUntil(
-      _sectionRoute(engine, AppServicesScope.of(context), Section.budget),
-      (_) => false,
-    );
+    _contentKey.currentState?.pushAndRemoveUntil(_sectionRoute(), (_) => false);
     setState(() {
       _engine = engine;
       _state = engine.state;
@@ -286,6 +292,11 @@ class _DesktopShellState extends State<DesktopShell>
         (_contentKey.currentState?.canPop() ?? false)) {
       return;
     }
+    // A section or a month is where the person is going, so the search view,
+    // a transient surface, does not stay open over it.
+    if (_navigates(action) && action != DesktopAction.search) {
+      _searchKey.currentState?.dismiss();
+    }
     if (action.section case final section?) {
       _go(section);
       return;
@@ -302,7 +313,11 @@ class _DesktopShellState extends State<DesktopShell>
       case DesktopAction.undo:
         _undo();
       case DesktopAction.search:
-        _searchFocus.requestFocus();
+        // Open the results themselves rather than focus the toolbar's field:
+        // the view's own bar takes the cursor, so the arrow keys walk the
+        // matches, and the key still opens search when a close has handed the
+        // cursor back to a field that would otherwise not change.
+        _searchKey.currentState?.openResults();
       case DesktopAction.previousMonth:
         setState(() => _month = _month.previous);
       case DesktopAction.nextMonth:
@@ -345,7 +360,7 @@ class _DesktopShellState extends State<DesktopShell>
   }
 
   /// The window's keys (ticket 69): each runs the action its menu item does.
-  /// A window at phone width, or one a route covers, answers none of them.
+  /// A phone-sized window, or one a route covers, answers none of them.
   bool _onKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     final keyboard = HardwareKeyboard.instance;
@@ -357,12 +372,33 @@ class _DesktopShellState extends State<DesktopShell>
     return true;
   }
 
+  /// The actions that only move around the window: search, a section, or a
+  /// month. None of them can insert text, so a field being typed in leaves
+  /// them to the window. The actions that change something, and Undo, which
+  /// rewrites what was typed, stay the field's while it has the cursor.
+  bool _navigates(DesktopAction action) =>
+      action == DesktopAction.search ||
+      action == DesktopAction.goToReview ||
+      action == DesktopAction.previousMonth ||
+      action == DesktopAction.nextMonth ||
+      action.section != null;
+
+  /// Whether the window's search view is open over it. It is the window's own
+  /// transient surface, not another route covering the window.
+  bool get _searchOpen => _searchKey.currentState?.isOpen ?? false;
+
   /// Whether the window acts on [action], from its key or its menu item. The
-  /// phone layout has none of the window's parts to act on, a window another
-  /// route covers is not the one on screen, and a field being typed in keeps
-  /// its own keys, Cmd+Z included.
-  bool _answers(DesktopAction action) =>
-      _windowed && _current && (action == DesktopAction.search || !_typing);
+  /// phone layout has none of the window's parts to act on, and a window
+  /// another route covers is not the one on screen. A field being typed in
+  /// keeps the actions that change something, Undo included, but leaves the
+  /// ones that only navigate: they cannot insert text. Search's own view is
+  /// the window's surface, so a section or a month still runs while it has the
+  /// cursor.
+  bool _answers(DesktopAction action) {
+    if (!_windowed) return false;
+    if (_navigates(action)) return _current || _searchOpen;
+    return _current && !_typing;
+  }
 
   /// Whether the person is typing in a text field.
   bool get _typing {
@@ -385,31 +421,68 @@ class _DesktopShellState extends State<DesktopShell>
     if (engine.state.budget == null) return WelcomeScreen(engine: engine);
     return LayoutBuilder(
       builder: (context, constraints) {
-        _windowed = constraints.maxWidth >= desktopBreakpoint;
-        if (_windowed) return _window(engine, services, library);
-        // The phone's bottom navigation switches the section here, so this
-        // window is still the route when it widens again. A section the
-        // phone has no tab for shows the Budget month.
-        return PhoneSectionScope(
-          onSection: (section) => setState(() => _section = section),
-          child: (_section.inBottomNav ? _section : Section.budget).screen(
-            engine,
-            services,
+        final windowed = isWindowSize(constraints.biggest);
+        _windowed = windowed;
+        // The content area is the same Navigator in both layouts, so a route
+        // open when the size crosses the breakpoint keeps everything it holds.
+        // Only the chrome around it changes: the toolbar and sidebar in a
+        // window, the phone's own bottom navigation on the screen itself. A
+        // section the phone has no tab for shows the Budget month.
+        final section = windowed || _section.inBottomNav
+            ? _section
+            : Section.budget;
+        final content = _SectionScope(
+          section: section,
+          engine: engine,
+          services: services,
+          state: engine.state,
+          child: Navigator(
+            key: _contentKey,
+            onGenerateRoute: (_) => _sectionRoute(),
           ),
+        );
+        return PopScope<void>(
+          // The window, not the root route, decides what a system Back means:
+          // see [_back].
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            _back();
+          },
+          child: windowed
+              ? _window(engine, library, content)
+              : PhoneSectionScope(onSection: _go, child: content),
         );
       },
     );
+  }
+
+  /// System Back. The content area is a Navigator of its own, so Back goes to
+  /// whatever is open in it (a register, Settings, a sheet). In the window it
+  /// then returns to the Budget month, and only there does it close the
+  /// window. On the phone a section is a tab, so Back from one closes the
+  /// app, as it did before. The stacks are read live rather than from a
+  /// build-time `canPop`, because a route pushed into the content area does
+  /// not rebuild the shell.
+  Future<void> _back() async {
+    final content = _contentKey.currentState;
+    if (content != null && content.canPop()) {
+      await content.maybePop();
+      return;
+    }
+    if (_windowed && _section != Section.budget) {
+      _go(Section.budget);
+      return;
+    }
+    // Nothing is left, so Back closes it, as at any root route.
+    await SystemNavigator.pop();
   }
 
   /// The Mac window (ticket 61). Its menu bar is the app's, and its keys run
   /// the same [DesktopAction]s, so a menu item, its shortcut and the button
   /// of that name do one thing (ticket 69). A window another route covers,
   /// as Welcome covers it for a new budget, keeps the keys to itself.
-  Widget _window(
-    BudgetEngine engine,
-    AppServices services,
-    BudgetLibrary library,
-  ) {
+  Widget _window(BudgetEngine engine, BudgetLibrary library, Widget content) {
     _current = ModalRoute.of(context)?.isCurrent ?? true;
     return DesktopWindowScope(
       month: _month,
@@ -419,46 +492,62 @@ class _DesktopShellState extends State<DesktopShell>
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Listener(
-              onPointerDown: (_) => _closeSheet(),
-              child: _Toolbar(
-                name: engine.state.budget!.name,
-                budgets: library.entries,
-                state: engine.state,
-                month: _month,
-                onMonthChanged: (month) => setState(() => _month = month),
-                onOpenBudget: _openBudget,
-                onNewBudget: _newBudget,
-                onManageBudgets: _manageBudgets,
-                onOpenTransaction: _openTransaction,
-                onNewTransaction: _newTransaction,
-                onSettings: _openSettings,
-                searchFocus: _searchFocus,
+            // Android runs edge to edge, so the window owns the status bar,
+            // the cutout and the gesture bar. The toolbar's card surface
+            // reaches behind the status bar while its controls start below
+            // it, and the sidebar and content stop above the gesture bar.
+            // macOS reports no insets, so the window renders as it did.
+            ColoredBox(
+              color: context.palette.card,
+              child: SafeArea(
+                bottom: false,
+                child: Listener(
+                  onPointerDown: (_) => _closeSheet(),
+                  child: _Toolbar(
+                    key: const ValueKey('toolbar'),
+                    name: engine.state.budget!.name,
+                    budgets: library.entries,
+                    state: engine.state,
+                    month: _month,
+                    onMonthChanged: (month) => setState(() => _month = month),
+                    onOpenBudget: _openBudget,
+                    onNewBudget: _newBudget,
+                    onManageBudgets: _manageBudgets,
+                    onOpenTransaction: _openTransaction,
+                    onNewTransaction: _newTransaction,
+                    onSettings: _openSettings,
+                    searchFocus: _searchFocus,
+                    searchKey: _searchKey,
+                  ),
+                ),
               ),
             ),
             Expanded(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Listener(
-                    onPointerDown: (_) => _closeSheet(),
-                    child: _Sidebar(
-                      state: engine.state,
-                      section: _section,
-                      onSection: _go,
-                      onAccount: _openAccount,
-                      onAddAccount: _addAccount,
-                      sync: _syncText,
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Listener(
+                      onPointerDown: (_) => _closeSheet(),
+                      child: _Sidebar(
+                        state: engine.state,
+                        section: _section,
+                        onSection: _go,
+                        onAccount: _openAccount,
+                        onAddAccount: _addAccount,
+                        sync: _syncText,
+                      ),
                     ),
-                  ),
-                  Expanded(
-                    child: Navigator(
-                      key: _contentKey,
-                      onGenerateRoute: (_) =>
-                          _sectionRoute(engine, services, _section),
+                    Expanded(
+                      // The content's route paints a modal barrier, and a
+                      // barrier blocks the semantics painted before it in the
+                      // same boundary. Its own boundary keeps the toolbar, the
+                      // sidebar and the accounts reachable to a screen reader.
+                      child: Semantics(container: true, child: content),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -468,10 +557,57 @@ class _DesktopShellState extends State<DesktopShell>
   }
 }
 
+/// The content area's one section route. It reads the section, the budget and
+/// the state from [_SectionScope], so the route already open follows a section
+/// change (the window's sidebar, the phone's bottom navigation) and a change
+/// of layout, instead of being replaced and losing what is open over it.
+class _SectionPage extends StatelessWidget {
+  const _SectionPage();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = _SectionScope.of(context);
+    return scope.section.screen(scope.engine, scope.services);
+  }
+}
+
+/// The section the content area shows, with the budget behind it. The state is
+/// the one the section was last built from: a new state means an Event changed
+/// the budget, so the open section rebuilds with the new numbers even on the
+/// phone, where the route is not a child of the shell's own build.
+///
+/// The window passes the section the sidebar lists; the phone passes the Budget
+/// month for a section it has no tab for.
+class _SectionScope extends InheritedWidget {
+  const _SectionScope({
+    required this.section,
+    required this.engine,
+    required this.services,
+    required this.state,
+    required super.child,
+  });
+
+  final Section section;
+  final BudgetEngine engine;
+  final AppServices services;
+  final BudgetState state;
+
+  static _SectionScope of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_SectionScope>()!;
+
+  @override
+  bool updateShouldNotify(_SectionScope old) =>
+      section != old.section ||
+      !identical(engine, old.engine) ||
+      !identical(state, old.state) ||
+      services != old.services;
+}
+
 /// The budget name and its switcher popover, the month, search, New
 /// transaction and Settings.
 class _Toolbar extends StatelessWidget {
   const _Toolbar({
+    super.key,
     required this.name,
     required this.budgets,
     required this.state,
@@ -484,6 +620,7 @@ class _Toolbar extends StatelessWidget {
     required this.onNewTransaction,
     required this.onSettings,
     required this.searchFocus,
+    required this.searchKey,
   });
 
   final String name;
@@ -500,8 +637,11 @@ class _Toolbar extends StatelessWidget {
   final VoidCallback onNewTransaction;
   final VoidCallback onSettings;
 
-  /// Where Cmd+F puts the cursor (ticket 69).
+  /// The toolbar field's own node; the results open on a click or on typing.
   final FocusNode searchFocus;
+
+  /// The window's handle on the search, for Cmd+F to open its results.
+  final GlobalKey<_ToolbarSearchState> searchKey;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -511,10 +651,11 @@ class _Toolbar extends StatelessWidget {
       color: context.palette.card,
       border: Border(bottom: BorderSide(color: context.palette.cardBorder)),
     ),
-    // The search field gives up width first, so the toolbar still fits just
-    // above the desktop breakpoint.
-    child: LayoutBuilder(
-      builder: (context, constraints) => Row(
+    // A hover's ink paints on this surface; without it the ink would land
+    // behind the toolbar's own fill and the pointer would get no response.
+    child: Material(
+      color: Colors.transparent,
+      child: Row(
         spacing: 12,
         children: [
           BudgetSwitcherMenu(
@@ -524,30 +665,60 @@ class _Toolbar extends StatelessWidget {
             onNew: onNewBudget,
             onManage: onManageBudgets,
           ),
-          const Spacer(),
-          MonthSwitcher(month: month, onChanged: onMonthChanged),
-          _ToolbarSearch(
-            state: state,
-            onOpen: onOpenTransaction,
-            focusNode: searchFocus,
-            width: constraints.maxWidth < 1100 ? 160 : 240,
-          ),
-          FilledButton.icon(
-            onPressed: onNewTransaction,
-            icon: const Icon(Icons.add, size: 18),
-            label: const Text('New transaction'),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+          // The actions keep their order and their right edge. The search
+          // field and the New transaction button are the two that give up
+          // width, the field first, so nothing is clipped just above the
+          // breakpoint or at large text. The name truncates first, inside the
+          // switcher's own 160 px column.
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 12,
+                children: [
+                  MonthSwitcher(month: month, onChanged: onMonthChanged),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 240),
+                      child: _ToolbarSearch(
+                        key: searchKey,
+                        state: state,
+                        onOpen: onOpenTransaction,
+                        focusNode: searchFocus,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: onNewTransaction,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text(
+                        'New transaction',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: onSettings,
+                    tooltip: 'Settings',
+                    icon: const Icon(Icons.settings_outlined),
+                    color: context.palette.inkSoft,
+                    iconSize: 22,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-          IconButton(
-            onPressed: onSettings,
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            color: context.palette.inkSoft,
-            iconSize: 22,
-            constraints: const BoxConstraints.tightFor(width: 40, height: 40),
           ),
         ],
       ),
@@ -559,27 +730,59 @@ class _Toolbar extends StatelessWidget {
 /// what was typed, newest first. Choosing one opens it (ticket 68).
 class _ToolbarSearch extends StatefulWidget {
   const _ToolbarSearch({
+    super.key,
     required this.state,
     required this.onOpen,
     required this.focusNode,
-    required this.width,
   });
 
   final BudgetState state;
   final ValueChanged<Transaction> onOpen;
 
-  /// The window's handle on the field, for Cmd+F.
+  /// The field's own node, which the window creates and disposes.
   final FocusNode focusNode;
-
-  /// How wide the field may be; it narrows near the desktop breakpoint.
-  final double width;
 
   @override
   State<_ToolbarSearch> createState() => _ToolbarSearchState();
 }
 
+/// How many matches the search view lists. A ledger spanning years can match
+/// hundreds; the view builds a row for each, so it stops at a screenful and
+/// says how to narrow the rest.
+const _maxSearchResults = 50;
+
+/// One transaction's searchable payee, memo and line memos, lowered once when
+/// the state changes rather than on every keystroke.
+class _SearchEntry {
+  _SearchEntry(this.transaction)
+    : fields = [
+        transaction.payee.toLowerCase(),
+        transaction.memo.toLowerCase(),
+        for (final line in transaction.lines) line.memo.toLowerCase(),
+      ];
+
+  final Transaction transaction;
+  final List<String> fields;
+
+  bool matches(String needle) {
+    for (final field in fields) {
+      if (field.contains(needle)) return true;
+    }
+    return false;
+  }
+}
+
 class _ToolbarSearchState extends State<_ToolbarSearch> {
   final _controller = SearchController();
+
+  /// The state [_searchIndex] was built from, so typing reuses it and only a
+  /// new state rebuilds the lowered text.
+  BudgetState? _indexedState;
+  var _searchIndex = const <_SearchEntry>[];
+
+  /// Whether this state has already asked for the view and it has not closed
+  /// yet. The view is a route, and openView pushes a second one without this.
+  var _opening = false;
 
   @override
   void dispose() {
@@ -587,29 +790,70 @@ class _ToolbarSearchState extends State<_ToolbarSearch> {
     super.dispose();
   }
 
+  /// Whether the results view is open over the window.
+  bool get isOpen => _controller.isAttached && _controller.isOpen;
+
+  /// Cmd+F opens the results themselves rather than focusing the toolbar's
+  /// field: the view's bar keeps the cursor, so the arrow keys walk the matches
+  /// and Enter opens one. Opening directly also means the key works when the
+  /// field already has the cursor, where gaining focus would change nothing.
+  void openResults() => _openResults();
+
+  /// Closes the results without choosing one, as Esc or a click outside does.
+  void dismiss() {
+    if (isOpen) _controller.closeView(null);
+  }
+
+  /// Opens the results view once, whether a click, Cmd+F or typing asked for
+  /// it. The view is a route, so opening it twice would stack two copies.
+  void _openResults() {
+    if (!mounted || _opening || !_controller.isAttached || _controller.isOpen) {
+      return;
+    }
+    _opening = true;
+    _controller.openView();
+  }
+
+  List<_SearchEntry> _indexFor(BudgetState state) {
+    if (!identical(_indexedState, state)) {
+      _indexedState = state;
+      _searchIndex = [
+        for (final transaction in state.transactions) _SearchEntry(transaction),
+      ];
+    }
+    return _searchIndex;
+  }
+
   Iterable<Widget> _suggestions(SearchController controller) {
     final query = controller.text.trim();
     if (query.isEmpty) {
       return const [_SearchNote('Search payees and memos')];
     }
-    final results = _findTransactions(widget.state, query);
+    final results = _findTransactions(_indexFor(widget.state), query);
     if (results.isEmpty) {
       return const [_SearchNote('No matching transactions')];
     }
+    // One pass over the queue, not one per result.
+    final reviewIds = {
+      for (final item in widget.state.reviewQueue) item.transaction.id,
+    };
     return [
-      for (final transaction in results)
+      for (final transaction in results.take(_maxSearchResults))
         _SearchResult(
           transaction: transaction,
           account: widget.state.account(transaction.accountId)?.name ?? '',
-          needsReview: widget.state.reviewQueue.any(
-            (item) => item.transaction.id == transaction.id,
-          ),
+          needsReview: reviewIds.contains(transaction.id),
           onTap: () {
             controller.closeView(null);
             // The field starts empty the next time it is opened.
             controller.clear();
             widget.onOpen(transaction);
           },
+        ),
+      if (results.length > _maxSearchResults)
+        _SearchNote(
+          'Showing the first $_maxSearchResults matches. '
+          'Refine the search to narrow it.',
         ),
     ];
   }
@@ -620,18 +864,32 @@ class _ToolbarSearchState extends State<_ToolbarSearch> {
     // A floating view beside the window, as a Mac search field behaves.
     isFullScreen: false,
     viewHintText: 'Search payees and memos',
+    viewOnClose: () => _opening = false,
     builder: (context, controller) => SizedBox(
-      width: widget.width,
+      // The toolbar's 240 px cap; a narrower window gives the field less
+      // rather than clipping a neighbour.
+      width: 240,
       child: TextField(
         key: const ValueKey('toolbar-search'),
         controller: controller,
         focusNode: widget.focusNode,
-        onTap: controller.openView,
-        style: const TextStyle(fontSize: 14),
-        decoration: const InputDecoration(
+        onTap: _openResults,
+        // Typing without a click, as after Cmd+F, still opens the results.
+        onChanged: (value) {
+          if (value.isNotEmpty) _openResults();
+        },
+        style: const TextStyle(fontSize: 15),
+        decoration: InputDecoration(
           hintText: 'Search',
-          prefixIcon: Icon(Icons.search, size: 18),
-          prefixIconConstraints: BoxConstraints(minWidth: 34),
+          // Body at the field's own size, muted; the framework default would
+          // set the hint a step larger than the text typed over it.
+          hintStyle: TextStyle(fontSize: 15, color: context.palette.muted),
+          prefixIcon: Icon(
+            Icons.search,
+            size: 18,
+            color: context.palette.muted,
+          ),
+          prefixIconConstraints: const BoxConstraints(minWidth: 34),
         ),
       ),
     ),
@@ -689,7 +947,10 @@ class _SearchResult extends StatelessWidget {
                 ],
               ),
             ),
-            Text(formatSigned(t.amount), style: amountStyle(fontSize: 13)),
+            Text(
+              formatSigned(t.amount),
+              style: amountStyle(fontSize: 13, fontWeight: FontWeight.w500),
+            ),
           ],
         ),
       ),
@@ -714,15 +975,11 @@ class _SearchNote extends StatelessWidget {
 }
 
 /// Every transaction whose payee or memo contains [query], newest first.
-List<Transaction> _findTransactions(BudgetState state, String query) {
+List<Transaction> _findTransactions(List<_SearchEntry> index, String query) {
   final needle = query.toLowerCase();
-  bool matches(String value) => value.toLowerCase().contains(needle);
   return [
-    for (final transaction in state.transactions)
-      if (matches(transaction.payee) ||
-          matches(transaction.memo) ||
-          transaction.lines.any((line) => matches(line.memo)))
-        transaction,
+    for (final entry in index)
+      if (entry.matches(needle)) entry.transaction,
   ]..sort((a, b) => b.date.compareTo(a.date));
 }
 
@@ -747,6 +1004,7 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sizes = _rowSizes();
     final budget = [
       for (final account in state.accounts)
         if (account.type.onBudget) account,
@@ -762,73 +1020,108 @@ class _Sidebar extends StatelessWidget {
         color: context.palette.card,
         border: Border(right: BorderSide(color: context.palette.cardBorder)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-              children: [
-                for (final item in Section.values)
-                  _SectionRow(
-                    section: item,
-                    badge: item.badge(state),
-                    selected: item == section,
-                    onTap: () => onSection(item),
+      // The rows' hover ink paints on this surface rather than behind the
+      // sidebar's own fill, as the account rows inside the cards do.
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+                children: [
+                  Column(
+                    spacing: sizes.gap,
+                    children: [
+                      for (final item in Section.values)
+                        _SectionRow(
+                          section: item,
+                          badge: item.badge(state),
+                          selected: item == section,
+                          onTap: () => onSection(item),
+                          sizes: sizes,
+                        ),
+                    ],
                   ),
-                if (budget.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  _AccountGroup(
-                    title: 'Budget accounts',
-                    total: budget.fold<Money>(
-                      Money.zero,
-                      (sum, account) => sum + state.balance(account.id),
+                  if (budget.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _AccountGroup(
+                      title: 'Budget accounts',
+                      total: budget.fold<Money>(
+                        Money.zero,
+                        (sum, account) => sum + state.balance(account.id),
+                      ),
+                      accounts: budget,
+                      state: state,
+                      onAccount: onAccount,
+                      sizes: sizes,
                     ),
-                    accounts: budget,
-                    state: state,
-                    onAccount: onAccount,
-                  ),
+                  ],
+                  if (tracking.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _AccountGroup(
+                      title: 'Tracking accounts',
+                      accounts: tracking,
+                      state: state,
+                      onAccount: onAccount,
+                      sizes: sizes,
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  _AddAccountRow(onTap: onAddAccount, sizes: sizes),
                 ],
-                if (tracking.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  _AccountGroup(
-                    title: 'Tracking accounts',
-                    accounts: tracking,
-                    state: state,
-                    onAccount: onAccount,
-                  ),
-                ],
-                const SizedBox(height: 8),
-                _AddAccountRow(onTap: onAddAccount),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: context.palette.cardBorder),
               ),
             ),
-            child: Text(
-              sync,
-              key: const ValueKey('sync-status'),
-              style: TextStyle(fontSize: 11, color: context.palette.muted),
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: context.palette.cardBorder),
+                ),
+              ),
+              child: Text(
+                sync,
+                key: const ValueKey('sync-status'),
+                style: TextStyle(fontSize: 12, color: context.palette.muted),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
+/// The keyboard focus indicator for a sidebar row: 2 px of accent drawn over
+/// the row, so it costs no layout. InkWell's own focus is a faint ink wash,
+/// too weak to read as focus.
+BoxDecoration? _focusRing(BuildContext context, bool focused) => focused
+    ? BoxDecoration(
+        border: Border.all(color: context.palette.accent, width: 2),
+        borderRadius: BorderRadius.circular(8),
+      )
+    : null;
+
+/// How a sidebar row sizes for the input driving the window.
+typedef _RowSizes = ({bool touch, double section, double account, double gap});
+
+/// Android ships to touch hardware, where Material asks for a 48 dp target
+/// with 8 dp between neighbours; the Mac's pointer keeps the ledger's dense
+/// 32–34 px rows. Width alone still picks the phone or the window, so this
+/// changes only a row's target, never which layout runs.
+_RowSizes _rowSizes() => defaultTargetPlatform == TargetPlatform.android
+    ? (touch: true, section: 48, account: 48, gap: 8)
+    : (touch: false, section: 34, account: 32, gap: 0);
+
 /// One section in the sidebar, dark when it is the one on screen.
-class _SectionRow extends StatelessWidget {
+class _SectionRow extends StatefulWidget {
   const _SectionRow({
     required this.section,
     required this.badge,
     required this.selected,
     required this.onTap,
+    required this.sizes,
   });
 
   final Section section;
@@ -837,71 +1130,136 @@ class _SectionRow extends StatelessWidget {
   final int badge;
   final bool selected;
   final VoidCallback onTap;
+  final _RowSizes sizes;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: selected,
-    label: badge > 0 ? '${section.label}, $badge to review' : section.label,
-    excludeSemantics: true,
-    child: InkWell(
-      key: ValueKey('section-${section.name}'),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        height: 34,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(
-          color: selected ? context.palette.zeroPill : null,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          spacing: 10,
+  State<_SectionRow> createState() => _SectionRowState();
+}
+
+class _SectionRowState extends State<_SectionRow> {
+  var _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final section = widget.section;
+    final badge = widget.badge;
+    final selected = widget.selected;
+    return Semantics(
+      container: true,
+      button: true,
+      selected: selected,
+      label: badge > 0 ? '${section.label}, $badge to review' : section.label,
+      // The InkWell's own semantics are excluded, so the node a screen reader
+      // lands on has to carry the tap itself.
+      onTap: widget.onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        key: ValueKey('section-${section.name}'),
+        onTap: widget.onTap,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        borderRadius: BorderRadius.circular(8),
+        // The selected fill alone is 1.33:1 on the card, too quiet to read as
+        // selection, so the row also carries a 3 px ink rail (17.6:1 on the
+        // card, 13.2:1 on its own fill). It sits over the row's own left
+        // padding, so nothing shifts when the selection moves.
+        child: Stack(
           children: [
-            Icon(
-              section.icon,
-              size: 18,
-              color: selected ? context.palette.ink : context.palette.muted,
-            ),
-            Expanded(
-              child: Text(
-                section.label,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: context.palette.ink,
-                ),
+            Container(
+              constraints: BoxConstraints(minHeight: widget.sizes.section),
+              padding: EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: widget.sizes.touch ? 8 : 4,
+              ),
+              decoration: BoxDecoration(
+                color: selected ? context.palette.selectedRow : null,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                spacing: 10,
+                children: [
+                  Icon(
+                    section.icon,
+                    size: 18,
+                    color: selected
+                        ? context.palette.ink
+                        : context.palette.muted,
+                  ),
+                  Expanded(
+                    child: Text(
+                      section.label,
+                      // A label that grows with the text wraps rather than
+                      // being clipped by a fixed row height.
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: context.palette.ink,
+                      ),
+                    ),
+                  ),
+                  if (badge > 0)
+                    Container(
+                      key: ValueKey('${section.label}-badge'),
+                      constraints: const BoxConstraints(
+                        minWidth: 18,
+                        minHeight: 18,
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      decoration: BoxDecoration(
+                        color: context.palette.problemFill,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      // The pill grows with the text scale, so the count has
+                      // to shrink to stay inside it rather than be clipped.
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '$badge',
+                          style: amountStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: context.palette.card,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            if (badge > 0)
-              Container(
-                key: ValueKey('${section.label}-badge'),
-                constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: context.palette.problemText,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                // The pill grows with the text scale, so the count has to
-                // shrink to stay inside it rather than be clipped.
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    '$badge',
-                    style: amountStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: context.palette.card,
+            if (selected)
+              PositionedDirectional(
+                start: 0,
+                top: 0,
+                bottom: 0,
+                child: Container(
+                  key: ValueKey('section-${section.name}-rail'),
+                  width: 3,
+                  decoration: BoxDecoration(
+                    color: context.palette.ink,
+                    // Follows the row's corner with the fill behind it.
+                    borderRadius: const BorderRadiusDirectional.horizontal(
+                      start: Radius.circular(8),
                     ),
+                  ),
+                ),
+              ),
+            // Above the rail, so a focused row's ring is never broken by it.
+            if (_focused)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: Container(
+                    foregroundDecoration: _focusRing(context, _focused),
                   ),
                 ),
               ),
           ],
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// A titled list of accounts, with the total when it is budget money.
@@ -911,6 +1269,7 @@ class _AccountGroup extends StatelessWidget {
     required this.accounts,
     required this.state,
     required this.onAccount,
+    required this.sizes,
     this.total,
   });
 
@@ -918,6 +1277,7 @@ class _AccountGroup extends StatelessWidget {
   final List<Account> accounts;
   final BudgetState state;
   final ValueChanged<Account> onAccount;
+  final _RowSizes sizes;
 
   /// Shown on the right of the title, for budget accounts only.
   final Money? total;
@@ -927,6 +1287,7 @@ class _AccountGroup extends StatelessWidget {
     final total = this.total;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: sizes.gap,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
@@ -935,6 +1296,10 @@ class _AccountGroup extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
+                  // At large text the heading wraps to a second line rather
+                  // than pushing the total out of the sidebar.
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 11,
                     letterSpacing: 0.88,
@@ -943,13 +1308,22 @@ class _AccountGroup extends StatelessWidget {
                 ),
               ),
               if (total != null)
-                Text(
-                  total.format(),
-                  key: const ValueKey('budget-accounts-total'),
-                  style: amountStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: context.palette.muted,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      total.format(),
+                      key: const ValueKey('budget-accounts-total'),
+                      // A total below zero is money owed, as a card's is.
+                      style: amountStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: total.isNegative
+                            ? context.palette.problemText
+                            : context.palette.muted,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -963,83 +1337,152 @@ class _AccountGroup extends StatelessWidget {
             problem:
                 account.type.onBudget && state.balance(account.id).isNegative,
             onTap: () => onAccount(account),
+            sizes: sizes,
           ),
       ],
     );
   }
 }
 
-class _AccountRow extends StatelessWidget {
+class _AccountRow extends StatefulWidget {
   const _AccountRow({
     required this.account,
     required this.balance,
     required this.problem,
     required this.onTap,
+    required this.sizes,
   });
 
   final Account account;
   final Money balance;
   final bool problem;
   final VoidCallback onTap;
+  final _RowSizes sizes;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    key: ValueKey('account-${account.id}'),
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
-    child: Container(
-      height: 32,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              account.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, color: context.palette.inkSoft),
-            ),
-          ),
-          Text(
-            balance.format(),
-            style: amountStyle(
-              fontSize: 12,
-              color: problem
-                  ? context.palette.problemText
-                  : context.palette.ink,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+  State<_AccountRow> createState() => _AccountRowState();
 }
 
-class _AddAccountRow extends StatelessWidget {
-  const _AddAccountRow({required this.onTap});
-
-  final VoidCallback onTap;
+class _AccountRowState extends State<_AccountRow> {
+  var _focused = false;
 
   @override
-  Widget build(BuildContext context) => InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(8),
-    child: Container(
-      height: 34,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: Row(
-        spacing: 10,
-        children: [
-          Icon(Icons.add, size: 16, color: context.palette.accent),
-          Text(
-            'Add account',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: context.palette.accent,
-            ),
+  Widget build(BuildContext context) {
+    final account = widget.account;
+    final balance = widget.balance;
+    final problem = widget.problem;
+    final sizes = widget.sizes;
+    return Semantics(
+      container: true,
+      button: true,
+      excludeSemantics: true,
+      // Name and signed amount in one announcement: the sign carries the
+      // balance's meaning, and the colour only repeats it.
+      label: '${account.name}, ${balance.formatDollars()}',
+      onTap: widget.onTap,
+      child: InkWell(
+        key: ValueKey('account-${account.id}'),
+        onTap: widget.onTap,
+        onFocusChange: (focused) => setState(() => _focused = focused),
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          constraints: BoxConstraints(minHeight: sizes.account),
+          padding: EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: sizes.touch ? 8 : 4,
           ),
-        ],
+          foregroundDecoration: _focusRing(context, _focused),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  account.name,
+                  // A name that grows wraps to a second line; a row is never
+                  // a fixed height that clips it.
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: context.palette.inkSoft,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                // The amount stays on one line and gives way by shrinking, so
+                // a long balance never overlaps the name.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    balance.format(),
+                    style: amountStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: problem
+                          ? context.palette.problemText
+                          : context.palette.ink,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddAccountRow extends StatefulWidget {
+  const _AddAccountRow({required this.onTap, required this.sizes});
+
+  final VoidCallback onTap;
+  final _RowSizes sizes;
+
+  @override
+  State<_AddAccountRow> createState() => _AddAccountRowState();
+}
+
+class _AddAccountRowState extends State<_AddAccountRow> {
+  var _focused = false;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    excludeSemantics: true,
+    label: 'Add account',
+    onTap: widget.onTap,
+    child: InkWell(
+      onTap: widget.onTap,
+      onFocusChange: (focused) => setState(() => _focused = focused),
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        constraints: BoxConstraints(minHeight: widget.sizes.section),
+        padding: EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: widget.sizes.touch ? 8 : 4,
+        ),
+        foregroundDecoration: _focusRing(context, _focused),
+        child: Row(
+          spacing: 10,
+          children: [
+            Icon(Icons.add, size: 16, color: context.palette.accent),
+            Flexible(
+              child: Text(
+                'Add account',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: context.palette.accent,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

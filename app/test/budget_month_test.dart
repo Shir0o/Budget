@@ -205,6 +205,107 @@ void main() {
     expect(find.text('Over-assigned'), findsOneWidget);
   });
 
+  testWidgets('Available scales up at 200% text instead of shrinking', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    seed.assign(seed.groceries, 6000);
+    seed.spend(seed.groceries, 1000);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 1;
+    await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
+
+    final amount = find.descendant(
+      of: find.byType(AvailablePill),
+      matching: find.text('50.00'),
+    );
+
+    Future<Rect> measureAt(double textScale) async {
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      await tester.pumpAndSettle();
+      // No RenderFlex overflow at either scale.
+      expect(tester.takeException(), isNull);
+      return tester.getRect(amount);
+    }
+
+    final atOne = await measureAt(1);
+    final atTwo = await measureAt(2);
+
+    // The figure grew with the text instead of being scaled back to fit its
+    // column; the bug left it at roughly 11 px at 200%.
+    expect(atTwo.height, greaterThan(atOne.height * 1.8));
+
+    // The row still lays out the Category's name and both money columns, with
+    // nothing overlapping.
+    final name = tester.getRect(find.text('Groceries'));
+    final assigned = tester.getRect(find.text('60.00'));
+    expect(name.overlaps(assigned), isFalse);
+    expect(name.overlaps(atTwo), isFalse);
+    expect(assigned.overlaps(atTwo), isFalse);
+    expect(atTwo.right, lessThanOrEqualTo(390));
+
+    // Both headings still label their column.
+    expect(find.text('ASSIGNED'), findsOneWidget);
+    expect(find.text('AVAILABLE'), findsOneWidget);
+  });
+
+  testWidgets('the month label is not clipped at 200% text', (tester) async {
+    final seed = _Seed();
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 1;
+    await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
+
+    // The month keeps a finger-sized chevron on both sides at 1x.
+    for (final tooltip in ['Previous month', 'Next month']) {
+      expect(tester.getSize(find.byTooltip(tooltip)), const Size(44, 44));
+    }
+
+    final month = formatMonth(seed.month);
+    final label = find.text(month);
+    final style = tester.widget<Text>(label).style!;
+    expect(style.fontSize, 15);
+
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.pumpAndSettle();
+
+    // Nothing overflowed the header at 200%.
+    expect(tester.takeException(), isNull);
+
+    final painter = TextPainter(
+      text: TextSpan(text: month, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: const TextScaler.linear(2),
+      maxLines: 1,
+    )..layout();
+    addTearDown(painter.dispose);
+
+    // The rendered box is at least as wide as the type it holds, so neither
+    // end of the month is clipped.
+    expect(tester.getSize(label).width, greaterThanOrEqualTo(painter.width));
+    expect(painter.didExceedMaxLines, isFalse);
+
+    // The month is the phone's only indicator, so the header hands it a line
+    // of its own instead of squeezing it beside the budget name.
+    expect(
+      tester.getTopLeft(label).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('Home')).dy),
+    );
+    expect(
+      tester.getBottomRight(find.byTooltip('Next month')).dx,
+      lessThanOrEqualTo(390),
+    );
+  });
+
   testWidgets('archiving is blocked until the Available is 0.00', (
     tester,
   ) async {

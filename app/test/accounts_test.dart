@@ -1,6 +1,8 @@
 import 'package:budget/app.dart';
+import 'package:budget/services.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
+import 'package:budget_simplefin/budget_simplefin.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -147,5 +149,48 @@ void main() {
     await _tap(tester, find.text('Accounts'));
     await _tap(tester, find.text('Checking'));
     expect(find.text('Transfer to Visa'), findsOneWidget);
+  });
+
+  testWidgets('a bank discrepancy badge is a 48 px target with ink above its '
+      'pill', (tester) async {
+    final seed = _Seed();
+    final services = AppServices.inMemory();
+    await services.prefs.writeSimpleFinBook(
+      SimpleFinBook(
+        links: [
+          LinkedAccount(
+            simpleFinId: 'acct-1',
+            institution: 'Sample Bank',
+            name: 'Checking ...1234',
+            linkedFrom: today().addDays(-30),
+            accountId: seed.accountId('Checking'),
+            bankBalance: const Money(52000),
+            balanceDate: today(),
+          ),
+        ],
+      ),
+    );
+    await _pump(tester, BudgetApp(engine: seed.engine, services: services));
+    await _tap(tester, find.text('Accounts'));
+
+    final badge = find.byKey(const ValueKey('account-discrepancy'));
+    expect(find.text('Bank differs +20.00'), findsOneWidget);
+    // The pill stays 32 px tall; the target around it is 48.
+    expect(tester.getSize(badge).height, 48);
+    // The ink paints on a transparent Material above the pill's own fill.
+    expect(
+      tester
+          .widget<Material>(
+            find.ancestor(of: badge, matching: find.byType(Material)).first,
+          )
+          .color,
+      Colors.transparent,
+    );
+
+    // The top edge of the target, above the pill, still opens Reconcile.
+    final rect = tester.getRect(badge);
+    await tester.tapAt(Offset(rect.center.dx, rect.top + 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Reconcile Checking'), findsOneWidget);
   });
 }
