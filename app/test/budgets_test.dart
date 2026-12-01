@@ -6,7 +6,7 @@ import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-final _nov = CalendarMonth(2026, 11);
+final _month = CalendarMonth.of(today());
 
 Future<BudgetLibrary> _load(InMemoryBudgetStorage storage, DevicePrefs prefs) =>
     BudgetLibrary.load(
@@ -62,8 +62,8 @@ void main() {
         isNot((await services.keys.keyFor(sideId)).toHex()),
       );
       expect(
-        personal.state.readyToAssign(_nov),
-        isNot(side.state.readyToAssign(_nov)),
+        personal.state.readyToAssign(_month),
+        isNot(side.state.readyToAssign(_month)),
       );
     });
 
@@ -82,7 +82,7 @@ void main() {
         'Personal',
         'Side business',
       ]);
-      expect(restarted.current.state.readyToAssign(_nov), const Money(100));
+      expect(restarted.current.state.readyToAssign(_month), const Money(100));
     });
 
     test('a new budget is not stored until it is committed', () async {
