@@ -14,6 +14,7 @@ import 'package:budget/theme.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -233,6 +234,86 @@ void _addGroceries(BudgetEngine engine) {
 Future<void> _pumpAt(WidgetTester tester, Size size, BudgetEngine engine) =>
     _pumpAppAt(tester, size, BudgetApp(engine: engine));
 
+/// Pumps the app at [size] with the platform's text at [textScale].
+Future<void> _pumpScaledAt(
+  WidgetTester tester,
+  Size size,
+  BudgetEngine engine, {
+  required double textScale,
+}) async {
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  await _pumpAt(tester, size, engine);
+}
+
+/// Errors the framework reported while laying out since the last checkpoint. A
+/// RenderFlex overflow arrives here as a `FlutterError` during layout.
+final _layoutErrors = <String>[];
+
+/// Records every error a frame reports for the rest of the test, instead of
+/// only the frame a view happens to end on.
+void _recordLayoutErrors() {
+  _layoutErrors.clear();
+  final reported = FlutterError.onError;
+  FlutterError.onError = (details) {
+    _layoutErrors.add(details.exceptionAsString());
+    reported?.call(details);
+  };
+}
+
+/// Fails the pass if any frame overflowed or otherwise failed to lay out.
+void _expectNoOverflow(WidgetTester tester, String view) {
+  final errors = [..._layoutErrors];
+  _layoutErrors.clear();
+  // The binding keeps its own copy of each error; hand it back so the next one
+  // reported is not read as a second, unrelated failure.
+  tester.takeException();
+  expect(
+    errors,
+    isEmpty,
+    reason: 'Layout errors on $view:\n\n${errors.join('\n\n')}',
+  );
+}
+
+/// The Add account row's tap target.
+Finder get _addAccountRow => find
+    .ancestor(of: _inSidebar('Add account'), matching: find.byType(InkWell))
+    .first;
+
+/// A Mac key with Cmd held, as on the platform.
+Future<void> _cmd(WidgetTester tester, LogicalKeyboardKey key) async {
+  await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+  await tester.sendKeyEvent(key);
+  await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+  await tester.pumpAndSettle();
+}
+
+/// The row's keyboard focus ring, or null when it has none.
+BoxDecoration? _ring(WidgetTester tester, Finder row) {
+  for (final container in tester.widgetList<Container>(
+    find.descendant(of: row, matching: find.byType(Container)),
+  )) {
+    if (container.foregroundDecoration case final BoxDecoration ring) {
+      return ring;
+    }
+  }
+  return null;
+}
+
+/// Moves the keyboard focus onto [row], as tabbing to it does.
+Future<void> _focusRow(WidgetTester tester, Finder row) async {
+  final label = find.descendant(of: row, matching: find.byType(Text)).first;
+  Focus.of(tester.element(label)).requestFocus();
+  await tester.pumpAndSettle();
+}
+
+/// The WCAG contrast ratio between two opaque colours.
+double _contrast(Color a, Color b) {
+  final (la, lb) = (a.computeLuminance(), b.computeLuminance());
+  final (lighter, darker) = la > lb ? (la, lb) : (lb, la);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
 Finder _sectionRow(Section section) =>
     find.byKey(ValueKey('section-${section.name}'));
 
@@ -300,7 +381,7 @@ void main() {
       expect(_sectionRow(section), findsOneWidget, reason: section.label);
     }
 
-    // Review's badge is the Unreviewed count.
+    // Review's badge is the Unreviewed count, a circle the row's height.
     expect(engine.state.reviewQueue, hasLength(2));
     expect(
       find.descendant(
@@ -309,6 +390,12 @@ void main() {
       ),
       findsOneWidget,
     );
+    // The count sits in a circle, not a pill stretched to the 34 px row.
+    final badgeSize = tester.getSize(
+      find.byKey(const ValueKey('Review-badge')),
+    );
+    expect(badgeSize.height, 18);
+    expect(badgeSize.width, greaterThanOrEqualTo(18));
 
     // Budget accounts with their total, and Tracking Accounts apart.
     expect(_inSidebar('Budget accounts'), findsOneWidget);
@@ -369,6 +456,50 @@ void main() {
       // The sidebar stays beside the section.
       expect(_inSidebar('Budget accounts'), findsOneWidget);
     }
+  });
+
+  testWidgets('the selected section row carries an ink rail at 3:1 or better', (
+    tester,
+  ) async {
+    await _pumpAt(tester, const Size(1280, 820), _home());
+
+    // The quiet fill alone is 1.33:1 on the card, too faint to read as
+    // selection, so the row also carries a 3 px ink rail at its left edge.
+    final rail = find.byKey(const ValueKey('section-budget-rail'));
+    expect(rail, findsOneWidget);
+    expect(tester.getSize(rail).width, 3);
+    expect(
+      tester.getTopLeft(rail).dx,
+      tester.getTopLeft(_sectionRow(Section.budget)).dx,
+    );
+    final cue = tester.widget<Container>(rail).decoration! as BoxDecoration;
+    expect(cue.color, Palette.light.ink);
+    expect(_contrast(cue.color!, Palette.light.card), greaterThanOrEqualTo(3));
+    expect(
+      _contrast(cue.color!, Palette.light.selectedRow),
+      greaterThanOrEqualTo(3),
+    );
+
+    // The fill, the ink label and the semibold weight are still there: the
+    // rail adds a cue, it does not turn the row into a dark bar.
+    final row = tester.widget<Container>(
+      find
+          .descendant(
+            of: _sectionRow(Section.budget),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect((row.decoration! as BoxDecoration).color, Palette.light.selectedRow);
+    expect(_highlighted(tester, Section.budget), isTrue);
+
+    // Only the section on screen carries the rail; it moves with the
+    // selection.
+    expect(find.byKey(const ValueKey('section-review-rail')), findsNothing);
+    await tester.tap(_sectionRow(Section.review));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('section-budget-rail')), findsNothing);
+    expect(find.byKey(const ValueKey('section-review-rail')), findsOneWidget);
   });
 
   testWidgets('the sidebar follows the budget as it changes', (tester) async {
@@ -540,11 +671,11 @@ void main() {
     await _pumpAt(tester, const Size(1280, 820), engine);
 
     Future<void> search(String text) async {
+      // Typing focuses the field and opens the results view.
       await tester.enterText(
         find.byKey(const ValueKey('toolbar-search')),
         text,
       );
-      await tester.tap(find.byKey(const ValueKey('toolbar-search')));
       await tester.pumpAndSettle();
     }
 
@@ -582,6 +713,202 @@ void main() {
     expect(find.text('Paper & Co.'), findsOneWidget);
   });
 
+  testWidgets('the toolbar search caps a long list and says how to narrow it', (
+    tester,
+  ) async {
+    final engine = _home();
+    final checking = _account(engine, 'Checking');
+    for (var i = 0; i < 60; i++) {
+      engine.execute(
+        CreateTransaction(
+          accountId: checking.id,
+          date: CivilDate(2026, 10, 1),
+          amount: const Money(-100),
+          payee: 'Bulk ${i.toString().padLeft(2, '0')}',
+          lines: [const LineInput(amount: Money(-100))],
+        ),
+      );
+    }
+    // Tall enough that the capped list is laid out whole, so the rows and the
+    // truncation note can be counted instead of scrolled to.
+    await _pumpAt(tester, const Size(1280, 6000), engine);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('toolbar-search')),
+      'bulk',
+    );
+    await tester.pumpAndSettle();
+
+    final rows = find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          (widget.key! as ValueKey<String>).value.startsWith('search-'),
+    );
+    expect(rows, findsNWidgets(50));
+    expect(
+      find.text(
+        'Showing the first 50 matches. Refine the search to narrow it.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the Review section row is a button a screen reader can tap', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await _pumpAt(tester, const Size(1280, 820), _home());
+
+    final data = find.semantics
+        .byLabel('Review, 2 to review')
+        .evaluate()
+        .single
+        .getSemanticsData();
+    expect(data.hasFlag(SemanticsFlag.isButton), isTrue);
+    expect(data.hasFlag(SemanticsFlag.isSelected), isFalse);
+    expect(data.hasAction(SemanticsAction.tap), isTrue);
+
+    // Activating the node, as VoiceOver does, opens the section and marks the
+    // row selected.
+    tester.semantics.tap(find.semantics.byLabel('Review, 2 to review'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewScreen), findsOneWidget);
+    expect(
+      find.semantics
+          .byLabel('Review, 2 to review')
+          .evaluate()
+          .single
+          .getSemanticsData()
+          .hasFlag(SemanticsFlag.isSelected),
+      isTrue,
+    );
+    handle.dispose();
+  });
+
+  testWidgets('account rows and Add account announce their tap and amount', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final engine = _home();
+    await _pumpAt(tester, const Size(1280, 820), engine);
+
+    final checking = _account(engine, 'Checking');
+    final label =
+        'Checking, ${engine.state.balance(checking.id).formatDollars()}';
+    final row = find.semantics
+        .byLabel(label)
+        .evaluate()
+        .single
+        .getSemanticsData();
+    expect(row.hasFlag(SemanticsFlag.isButton), isTrue);
+    expect(row.hasAction(SemanticsAction.tap), isTrue);
+
+    final add = find.semantics
+        .byLabel('Add account')
+        .evaluate()
+        .single
+        .getSemanticsData();
+    expect(add.hasAction(SemanticsAction.tap), isTrue);
+
+    // The account's node opens its register, so the action is wired.
+    tester.semantics.tap(find.semantics.byLabel(label));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountRegisterScreen), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('Cmd+F then typing shows results with no tap on the field', (
+    tester,
+  ) async {
+    final engine = _home();
+    _addGroceries(engine);
+    await _pumpAt(tester, const Size(1280, 820), engine);
+    final field = find.byKey(const ValueKey('toolbar-search'));
+    final focusedField = find.byWidgetPredicate(
+      (widget) => widget is EditableText && widget.focusNode.hasFocus,
+    );
+
+    // The results view is closed until the key asks for it.
+    expect(find.text('Search payees and memos'), findsNothing);
+
+    await _cmd(tester, LogicalKeyboardKey.keyF);
+    expect(find.text('Search payees and memos'), findsWidgets);
+
+    // The view's own bar keeps the cursor, so the arrow keys walk the matches
+    // and Enter opens one, instead of moving a caret in the toolbar behind it.
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
+    expect(
+      find.descendant(of: find.byType(SearchBar), matching: focusedField),
+      findsOneWidget,
+    );
+
+    // Typing goes straight into that bar, with no pointer tap on either field.
+    await tester.enterText(focusedField, 'weekly');
+    await tester.pumpAndSettle();
+    // One controller: the toolbar's field shows what the view's bar typed.
+    expect(tester.widget<TextField>(field).controller!.text, 'weekly');
+    expect(find.text('Green Grocer'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a section shortcut works while the search field is focused', (
+    tester,
+  ) async {
+    final engine = _home();
+    await _pumpAt(tester, const Size(1280, 820), engine);
+
+    // Cmd+F puts the cursor in the results view's bar.
+    await _cmd(tester, LogicalKeyboardKey.keyF);
+    expect(
+      find.descendant(
+        of: find.byType(SearchBar),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is EditableText && widget.focusNode.hasFocus,
+        ),
+      ),
+      findsOneWidget,
+    );
+
+    // Cmd+2 cannot insert text, so the window still switches sections, and
+    // the transient search view closes over the section it asked for.
+    await _cmd(tester, LogicalKeyboardKey.digit2);
+    expect(find.byType(ReviewScreen), findsOneWidget);
+    expect(find.text('Search payees and memos'), findsNothing);
+
+    // The key still opens search after the close.
+    await _cmd(tester, LogicalKeyboardKey.keyF);
+    expect(find.text('Search payees and memos'), findsWidgets);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('keyboard focus rings sidebar rows at 3:1 or better', (
+    tester,
+  ) async {
+    final engine = _home();
+    await _pumpAt(tester, const Size(1280, 820), engine);
+
+    // The selected Budget row is not the focused one yet; the ring is a 2 px
+    // accent outline drawn over the row, not the faint default ink wash.
+    expect(_ring(tester, _sectionRow(Section.review)), isNull);
+    await _focusRow(tester, _sectionRow(Section.review));
+
+    final ring = _ring(tester, _sectionRow(Section.review))!;
+    final border = ring.border! as Border;
+    expect(border.top.width, 2);
+    expect(border.top.color, Palette.light.accent);
+    expect(_contrast(border.top.color, Palette.light.card), greaterThan(3));
+
+    // An account row and Add account carry the same ring.
+    final checking = _account(engine, 'Checking');
+    final accountRow = find.byKey(ValueKey('account-${checking.id}'));
+    await _focusRow(tester, accountRow);
+    expect(_ring(tester, accountRow), isNotNull);
+
+    final addRow = find
+        .ancestor(of: _inSidebar('Add account'), matching: find.byType(InkWell))
+        .first;
+    await _focusRow(tester, addRow);
+    expect(_ring(tester, addRow), isNotNull);
+  });
+
   testWidgets('a phone window is unchanged', (tester) async {
     await _pumpAt(tester, const Size(390, 844), _home());
 
@@ -591,6 +918,61 @@ void main() {
     expect(find.byType(MainNav), findsOneWidget);
     expect(_sidebar, findsNothing);
     expect(find.text('Forecast'), findsNothing);
+  });
+
+  testWidgets('a landscape phone stays the phone app', (tester) async {
+    // A Pixel 8 on its side is 915 × 412 dp: past the 900 px width
+    // breakpoint, but a phone, not a window.
+    final seed = _MonthSeed();
+    await _pumpAt(tester, const Size(915, 412), seed.engine);
+
+    // The phone's own month, with its bottom navigation and no toolbar or
+    // sidebar beside it.
+    expect(find.byType(MainNav), findsOneWidget);
+    expect(find.byType(BudgetScreen), findsOneWidget);
+    expect(find.text('READY TO ASSIGN'), findsOneWidget);
+    expect(find.byKey(const ValueKey('toolbar')), findsNothing);
+    expect(_sidebar, findsNothing);
+    expect(_sectionRow(Section.budget), findsNothing);
+
+    // The phone's list, not the wide table.
+    expect(find.text('AVAILABLE'), findsOneWidget);
+    expect(find.byKey(const ValueKey('budget-table')), findsNothing);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('a landscape phone opens a flow as a route, not a sheet', (
+    tester,
+  ) async {
+    final seed = _MonthSeed();
+    await _pumpAt(tester, const Size(915, 412), seed.engine);
+
+    final button = find.widgetWithText(OutlinedButton, 'New transaction');
+    // A 412 px-tall landscape phone puts the action stack below the fold, so
+    // scroll the month's list until the flow button is built and visible.
+    await tester.scrollUntilVisible(
+      button,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    // The window's top sheet would hide the phone's navigation behind it.
+    expect(find.byKey(const ValueKey('flow-sheet')), findsNothing);
+    expect(find.byTooltip('Close'), findsOneWidget);
+    expect(find.byKey(const ValueKey('transaction-amount')), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+  testWidgets('a 1024 × 768 tablet is the window', (tester) async {
+    await _pumpAt(tester, const Size(1024, 768), _home());
+
+    // Wide and tall enough for the toolbar and the sidebar.
+    expect(find.byKey(const ValueKey('toolbar')), findsOneWidget);
+    expect(_sidebar, findsOneWidget);
+    expect(_inSidebar('Budget accounts'), findsOneWidget);
+    expect(find.byKey(const ValueKey('budget-table')), findsOneWidget);
+    // The phone's bottom navigation is the sidebar's job here.
+    expect(find.byType(MainNav), findsNothing);
   });
 
   testWidgets('the desktop Budget month shows the table, group totals and '
@@ -1027,4 +1409,290 @@ void main() {
       TargetPlatform.macOS,
     }),
   );
+
+  testWidgets('a sheet and its typed amount survive crossing the breakpoint', (
+    tester,
+  ) async {
+    final seed = _MonthSeed();
+    await _pumpAppAt(tester, const Size(1280, 820), seed.app());
+    final sheet = find.byKey(const ValueKey('flow-sheet'));
+    final amount = find.byKey(const ValueKey('transaction-amount'));
+    String typed() => tester.widget<TextField>(amount).controller!.text;
+
+    await tester.tap(find.widgetWithText(FilledButton, 'New transaction'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsOneWidget);
+    await tester.enterText(amount, '25.00');
+    await tester.pumpAndSettle();
+    expect(typed(), '25.00');
+
+    // Narrow into the phone layout: the chrome changes, but the content area's
+    // Navigator does not, so the sheet is still the open route over the month.
+    tester.view.physicalSize = const Size(800, 820);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('toolbar')), findsNothing);
+    expect(_sidebar, findsNothing);
+    expect(find.byType(MainNav), findsOneWidget);
+    expect(sheet, findsOneWidget);
+    expect(typed(), '25.00');
+
+    // The field is live on the phone, not a stale copy of the window's.
+    await tester.enterText(amount, '30.00');
+    await tester.pumpAndSettle();
+
+    // Widen back: the same route is still there with what was typed on the
+    // phone, and saving still pops it.
+    tester.view.physicalSize = const Size(1280, 820);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('toolbar')), findsOneWidget);
+    expect(sheet, findsOneWidget);
+    expect(typed(), '30.00');
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    expect(
+      seed.state.transactions.where((t) => t.amount == const Money(-3000)),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('Android insets keep the toolbar and the sync line clear', (
+    tester,
+  ) async {
+    // Edge-to-edge Android: a status bar and cutout above, a gesture bar
+    // below. Both are physical pixels, and this test renders at 1x.
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    await _pumpAt(tester, const Size(1280, 820), _home());
+
+    final toolbar = find.byKey(const ValueKey('toolbar'));
+    expect(tester.getTopLeft(toolbar).dy, 24);
+    expect(tester.getSize(toolbar).height, 60);
+    expect(tester.getTopLeft(find.text('Home')).dy, greaterThanOrEqualTo(24));
+
+    // The sidebar and its sync line stop above the gesture bar, and the
+    // month starts below the toolbar.
+    expect(tester.getBottomLeft(_sidebar).dy, lessThanOrEqualTo(820 - 48));
+    expect(
+      tester.getBottomLeft(find.byKey(const ValueKey('sync-status'))).dy,
+      lessThanOrEqualTo(820 - 48),
+    );
+    expect(
+      tester.getTopLeft(find.text('READY TO ASSIGN')).dy,
+      greaterThanOrEqualTo(24 + 60),
+    );
+  });
+
+  testWidgets('system Back pops the content, then Budget, then closes', (
+    tester,
+  ) async {
+    final engine = _home();
+    await _pumpAt(tester, const Size(1280, 820), engine);
+
+    final closes = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'SystemNavigator.pop') closes.add(call.method);
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    // A register over the Budget month: Back closes the register, not the
+    // window.
+    final checking = _account(engine, 'Checking');
+    await tester.tap(find.byKey(ValueKey('account-${checking.id}')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountRegisterScreen), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountRegisterScreen), findsNothing);
+    expect(find.byType(BudgetScreen), findsOneWidget);
+    expect(closes, isEmpty);
+
+    // Another section: Back returns to the Budget month first.
+    await tester.tap(_sectionRow(Section.review));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewScreen), findsOneWidget);
+
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(find.byType(ReviewScreen), findsNothing);
+    expect(find.byType(BudgetScreen), findsOneWidget);
+    expect(closes, isEmpty);
+
+    // At the Budget month with nothing else open, Back closes the window.
+    expect(await tester.binding.handlePopRoute(), isTrue);
+    await tester.pumpAndSettle();
+    expect(closes, ['SystemNavigator.pop']);
+  });
+
+  testWidgets('sidebar rows are finger targets on touch hardware', (
+    tester,
+  ) async {
+    final engine = _home();
+    await _pumpAt(tester, const Size(1280, 820), engine);
+
+    // Window width chooses the layout; Android's touch hardware chooses the
+    // 48 dp target, with 8 dp between neighbours.
+    for (final section in Section.values) {
+      expect(
+        tester.getSize(_sectionRow(section)).height,
+        greaterThanOrEqualTo(48),
+        reason: section.label,
+      );
+    }
+    expect(
+      tester.getTopLeft(_sectionRow(Section.review)).dy -
+          tester.getBottomLeft(_sectionRow(Section.budget)).dy,
+      greaterThanOrEqualTo(8),
+    );
+
+    final checking = _account(engine, 'Checking');
+    expect(
+      tester.getSize(find.byKey(ValueKey('account-${checking.id}'))).height,
+      greaterThanOrEqualTo(48),
+    );
+    expect(tester.getSize(_addAccountRow).height, greaterThanOrEqualTo(48));
+  });
+
+  testWidgets('the Mac window keeps its dense rows and its zero insets', (
+    tester,
+  ) async {
+    final engine = _home();
+    await _pumpAt(tester, const Size(1280, 820), engine);
+
+    // No status bar on the Mac, so the toolbar starts at the window's top and
+    // keeps its documented 60 px.
+    final toolbar = find.byKey(const ValueKey('toolbar'));
+    expect(tester.getTopLeft(toolbar).dy, 0);
+    expect(tester.getSize(toolbar).height, 60);
+
+    // A pointer is precise, so the ledger keeps its 32–34 px minimums, and
+    // no row reaches a finger's 48 dp.
+    final section = tester.widget<Container>(
+      find
+          .descendant(
+            of: _sectionRow(Section.budget),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(section.constraints?.minHeight, 34);
+    expect(tester.getSize(_sectionRow(Section.budget)).height, lessThan(48));
+
+    final checking = _account(engine, 'Checking');
+    final account = tester.widget<Container>(
+      find
+          .descendant(
+            of: find.byKey(ValueKey('account-${checking.id}')),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(account.constraints?.minHeight, 32);
+    expect(
+      tester.getSize(find.byKey(ValueKey('account-${checking.id}'))).height,
+      lessThan(48),
+    );
+
+    final add = tester.widget<Container>(
+      find
+          .descendant(of: _addAccountRow, matching: find.byType(Container))
+          .first,
+    );
+    expect(add.constraints?.minHeight, 34);
+    expect(tester.getSize(_addAccountRow).height, lessThan(48));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('sidebar labels wrap at 200% text instead of clipping', (
+    tester,
+  ) async {
+    _recordLayoutErrors();
+    final engine = _home();
+    await _pumpScaledAt(tester, const Size(1280, 820), engine, textScale: 2);
+
+    // Every section's row grows to a finger's target and its label may take a
+    // second line rather than being cut by a fixed height.
+    for (final section in Section.values) {
+      final row = _sectionRow(section);
+      expect(
+        tester.getSize(row).height,
+        greaterThanOrEqualTo(48),
+        reason: section.label,
+      );
+      final label = tester.widget<Text>(
+        find.descendant(of: row, matching: find.text(section.label)),
+      );
+      expect(label.maxLines, 2, reason: section.label);
+      expect(label.overflow, TextOverflow.ellipsis, reason: section.label);
+    }
+    expect(
+      tester.getTopLeft(_sectionRow(Section.review)).dy,
+      greaterThanOrEqualTo(
+        tester.getBottomLeft(_sectionRow(Section.budget)).dy,
+      ),
+    );
+
+    // An account name and its balance share the row without clipping or
+    // overlapping.
+    final checking = _account(engine, 'Checking');
+    final name = find.descendant(
+      of: find.byKey(ValueKey('account-${checking.id}')),
+      matching: find.text('Checking'),
+    );
+    await tester.scrollUntilVisible(
+      name,
+      100,
+      scrollable: find
+          .descendant(of: _sidebar, matching: find.byType(Scrollable))
+          .first,
+    );
+    final nameLabel = tester.widget<Text>(name);
+    expect(nameLabel.maxLines, 2);
+    expect(nameLabel.overflow, TextOverflow.ellipsis);
+    expect(
+      tester.getSize(name).height,
+      lessThan(
+        tester.getSize(find.byKey(ValueKey('account-${checking.id}'))).height,
+      ),
+    );
+
+    _expectNoOverflow(tester, 'sidebar at 200% text');
+  });
+
+  testWidgets('the toolbar fits at the breakpoint with 160% text', (
+    tester,
+  ) async {
+    _recordLayoutErrors();
+    await _pumpScaledAt(tester, const Size(900, 820), _home(), textScale: 1.6);
+
+    // Every control is still reachable, with Settings inside the window.
+    expect(
+      find.widgetWithText(FilledButton, 'New transaction'),
+      findsOneWidget,
+    );
+    expect(find.byTooltip('Settings'), findsOneWidget);
+    expect(find.byKey(const ValueKey('toolbar-search')), findsOneWidget);
+    expect(find.text(formatMonth(thisMonth())), findsOneWidget);
+    expect(
+      tester.getBottomRight(find.byIcon(Icons.settings_outlined)).dx,
+      lessThanOrEqualTo(900 - 16),
+    );
+
+    // The search field gave up width instead of pushing a control out.
+    expect(
+      tester.getSize(find.byKey(const ValueKey('toolbar-search'))).width,
+      lessThanOrEqualTo(240),
+    );
+    _expectNoOverflow(tester, 'toolbar at 900 px and 160% text');
+  });
 }

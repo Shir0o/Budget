@@ -18,16 +18,17 @@ enum FlowPresentation {
 /// so a flow screen is written once and never reads the layout itself.
 ///
 /// A phone gets the presentation it already had: a route, or a sheet for the
-/// two flows that have always been sheets. Above the desktop breakpoint every
+/// two flows that have always been sheets. In a window ([isWindowSize]) every
 /// short flow is a sheet hanging from the top of the current section
-/// (ticket 63), so the sidebar and toolbar stay where they are.
+/// (ticket 63), so the sidebar and toolbar stay where they are; a landscape
+/// phone is not a window, so it keeps the phone's routes.
 Future<T?> openFlow<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   FlowPresentation presentation = FlowPresentation.route,
   bool showDragHandle = false,
 }) {
-  if (MediaQuery.sizeOf(context).width >= desktopBreakpoint) {
+  if (isWindowSize(MediaQuery.sizeOf(context))) {
     return _openDesktopSheet(context, builder);
   }
   return switch (presentation) {

@@ -219,7 +219,7 @@ class DesktopCommandsScope extends InheritedWidget {
 
 /// The app's menu bar (ticket 69). macOS shows one for the app rather than one
 /// per window, and a phone has none, so it is mounted here, above the window,
-/// and only at desktop width.
+/// and only in a window ([isWindowSize]) on the Mac.
 class DesktopMenuHost extends StatefulWidget {
   const DesktopMenuHost({super.key, required this.child});
 
@@ -248,7 +248,7 @@ class _DesktopMenuHostState extends State<DesktopMenuHost> {
   Widget build(BuildContext context) {
     final app = DesktopCommandsScope(commands: _commands, child: widget.child);
     if (defaultTargetPlatform != TargetPlatform.macOS ||
-        MediaQuery.sizeOf(context).width < desktopBreakpoint) {
+        !isWindowSize(MediaQuery.sizeOf(context))) {
       return app;
     }
     return PlatformMenuBar(

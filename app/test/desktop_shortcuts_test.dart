@@ -197,17 +197,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('transaction-amount')), findsNothing);
 
-    // Edit → Search Transactions puts the cursor in the toolbar's field.
+    // Edit → Search Transactions opens the results, with the cursor in the
+    // view's own bar as Cmd+F leaves it.
     await choose('Edit', 'Search Transactions');
     expect(
-      tester
-          .widget<TextField>(find.byKey(const ValueKey('toolbar-search')))
-          .focusNode!
-          .hasFocus,
-      isTrue,
+      find.descendant(
+        of: find.byType(SearchBar),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is EditableText && widget.focusNode.hasFocus,
+        ),
+      ),
+      findsOneWidget,
     );
-    // The field keeps the menu's keys while it has the cursor.
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Esc leaves search, and the window's menus act again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
     // View → a section is the sidebar; View → Next month is the switcher.
@@ -288,16 +291,37 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  testWidgets('Cmd+F focuses the toolbar search', (tester) async {
+  testWidgets('Cmd+F opens the search results with their bar focused', (
+    tester,
+  ) async {
     await _pumpAt(tester, const Size(1280, 820), _MonthSeed().app());
     final field = find.byKey(const ValueKey('toolbar-search'));
     expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
 
     await _cmd(tester, LogicalKeyboardKey.keyF);
-    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isTrue);
 
-    // What is typed next goes into the search field.
-    await tester.enterText(field, 'Corner');
+    // The view's own bar takes the cursor, so Up and Down walk the matches
+    // and Enter opens one instead of shifting a caret behind the view.
+    expect(
+      find.descendant(
+        of: find.byType(SearchBar),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is EditableText && widget.focusNode.hasFocus,
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(tester.widget<TextField>(field).focusNode!.hasFocus, isFalse);
+
+    // What is typed next reaches the one controller both fields share.
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(SearchBar),
+        matching: find.byType(EditableText),
+      ),
+      'Corner',
+    );
+    await tester.pumpAndSettle();
     expect(tester.widget<TextField>(field).controller!.text, 'Corner');
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
@@ -472,13 +496,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    // The search field has the cursor: Undo and New transaction are its own.
+    // The search view's own bar has the cursor: Undo and New transaction stay
+    // the field's, so the window's menus do nothing.
     await _cmd(tester, LogicalKeyboardKey.keyF);
     await choose('Edit', 'Undo');
     await choose('Transaction', 'New transaction…');
     expect(reverted(), isFalse);
     expect(find.byKey(const ValueKey('flow-sheet')), findsNothing);
-    FocusManager.instance.primaryFocus?.unfocus();
+    // Esc leaves search, and the menus act again.
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
     // New budget… covers the window with Welcome: the menu leaves the budget

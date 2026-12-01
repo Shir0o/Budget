@@ -337,7 +337,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 side: BorderSide(
                   color: _category == null
                       ? context.palette.problemText
-                      : context.palette.fieldBorder,
+                      : context.palette.outline,
                   width: _category == null ? 1.5 : 1,
                 ),
                 shape: RoundedRectangleBorder(
@@ -532,24 +532,51 @@ class _HintChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     button: true,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: context.palette.subtle,
-          border: Border.all(color: context.palette.outline),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+      // A transparent Material inside the 48 px target lets the pill's own
+      // fill be an Ink decoration, so a tap's ink paints above it. The pill
+      // stays 44 px tall inside the taller target.
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 8,
-          children: [
-            Icon(Icons.history, size: 16, color: context.palette.muted),
-            Flexible(child: Text(label, style: const TextStyle(fontSize: 13))),
-          ],
+          child: Center(
+            widthFactor: 1,
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              decoration: BoxDecoration(
+                color: context.palette.subtle,
+                border: Border.all(color: context.palette.outline),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      Icon(
+                        Icons.history,
+                        size: 16,
+                        color: context.palette.muted,
+                      ),
+                      Flexible(
+                        child: Text(
+                          label,
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     ),
@@ -633,49 +660,58 @@ class _PossibleMatches extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CardBox(
     padding: EdgeInsets.zero,
-    child: Semantics(
-      button: true,
-      child: InkWell(
-        key: const ValueKey('review-possible-matches'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            spacing: 12,
-            children: [
-              Icon(
-                Icons.compare_arrows,
-                size: 20,
-                color: context.palette.bankText,
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
-                  children: [
-                    Text(
-                      count == 1
-                          ? '1 possible bank match'
-                          : '$count possible bank matches',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    Text(
-                      'A bank charge looks like one of your lines',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.palette.muted,
-                      ),
-                    ),
-                  ],
+    // The card paints its own fill, so the row's ink needs a transparent
+    // Material above it to be visible.
+    child: Material(
+      color: Colors.transparent,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: const ValueKey('review-possible-matches'),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              spacing: 12,
+              children: [
+                Icon(
+                  Icons.compare_arrows,
+                  size: 20,
+                  color: context.palette.bankText,
                 ),
-              ),
-              Icon(Icons.chevron_right, size: 18, color: context.palette.muted),
-            ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        count == 1
+                            ? '1 possible bank match'
+                            : '$count possible bank matches',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      Text(
+                        'A bank charge looks like one of your lines',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.palette.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: context.palette.muted,
+                ),
+              ],
+            ),
           ),
         ),
       ),

@@ -348,44 +348,61 @@ class _DiscrepancyBadge extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: 'Bank balance differs. Reconcile.',
-    child: InkWell(
-      key: const ValueKey('account-discrepancy'),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(999),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 32),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: context.palette.problemPill,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+      // A transparent Material inside the 48 px target lets the 32 px pill's
+      // fill be an Ink decoration, so a tap's ink paints above it.
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const ValueKey('account-discrepancy'),
+          onTap: onTap,
           borderRadius: BorderRadius.circular(999),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: 6,
-          children: [
-            Icon(
-              Icons.sync_problem,
-              size: 14,
-              color: context.palette.problemText,
-            ),
-            Flexible(
-              child: Text(
-                'Bank differs ${formatSigned(difference)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: amountStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: context.palette.problemText,
+          child: Center(
+            widthFactor: 1,
+            child: Ink(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: context.palette.problemPill,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 32),
+                child: Align(
+                  widthFactor: 1,
+                  heightFactor: 1,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 6,
+                    children: [
+                      Icon(
+                        Icons.sync_problem,
+                        size: 14,
+                        color: context.palette.problemText,
+                      ),
+                      Flexible(
+                        child: Text(
+                          'Bank differs ${formatSigned(difference)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: amountStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: context.palette.problemText,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right,
+                        size: 14,
+                        color: context.palette.problemText,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              size: 14,
-              color: context.palette.problemText,
-            ),
-          ],
+          ),
         ),
       ),
     ),
