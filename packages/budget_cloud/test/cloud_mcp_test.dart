@@ -364,6 +364,37 @@ void main() {
       expect(phone.engine.state.categoryGroup(group.id)!.name, 'Monthly');
     });
 
+    test('a transaction added in a chat is applied, Unreviewed', () async {
+      final account = phone.engine.state.accounts.single;
+      final groceries = phone.engine.state.categories.single.id;
+      final server = cloud(writeTools: {'create_transaction'});
+      final result = await server.call('create_transaction', {
+        'budgetId': phone.budgetId,
+        'accountId': account.id,
+        'date': '2026-11-18',
+        'amountCents': -500,
+        'payee': 'Cash tip',
+        'lines': [
+          {
+            'amountCents': -500,
+            'categoryId': groceries,
+            'business': 'personal',
+          },
+        ],
+      }, client: 'Claude');
+      expect(result.isError, isFalse, reason: result.text);
+      expect(body(result)['status'], 'pending');
+
+      expect((await phone.exchange(drive, key)).applied, 1);
+      final added = phone.engine.state.transactions.singleWhere(
+        (t) => t.payee == 'Cash tip',
+      );
+      expect(added.amount, const Money(-500));
+      expect(added.lines.single.category, groceries);
+      // A person's tap is still the only thing that marks it Reviewed.
+      expect(added.lines.single.reviewed, isFalse);
+    });
+
     test('the Mac leaves a new request to the phone', () async {
       await cloud().call('update_transaction', {
         'budgetId': phone.budgetId,
