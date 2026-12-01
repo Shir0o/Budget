@@ -83,11 +83,15 @@ class _AccountsScreenState extends State<AccountsScreen> {
     final month = thisMonth();
     final budget = [
       for (final a in state.accounts)
-        if (a.type.onBudget) a,
+        if (a.type.onBudget && !a.archived) a,
     ];
     final tracking = [
       for (final a in state.accounts)
-        if (!a.type.onBudget) a,
+        if (!a.type.onBudget && !a.archived) a,
+    ];
+    final archived = [
+      for (final a in state.accounts)
+        if (a.archived) a,
     ];
     final discrepancies = bankDiscrepancies(state, _book, _shared);
 
@@ -184,6 +188,10 @@ class _AccountsScreenState extends State<AccountsScreen> {
               section('Tracking accounts', tracking),
               const SizedBox(height: 12),
             ],
+            if (archived.isNotEmpty) ...[
+              section('Archived accounts', archived),
+              const SizedBox(height: 12),
+            ],
             OutlinedButton.icon(
               onPressed: () => _openFlow(AddAccountScreen(engine: engine)),
               icon: const Icon(Icons.add, size: 16),
@@ -202,6 +210,7 @@ class _AccountsScreenState extends State<AccountsScreen> {
   Account account,
   CalendarMonth month,
 ) {
+  if (account.archived) return (text: 'Archived', problem: false);
   if (!account.type.onBudget) return (text: 'Net worth only', problem: false);
   final unfunded = state.unfundedDebt(account.id, month);
   if (unfunded.isPositive) {

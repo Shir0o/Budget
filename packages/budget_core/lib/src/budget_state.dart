@@ -41,21 +41,32 @@ final class Budget {
 }
 
 final class Account {
-  const Account({required this.id, required this.name, required this.type});
+  const Account({
+    required this.id,
+    required this.name,
+    required this.type,
+    this.archived = false,
+  });
 
   final String id;
   final String name;
   final AccountType type;
+
+  /// True once the account is archived: hidden from the active lists, its
+  /// transactions kept. Only an account whose balance is 0.00 can be
+  /// archived.
+  final bool archived;
 
   @override
   bool operator ==(Object other) =>
       other is Account &&
       other.id == id &&
       other.name == name &&
-      other.type == type;
+      other.type == type &&
+      other.archived == archived;
 
   @override
-  int get hashCode => Object.hash(id, name, type);
+  int get hashCode => Object.hash(id, name, type, archived);
 }
 
 final class CategoryGroup {
@@ -392,6 +403,13 @@ final class BudgetState {
   /// In the order they were added.
   List<Account> get accounts => List.unmodifiable(_accounts.values);
 
+  /// The accounts the app works with: archived ones are left out of account
+  /// lists and pickers but stay in [accounts] for history and net worth.
+  List<Account> get activeAccounts => [
+    for (final account in _accounts.values)
+      if (!account.archived) account,
+  ];
+
   Account? account(String id) => _accounts[id];
 
   /// Every transaction not deleted, in the order they were added.
@@ -612,6 +630,19 @@ final class BudgetState {
             id: id,
             name: p['name'] as String,
             type: account.type,
+            archived: account.archived,
+          );
+        }
+      case EventType.accountArchived || EventType.accountUnarchived:
+        final id = p['accountId'] as String;
+        for (final accounts in [_accounts, _removedAccounts]) {
+          final account = accounts[id];
+          if (account == null) continue;
+          accounts[id] = Account(
+            id: id,
+            name: account.name,
+            type: account.type,
+            archived: event.type == EventType.accountArchived,
           );
         }
       case EventType.transactionCreated:

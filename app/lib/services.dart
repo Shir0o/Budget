@@ -25,6 +25,12 @@ abstract interface class BudgetKeyStore {
 abstract interface class DevicePrefs {
   Future<bool> readAppLockEnabled();
   Future<void> writeAppLockEnabled(bool enabled);
+
+  /// How long the app may stay unlocked in the background before it asks
+  /// for the phone's check again. 0 means every return.
+  Future<int> readLockTimeoutMinutes();
+  Future<void> writeLockTimeoutMinutes(int minutes);
+
   Future<CivilDate?> readLastBackup();
   Future<void> writeLastBackup(CivilDate date);
 
@@ -181,7 +187,9 @@ final class AppServices {
     DriveSignIn? driveSignIn,
     this.mcp,
     bool appLockEnabled = false,
+    int lockTimeout = 5,
   }) : appLockEnabled = ValueNotifier(appLockEnabled),
+       lockTimeoutMinutes = ValueNotifier(lockTimeout),
        loader = loader ?? InMemoryFileLoader(),
        simpleFin = SimpleFinClient(simpleFin ?? FakeSimpleFinTransport()),
        scheduler = scheduler ?? FakeBankSyncScheduler(),
@@ -226,6 +234,10 @@ final class AppServices {
   /// already locked.
   final ValueNotifier<bool> appLockEnabled;
 
+  /// How long the app may stay in the background before the lock asks for
+  /// the phone's check again. 0 means every return to the app.
+  final ValueNotifier<int> lockTimeoutMinutes;
+
   var _holds = 0;
 
   /// True while [keepUnlocked] is running.
@@ -234,6 +246,11 @@ final class AppServices {
   Future<void> setAppLockEnabled(bool enabled) async {
     await prefs.writeAppLockEnabled(enabled);
     appLockEnabled.value = enabled;
+  }
+
+  Future<void> setLockTimeout(int minutes) async {
+    await prefs.writeLockTimeoutMinutes(minutes);
+    lockTimeoutMinutes.value = minutes;
   }
 
   /// Runs [action] without the app lock engaging if the app goes to the
@@ -282,6 +299,7 @@ final class InMemoryBudgetKeyStore implements BudgetKeyStore {
 
 final class InMemoryDevicePrefs implements DevicePrefs {
   bool _appLock = false;
+  int _lockTimeoutMinutes = 5;
   CivilDate? _lastBackup;
   var _budgetIds = <String>[];
   String? _lastBudgetId;
@@ -295,6 +313,13 @@ final class InMemoryDevicePrefs implements DevicePrefs {
 
   @override
   Future<void> writeAppLockEnabled(bool enabled) async => _appLock = enabled;
+
+  @override
+  Future<int> readLockTimeoutMinutes() async => _lockTimeoutMinutes;
+
+  @override
+  Future<void> writeLockTimeoutMinutes(int minutes) async =>
+      _lockTimeoutMinutes = minutes;
 
   @override
   Future<CivilDate?> readLastBackup() async => _lastBackup;

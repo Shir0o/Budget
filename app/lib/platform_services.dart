@@ -99,6 +99,7 @@ final class SecureDevicePrefs implements DevicePrefs {
   final FlutterSecureStorage _storage;
 
   static const _appLock = 'app-lock-enabled';
+  static const _lockTimeout = 'app-lock-timeout-minutes';
   static const _lastBackup = 'last-backup';
   static const _budgetIds = 'budget-ids';
   static const _lastBudgetId = 'last-budget-id';
@@ -111,6 +112,14 @@ final class SecureDevicePrefs implements DevicePrefs {
   @override
   Future<void> writeAppLockEnabled(bool enabled) =>
       _storage.write(key: _appLock, value: '$enabled');
+
+  @override
+  Future<int> readLockTimeoutMinutes() async =>
+      int.tryParse(await _storage.read(key: _lockTimeout) ?? '') ?? 5;
+
+  @override
+  Future<void> writeLockTimeoutMinutes(int minutes) =>
+      _storage.write(key: _lockTimeout, value: '$minutes');
 
   @override
   Future<CivilDate?> readLastBackup() async {

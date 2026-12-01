@@ -330,4 +330,38 @@ void main() {
     expect(find.text('Groceries', skipOffstage: false), findsOneWidget);
     expect(seed.state.category(seed.dining)?.archived, isTrue);
   });
+
+  testWidgets('Assign all fills Targets, and Reduce overfunding returns the '
+      'extra', (tester) async {
+    final seed = _Seed();
+    final due = CivilDate(seed.month.year, seed.month.month, 1);
+    for (final categoryId in [seed.groceries, seed.dining]) {
+      seed.engine.execute(
+        SetTarget(
+          categoryId: categoryId,
+          target: RepeatingTarget(
+            amount: const Money(30000),
+            every: 1,
+            interval: TargetInterval.months,
+            nextDue: due,
+          ),
+        ),
+      );
+    }
+    // Groceries is funded past its Target, so Dining gets what is left.
+    seed.assign(seed.groceries, 40000);
+    await tester.pumpWidget(seed.app());
+
+    await _tap(tester, find.byKey(const ValueKey('assign-all')));
+    var state = seed.state;
+    expect(state.assigned(seed.groceries, seed.month), const Money(40000));
+    expect(state.assigned(seed.dining, seed.month), const Money(10000));
+    expect(state.readyToAssign(seed.month), Money.zero);
+
+    await _tap(tester, find.byKey(const ValueKey('reduce-overfunding')));
+    state = seed.state;
+    expect(state.assigned(seed.groceries, seed.month), const Money(30000));
+    expect(state.assigned(seed.dining, seed.month), const Money(10000));
+    expect(state.readyToAssign(seed.month), const Money(10000));
+  });
 }

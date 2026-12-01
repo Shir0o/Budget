@@ -14,11 +14,16 @@ final class ImportAccount {
     required this.id,
     required this.name,
     required this.type,
+    this.archived = false,
   });
 
   final String id;
   final String name;
   final AccountType type;
+
+  /// True when the account arrives archived, as a closed Actual account
+  /// with a 0.00 balance does.
+  final bool archived;
 }
 
 /// A custom Business Tag an import creates, such as one named after an

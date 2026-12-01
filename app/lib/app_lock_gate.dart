@@ -4,8 +4,9 @@ import 'screens/locked_screen.dart';
 import 'services.dart';
 
 /// Covers the whole app with the lock screen when the app lock is on: at
-/// launch, and each time the app comes back from the background. The app
-/// underneath stays mounted, so unlocking returns to where the person was.
+/// launch, and when the app comes back from the background after the
+/// person's chosen timeout. The app underneath stays mounted, so unlocking
+/// returns to where the person was.
 class AppLockGate extends StatefulWidget {
   const AppLockGate({super.key, required this.services, required this.child});
 
@@ -19,6 +20,9 @@ class AppLockGate extends StatefulWidget {
 class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   late var _locked = widget.services.appLockEnabled.value;
   var _checking = false;
+
+  /// When the app last went to the background, or null while it is in front.
+  DateTime? _leftAt;
 
   @override
   void initState() {
@@ -38,11 +42,22 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     final services = widget.services;
     switch (state) {
       case AppLifecycleState.paused:
-        if (services.appLockEnabled.value && !services.lockHeld) {
-          setState(() => _locked = true);
-        }
+        _leftAt = services.appLockEnabled.value && !services.lockHeld
+            ? DateTime.now()
+            : null;
       case AppLifecycleState.resumed:
-        if (_locked) _unlock(biometricOnly: false);
+        final leftAt = _leftAt;
+        _leftAt = null;
+        if (!services.appLockEnabled.value) return;
+        if (_locked) {
+          _unlock(biometricOnly: false);
+          return;
+        }
+        if (leftAt == null || services.lockHeld) return;
+        final timeout = Duration(minutes: services.lockTimeoutMinutes.value);
+        if (DateTime.now().difference(leftAt) < timeout) return;
+        setState(() => _locked = true);
+        _unlock(biometricOnly: false);
       default:
     }
   }

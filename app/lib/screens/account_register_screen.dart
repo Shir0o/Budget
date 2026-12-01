@@ -44,6 +44,40 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
     setState(() {}); // The engine's state may have changed.
   }
 
+  Future<void> _archive() async {
+    final result = widget.engine.execute(
+      ArchiveAccount(accountId: widget.accountId),
+    );
+    if (!mounted) return;
+    if (result is Accepted) {
+      Navigator.of(context).pop();
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Empty its balance first'),
+        content: const Text(
+          'An account can only be archived once its balance is 0.00. '
+          'Transfer or pay off what is left, then try again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _unarchive() {
+    final result = widget.engine.execute(
+      UnarchiveAccount(accountId: widget.accountId),
+    );
+    if (result is Accepted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     // In the desktop window the register is the wide table with a running
@@ -56,9 +90,10 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
     }
     final state = widget.engine.state;
     final id = widget.accountId;
+    final archived = state.account(id)?.archived ?? false;
     final transactions = state.register(id);
     return Scaffold(
-      floatingActionButton: _showHistory
+      floatingActionButton: _showHistory || archived
           ? null
           : FloatingActionButton(
               onPressed: () => _openFlow(
@@ -91,23 +126,54 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
                     icon: Icon(Icons.chevron_left, color: context.palette.ink),
                   ),
                   Expanded(
-                    child: Text(
-                      state.account(id)?.name ?? '',
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          state.account(id)?.name ?? '',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (archived)
+                          Text(
+                            'Archived',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.palette.muted,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
-                  OutlinedButton(
-                    onPressed: () => _openFlow(
-                      ReconcileScreen(engine: widget.engine, accountId: id),
+                  if (!archived)
+                    OutlinedButton(
+                      onPressed: () => _openFlow(
+                        ReconcileScreen(engine: widget.engine, accountId: id),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                      child: const Text('Reconcile'),
                     ),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 44),
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                    ),
-                    child: const Text('Reconcile'),
+                  PopupMenuButton<VoidCallback>(
+                    tooltip: 'Account options',
+                    icon: Icon(Icons.more_vert, color: context.palette.muted),
+                    onSelected: (action) => action(),
+                    itemBuilder: (_) => [
+                      if (archived)
+                        PopupMenuItem(
+                          value: _unarchive,
+                          child: const Text('Unarchive account'),
+                        )
+                      else
+                        PopupMenuItem(
+                          value: _archive,
+                          child: const Text('Archive account'),
+                        ),
+                    ],
                   ),
                 ],
               ),

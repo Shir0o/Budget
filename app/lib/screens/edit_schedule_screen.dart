@@ -57,7 +57,7 @@ class _EditScheduleScreenState extends State<EditScheduleScreen> {
   late String? _accountId =
       _existing?.accountId ??
       widget.suggestion?.accountId ??
-      widget.engine.state.accounts.firstOrNull?.id;
+      widget.engine.state.activeAccounts.firstOrNull?.id;
   late String? _category = _existing?.category ?? widget.suggestion?.category;
 
   String? _amountError;
@@ -301,7 +301,7 @@ class _EditScheduleScreenState extends State<EditScheduleScreen> {
                               onSelected: (id) =>
                                   setState(() => _accountId = id),
                               itemBuilder: (_) => [
-                                for (final a in state.accounts)
+                                for (final a in state.activeAccounts)
                                   PopupMenuItem(
                                     value: a.id,
                                     child: Text(a.name),

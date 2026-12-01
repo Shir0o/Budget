@@ -109,6 +109,9 @@ CommandResult _createTransfer(
   if (from == null || to == null) {
     return const Rejected(Rejection.unknownAccount);
   }
+  if (from.archived || to.archived) {
+    return const Rejected(Rejection.accountArchived);
+  }
   if (from.id == to.id) return const Rejected(Rejection.sameAccount);
   if (!command.amount.isPositive) {
     return const Rejected(Rejection.amountMustBePositive);

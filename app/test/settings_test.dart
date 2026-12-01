@@ -305,27 +305,56 @@ void main() {
       expect(find.text('READY TO ASSIGN'), findsOneWidget);
     });
 
-    testWidgets('locks again when the app goes to the background', (
+    testWidgets('changes how long it stays unlocked after leaving the app', (
       tester,
     ) async {
       final (engine, _) = _home();
       final services = AppServices.inMemory();
-      final auth = _auth(services)..succeeds = false;
       await tester.pumpWidget(BudgetApp(engine: engine, services: services));
+      await _openAppLock(tester);
 
-      // Off: leaving the app changes nothing.
+      expect(find.text('5 minutes'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('lock-timeout')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('15 minutes'));
+      await tester.pumpAndSettle();
+
+      expect(services.lockTimeoutMinutes.value, 15);
+      expect(await services.prefs.readLockTimeoutMinutes(), 15);
+      expect(find.text('15 minutes'), findsOneWidget);
+    });
+
+    testWidgets('locks after the chosen time away, not before', (tester) async {
+      final (engine, _) = _home();
+      final services = AppServices.inMemory()..appLockEnabled.value = true;
+      final auth = _auth(services)..succeeds = true;
+
+      // A long grace period: leaving and returning changes nothing.
+      await services.setLockTimeout(60);
+      await tester.pumpWidget(BudgetApp(engine: engine, services: services));
+      await tester.pumpAndSettle();
+      expect(find.text('Budget is locked'), findsNothing);
+      auth.calls.clear(); // The launch unlock is done.
+
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
       expect(find.text('Budget is locked'), findsNothing);
-
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      services.appLockEnabled.value = true;
+      await tester.pumpAndSettle();
+      expect(find.text('Budget is locked'), findsNothing);
+      expect(auth.calls, isEmpty);
+
+      // Immediately: the next return asks for the phone's check.
+      auth.succeeds = false;
+      await services.setLockTimeout(0);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
       expect(find.text('Budget is locked'), findsOneWidget);
 
       auth.succeeds = true;
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.tap(find.text('Use screen lock'));
       await tester.pumpAndSettle();
       expect(find.text('Budget is locked'), findsNothing);
     });
@@ -333,12 +362,17 @@ void main() {
     testWidgets('does not lock while the file dialog is open', (tester) async {
       final (engine, _) = _home();
       final services = AppServices.inMemory();
+      await services.setLockTimeout(0);
       await tester.pumpWidget(BudgetApp(engine: engine, services: services));
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       services.appLockEnabled.value = true;
 
       await services.keepUnlocked(() async {
         tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+        await tester.pump();
+        tester.binding.handleAppLifecycleStateChanged(
+          AppLifecycleState.resumed,
+        );
         await tester.pump();
       });
 

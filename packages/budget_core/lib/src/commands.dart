@@ -384,6 +384,21 @@ final class RenameAccount extends Command {
   final String name;
 }
 
+/// Archives an account whose balance is 0.00. It leaves the active lists
+/// but its transactions, history and balance stay.
+final class ArchiveAccount extends Command {
+  const ArchiveAccount({required this.accountId});
+
+  final String accountId;
+}
+
+/// Brings an archived account back to the active lists.
+final class UnarchiveAccount extends Command {
+  const UnarchiveAccount({required this.accountId});
+
+  final String accountId;
+}
+
 /// Sets a Category's Assignment for [month] to [amount]. Any month may be
 /// assigned, including future ones (ticket 07). The change is recorded as
 /// a delta.
@@ -515,6 +530,25 @@ final class RunAutomation extends Command {
 
 /// The note on an accepted Suggestion Batch's Assignments.
 const acceptedSuggestionNote = 'accepted automation suggestion';
+
+/// Fills every active Category that has a Target and is short in [month],
+/// in priority order, from Ready to Assign until it reaches 0.00. This is
+/// the person's own one-tap action, so it fills a Category whatever its
+/// Automation Mode says.
+final class AssignAllUnderfunded extends Command {
+  const AssignAllUnderfunded({required this.month});
+
+  final CalendarMonth month;
+}
+
+/// Takes the amount above what its Target needs in [month] out of each
+/// Category that has a Target, and returns it to Ready to Assign. Categories
+/// without a Target are left alone.
+final class ReduceOverfunding extends Command {
+  const ReduceOverfunding({required this.month});
+
+  final CalendarMonth month;
+}
 
 // Scheduled Transactions (ticket 10).
 
@@ -718,6 +752,10 @@ enum Rejection {
   /// that doesn't exist.
   unknownAccount,
 
+  /// [RecordIncome], a transaction or a Scheduled Transaction in an archived
+  /// account.
+  accountArchived,
+
   /// [RecordIncome] of zero or less.
   incomeMustBePositive,
 
@@ -742,6 +780,9 @@ enum Rejection {
 
   /// [ArchiveCategory] while the Category's Available is not 0.00.
   categoryHasBalance,
+
+  /// [ArchiveAccount] while the account's balance is not 0.00.
+  accountHasBalance,
 
   /// A transaction id that doesn't exist or was deleted.
   unknownTransaction,

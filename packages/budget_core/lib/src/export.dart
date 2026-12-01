@@ -150,7 +150,12 @@ String stateJson(BudgetState state, {required CalendarMonth month}) {
     'budget': budget == null ? null : {'id': budget.id, 'name': budget.name},
     'accounts': [
       for (final a in state.accounts)
-        {'id': a.id, 'name': a.name, 'type': a.type.name},
+        {
+          'id': a.id,
+          'name': a.name,
+          'type': a.type.name,
+          'archived': a.archived,
+        },
     ],
     'transactions': [
       for (final t in state.transactions)

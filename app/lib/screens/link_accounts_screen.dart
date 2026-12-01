@@ -174,7 +174,7 @@ class _LinkAccountsScreenState extends State<LinkAccountsScreen> {
                 onSelected: (choice) =>
                     _choose(draft, choice == _ignore ? null : choice),
                 itemBuilder: (_) => [
-                  for (final account in _state.accounts)
+                  for (final account in _state.activeAccounts)
                     PopupMenuItem(value: account.id, child: Text(account.name)),
                   const PopupMenuDivider(),
                   const PopupMenuItem(value: _ignore, child: Text('Ignore')),

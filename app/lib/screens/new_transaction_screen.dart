@@ -28,7 +28,8 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
   final _memo = TextEditingController();
   var _kind = _Kind.outflow;
   var _date = today();
-  late String? _accountId = widget.accountId ?? _state.accounts.firstOrNull?.id;
+  late String? _accountId =
+      widget.accountId ?? _state.activeAccounts.firstOrNull?.id;
 
   /// A transfer's other account.
   String? _toAccountId;
@@ -399,7 +400,7 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                                 onSelected: (id) =>
                                     setState(() => _accountId = id),
                                 itemBuilder: (_) => [
-                                  for (final a in state.accounts)
+                                  for (final a in state.activeAccounts)
                                     PopupMenuItem(
                                       value: a.id,
                                       child: Text(a.name),
@@ -419,7 +420,7 @@ class _NewTransactionScreenState extends State<NewTransactionScreen> {
                                   onSelected: (id) =>
                                       setState(() => _toAccountId = id),
                                   itemBuilder: (_) => [
-                                    for (final a in state.accounts)
+                                    for (final a in state.activeAccounts)
                                       if (a.id != _accountId)
                                         PopupMenuItem(
                                           value: a.id,

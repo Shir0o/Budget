@@ -69,6 +69,30 @@ class _BudgetScreenState extends State<BudgetScreen> {
     );
   }
 
+  /// Fills every underfunded Target, in priority order, from Ready to
+  /// Assign. The person pressed this, so it doesn't skip Off Categories.
+  void _assignAll() {
+    final result = widget.engine.execute(AssignAllUnderfunded(month: _month));
+    setState(() {});
+    if (result is Rejected && result.reason == Rejection.noChange) {
+      _say('Nothing is underfunded.');
+    }
+  }
+
+  /// Returns anything above a Target's holding to Ready to Assign.
+  void _reduceOverfunding() {
+    final result = widget.engine.execute(ReduceOverfunding(month: _month));
+    setState(() {});
+    if (result is Rejected && result.reason == Rejection.noChange) {
+      _say('No Target is overfunded.');
+    }
+  }
+
+  void _say(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _open(Widget screen) async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -222,6 +246,27 @@ class _BudgetScreenState extends State<BudgetScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    child: Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: [
+                        TextButton.icon(
+                          key: const ValueKey('assign-all'),
+                          onPressed: _assignAll,
+                          icon: const Icon(Icons.playlist_add_check, size: 16),
+                          label: const Text('Assign all'),
+                        ),
+                        TextButton.icon(
+                          key: const ValueKey('reduce-overfunding'),
+                          onPressed: _reduceOverfunding,
+                          icon: const Icon(Icons.unfold_less, size: 16),
+                          label: const Text('Reduce overfunding'),
+                        ),
+                      ],
+                    ),
+                  ),
                   for (final (group, categories) in groups) ...[
                     _GroupCard(
                       name: group.name,

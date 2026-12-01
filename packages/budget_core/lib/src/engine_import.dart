@@ -220,12 +220,15 @@ CommandResult _commitImport(
         'line': tag.line,
         'rule': tag.rule.toJson(),
       }),
-    for (final account in batch.accounts)
+    for (final account in batch.accounts) ...[
       stamp.event(EventType.accountCreated, {
         'accountId': account.id,
         'name': account.name.trim(),
         'accountType': account.type.name,
       }),
+      if (account.archived)
+        stamp.event(EventType.accountArchived, {'accountId': account.id}),
+    ],
     for (final group in batch.categoryGroups)
       stamp.event(EventType.categoryGroupCreated, {
         'categoryGroupId': group.id,

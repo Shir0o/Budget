@@ -19,6 +19,8 @@ class ReadyToAssignCard extends StatelessWidget {
     required this.onAssign,
     this.month,
     this.overspending,
+    this.onAssignAll,
+    this.onReduceOverfunding,
   });
 
   final Money amount;
@@ -29,6 +31,12 @@ class ReadyToAssignCard extends StatelessWidget {
 
   /// This month's cash Overspending across every Category.
   final Money? overspending;
+
+  /// Fills every underfunded Target from Ready to Assign, in priority order.
+  final VoidCallback? onAssignAll;
+
+  /// Returns money above each Target to Ready to Assign.
+  final VoidCallback? onReduceOverfunding;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -125,6 +133,40 @@ class ReadyToAssignCard extends StatelessWidget {
               color: context.palette.problemOnDark,
             ),
           ),
+        if (onAssignAll != null || onReduceOverfunding != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: [
+                if (onAssignAll != null)
+                  TextButton.icon(
+                    key: const ValueKey('assign-all'),
+                    onPressed: onAssignAll,
+                    icon: const Icon(Icons.playlist_add_check, size: 16),
+                    label: const Text('Assign all'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.palette.onHero,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                  ),
+                if (onReduceOverfunding != null)
+                  TextButton.icon(
+                    key: const ValueKey('reduce-overfunding'),
+                    onPressed: onReduceOverfunding,
+                    icon: const Icon(Icons.unfold_less, size: 16),
+                    label: const Text('Reduce overfunding'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.palette.onHero,
+                      minimumSize: const Size(0, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -185,6 +227,31 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
     if (mounted) setState(() {});
   }
 
+  void _assignAll() {
+    final result = widget.engine.execute(
+      AssignAllUnderfunded(month: widget.month),
+    );
+    setState(() {});
+    if (result is Rejected && result.reason == Rejection.noChange) {
+      _say('Nothing is underfunded.');
+    }
+  }
+
+  void _reduceOverfunding() {
+    final result = widget.engine.execute(
+      ReduceOverfunding(month: widget.month),
+    );
+    setState(() {});
+    if (result is Rejected && result.reason == Rejection.noChange) {
+      _say('No Target is overfunded.');
+    }
+  }
+
+  void _say(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = _state;
@@ -222,6 +289,8 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
                 month: month,
                 overspending: overspending,
                 onAssign: widget.onAssign,
+                onAssignAll: _assignAll,
+                onReduceOverfunding: _reduceOverfunding,
               ),
             ),
             Expanded(

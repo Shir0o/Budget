@@ -1016,12 +1016,16 @@ class _Sidebar extends StatelessWidget {
   Widget build(BuildContext context) {
     final sizes = _rowSizes();
     final budget = [
-      for (final account in state.accounts)
+      for (final account in state.activeAccounts)
         if (account.type.onBudget) account,
     ];
     final tracking = [
-      for (final account in state.accounts)
+      for (final account in state.activeAccounts)
         if (!account.type.onBudget) account,
+    ];
+    final archived = [
+      for (final account in state.accounts)
+        if (account.archived) account,
     ];
     return Container(
       key: const ValueKey('sidebar'),
@@ -1073,6 +1077,16 @@ class _Sidebar extends StatelessWidget {
                     _AccountGroup(
                       title: 'Tracking accounts',
                       accounts: tracking,
+                      state: state,
+                      onAccount: onAccount,
+                      sizes: sizes,
+                    ),
+                  ],
+                  if (archived.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _AccountGroup(
+                      title: 'Archived accounts',
+                      accounts: archived,
                       state: state,
                       onAccount: onAccount,
                       sizes: sizes,

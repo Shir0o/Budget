@@ -8,8 +8,8 @@ CommandResult _createSchedule(
   BudgetState state,
   _Stamp stamp,
 ) {
-  if (state.account(command.accountId) == null) {
-    return const Rejected(Rejection.unknownAccount);
+  if (_checkAccount(state, command.accountId) case final rejected?) {
+    return rejected;
   }
   if (_checkText([command.payee, command.memo]) case final rejected?) {
     return rejected;
@@ -51,9 +51,8 @@ CommandResult _editSchedule(
   if (_checkText([command.payee, command.memo]) case final rejected?) {
     return rejected;
   }
-  if (command.accountId case final accountId?
-      when state.account(accountId) == null) {
-    return const Rejected(Rejection.unknownAccount);
+  if (command.accountId case final accountId?) {
+    if (_checkAccount(state, accountId) case final rejected?) return rejected;
   }
   final amount = command.amount ?? schedule.amount;
   final category = command.category ?? schedule.category;
@@ -112,8 +111,8 @@ CommandResult _enterSchedule(
 ) {
   final schedule = state.schedule(command.scheduleId);
   if (schedule == null) return const Rejected(Rejection.unknownSchedule);
-  if (state.account(schedule.accountId) == null) {
-    return const Rejected(Rejection.unknownAccount);
+  if (_checkAccount(state, schedule.accountId) case final rejected?) {
+    return rejected;
   }
   return Accepted([
     stamp.event(EventType.transactionCreated, {

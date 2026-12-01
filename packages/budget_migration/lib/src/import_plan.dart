@@ -157,8 +157,8 @@ final class MappedAccount {
   /// Actual's balance for it, which the import must reproduce to the cent.
   final int balanceCents;
 
-  /// Closed in Actual. The app has no archived account, so it stays open
-  /// and the report says so.
+  /// Closed in Actual. It arrives archived when its balance is 0.00;
+  /// otherwise it stays open, and the report says so.
   final bool closed;
 }
 
@@ -248,7 +248,12 @@ final class ImportPlan {
   ImportBatch toBatch() => ImportBatch(
     accounts: [
       for (final account in accounts)
-        ImportAccount(id: account.id, name: account.name, type: account.type),
+        ImportAccount(
+          id: account.id,
+          name: account.name,
+          type: account.type,
+          archived: account.closed && account.balanceCents == 0,
+        ),
     ],
     categoryGroups: [
       for (final group in categoryGroups)
