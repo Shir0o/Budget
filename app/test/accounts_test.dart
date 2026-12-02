@@ -248,4 +248,45 @@ void main() {
     await _tap(tester, find.text('OK'));
     expect(seed.state.account(seed.accountId('Checking'))!.archived, isFalse);
   });
+
+  testWidgets('changes an account type from the register options', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Accounts'));
+    await _tap(tester, find.text('Checking'));
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Account type'));
+
+    // The current type is shown, with all five types to choose from.
+    expect(find.text('Current type: Checking'), findsOneWidget);
+    for (final label in accountTypeLabels.values) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+
+    // Saving without a change is refused, and the rejection shows.
+    await _tap(tester, find.text('Save'));
+    expect(find.text('It already has that type.'), findsOneWidget);
+    expect(
+      seed.state.account(seed.accountId('Checking'))!.type,
+      AccountType.checking,
+    );
+
+    // Changing to a credit card carries the recomputes warning, and saving
+    // creates its Card Payment Category.
+    await _tap(tester, find.text('Credit card'));
+    expect(find.textContaining('recomputes the budget math'), findsOneWidget);
+    await _tap(tester, find.text('Save'));
+
+    expect(
+      seed.state.account(seed.accountId('Checking'))!.type,
+      AccountType.creditCard,
+    );
+    expect(
+      seed.state.cardPaymentCategory(seed.accountId('Checking')),
+      isNotNull,
+    );
+  });
 }

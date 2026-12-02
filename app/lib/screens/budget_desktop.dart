@@ -10,8 +10,8 @@ import 'set_target_screen.dart';
 import 'target_parts.dart';
 
 /// The Ready to Assign card, on the phone and in the desktop window. Given a
-/// [month] and this month's [overspending], it also says how much of it comes
-/// out of next month's Ready to Assign (ticket 07).
+/// [month] and this month's [overspending], it also says how much of it rolls
+/// into next month's balances (ticket 07).
 class ReadyToAssignCard extends StatelessWidget {
   const ReadyToAssignCard({
     super.key,
@@ -124,8 +124,8 @@ class ReadyToAssignCard extends StatelessWidget {
           ),
         if (month != null && overspending != null && overspending.isPositive)
           Text(
-            '${overspending.formatDollars()} of Overspending comes out of '
-            '${monthName(month.next)}’s Ready to Assign',
+            '${overspending.formatDollars()} of Overspending rolls into '
+            '${monthName(month.next)}’s balances',
             key: const ValueKey('rta-overspending'),
             style: TextStyle(
               fontSize: 13,
@@ -369,8 +369,8 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
   final cash = state.cashOverspending(category.id, month);
   if (cash.isPositive) {
     return (
-      'Overspent · ${cash.formatDollars()} comes out of '
-          '${monthName(month.next)}’s Ready to Assign',
+      'Overspent · ${cash.formatDollars()} rolls into '
+          '${monthName(month.next)}’s balance',
       true,
     );
   }

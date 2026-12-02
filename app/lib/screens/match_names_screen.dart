@@ -60,7 +60,7 @@ class _MatchNamesScreenState extends State<MatchNamesScreen> {
                   const SizedBox(height: 12),
                   _section('Accounts', [
                     for (final account in plan.accounts)
-                      (account.name, _accountTypeLabel(account.type)),
+                      (account.name, accountTypeLabels[account.type]!),
                   ]),
                   const SizedBox(height: 12),
                   _section('Category groups', [
@@ -151,11 +151,3 @@ class _MatchNamesScreenState extends State<MatchNamesScreen> {
     ),
   );
 }
-
-String _accountTypeLabel(AccountType type) => switch (type) {
-  AccountType.checking => 'Checking',
-  AccountType.savings => 'Savings',
-  AccountType.cash => 'Cash',
-  AccountType.creditCard => 'Credit card',
-  AccountType.tracking => 'Tracking',
-};

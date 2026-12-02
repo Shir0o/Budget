@@ -581,8 +581,8 @@ class _CategoryRow extends StatelessWidget {
                   ),
                 for (final note in [
                   if (state.cashOverspending(category.id, month).isPositive)
-                    'Overspent · comes out of '
-                        '${monthName(month.next)}’s Ready to Assign',
+                    'Overspent · rolls into '
+                        '${monthName(month.next)}’s balance',
                   if (state.creditOverspending(category.id, month).isPositive)
                     'Overspent on a card · stays as unfunded card debt',
                   if (category.cardAccountId case final card?

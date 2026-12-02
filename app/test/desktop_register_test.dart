@@ -295,6 +295,32 @@ void main() {
     );
   });
 
+  testWidgets('the account type editor opens from the register menu', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pumpDesktop(tester, seed.app());
+    await _openAccount(tester, seed, 'Checking');
+
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Account type'));
+
+    expect(_sheet, findsOneWidget);
+    expect(find.text('Current type: Checking'), findsOneWidget);
+    expect(find.textContaining('recomputes the budget math'), findsNothing);
+
+    await _tap(tester, find.text('Credit card'));
+    expect(find.textContaining('recomputes the budget math'), findsOneWidget);
+    await _tap(tester, find.widgetWithText(FilledButton, 'Save'));
+
+    expect(_sheet, findsNothing);
+    expect(seed.state.account(seed.checking)!.type, AccountType.creditCard);
+    expect(seed.state.cardPaymentCategory(seed.checking), isNotNull);
+    // The register follows the new type: the card figures show.
+    expect(find.text('Checking Payment'), findsOneWidget);
+  });
+
   testWidgets('Record payment moves money from Checking to the card', (
     tester,
   ) async {

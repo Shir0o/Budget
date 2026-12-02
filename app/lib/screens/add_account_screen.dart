@@ -6,14 +6,6 @@ import '../shell.dart';
 import '../theme.dart';
 import '../widgets.dart';
 
-const _typeLabels = {
-  AccountType.checking: 'Checking',
-  AccountType.savings: 'Savings',
-  AccountType.cash: 'Cash',
-  AccountType.creditCard: 'Credit card',
-  AccountType.tracking: 'Tracking',
-};
-
 /// Four digits, and only four, so a full account number is never stored.
 bool _isLast4(String value) => RegExp(r'^\d{4}$').hasMatch(value);
 
@@ -31,7 +23,9 @@ class AddAccountScreen extends StatefulWidget {
 
 class _AddAccountScreenState extends State<AddAccountScreen> {
   var _type = AccountType.checking;
-  final _name = TextEditingController(text: _typeLabels[AccountType.checking]);
+  final _name = TextEditingController(
+    text: accountTypeLabels[AccountType.checking]!,
+  );
   var _nameEdited = false;
   final _last4 = TextEditingController();
   final _balance = TextEditingController();
@@ -51,7 +45,7 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
 
   void _selectType(AccountType type) => setState(() {
     _type = type;
-    if (!_nameEdited) _name.text = _typeLabels[type]!;
+    if (!_nameEdited) _name.text = accountTypeLabels[type]!;
   });
 
   Future<void> _save() async {
@@ -131,7 +125,7 @@ class _AddAccountScreenState extends State<AddAccountScreen> {
                           spacing: 8,
                           children: [
                             for (final MapEntry(key: type, value: label)
-                                in _typeLabels.entries)
+                                in accountTypeLabels.entries)
                               SelectChip(
                                 label: label,
                                 selected: type == _type,
