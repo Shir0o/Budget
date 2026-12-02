@@ -260,6 +260,9 @@ final Map<String, EventSpec> eventSpecs = {
       Creates(EntityRef.category(_id(p, 'categoryId')), {
         'name': p['name'],
         'categoryGroupId': p['categoryGroupId'],
+        // A Card Payment Category keeps its account, so a revert can tell
+        // which card a compensation would leave without one.
+        if (p['cardAccountId'] case final String card) 'cardAccountId': card,
       }),
     ],
     references: (p) => [

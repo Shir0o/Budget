@@ -714,7 +714,61 @@ final class ChangeHistory {
         }
       }
     }
+    if (!_cardCategoriesKept(events)) return null;
     return events;
+  }
+
+  /// A compensation that would make an account a credit card again must
+  /// leave it a live Card Payment Category to receive its card math. An
+  /// earlier revert may have deleted the only one, and the same compensation
+  /// may not restore or create one, so the type change would leave a card
+  /// with none: refusing it keeps the account's type as it is.
+  bool _cardCategoriesKept(List<PlannedEvent> events) {
+    final cards = <String>{
+      for (final (type, payload) in events)
+        // The type in a payload is the enum's name, as history shows it.
+        if (type == EventType.accountTypeSet &&
+            payload['accountType'] == 'creditCard')
+          payload['accountId'] as String,
+    };
+    if (cards.isEmpty) return true;
+    // The payment Categories the compensation itself brings back to life,
+    // by card account, and the ones it takes away.
+    final restored = <String, Set<String>>{};
+    final deleted = <String>{};
+    for (final (type, payload) in events) {
+      switch (type) {
+        case EventType.categoryDeleted:
+          deleted.add(payload['categoryId'] as String);
+        case EventType.categoryRestored:
+          final card =
+              _values[EntityRef.category(
+                    payload['categoryId'] as String,
+                  )]?['cardAccountId']
+                  as String?;
+          if (card != null) {
+            (restored[card] ??= {}).add(payload['categoryId'] as String);
+          }
+        case EventType.categoryCreated:
+          if (payload['cardAccountId'] case final String card) {
+            (restored[card] ??= {}).add(payload['categoryId'] as String);
+          }
+      }
+    }
+    for (final card in cards) {
+      final live = {
+        for (final MapEntry(key: entity, value: values) in _values.entries)
+          if (entity.kind == EntityKind.category &&
+              values['cardAccountId'] == card &&
+              values[deletedField] != true)
+            entity.id,
+      };
+      live.removeAll(deleted);
+      if (live.isEmpty && (restored[card] ?? const <String>{}).isEmpty) {
+        return false;
+      }
+    }
+    return true;
   }
 
   // Summaries -------------------------------------------------------------
