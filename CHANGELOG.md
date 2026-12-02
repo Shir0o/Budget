@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.0](https://github.com/Shir0o/Budget/compare/v1.15.0...v1.16.0) (2026-12-02)
+
+
+### Features
+
+* split transactions during review ([#77](https://github.com/Shir0o/Budget/issues/77)) ([f393ae7](https://github.com/Shir0o/Budget/commit/f393ae79c1f32b2f7d3593161ba0c3ba658ca82d))
+
 ## [1.15.0](https://github.com/Shir0o/Budget/compare/v1.14.0...v1.15.0) (2026-12-01)
 
 
