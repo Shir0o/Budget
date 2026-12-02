@@ -289,4 +289,42 @@ void main() {
       isNotNull,
     );
   });
+
+  testWidgets('an account removed while the type sheet is open stays safe', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final checkingId = seed.accountId('Checking');
+    // The app over the same engine, so the sheet and the revert see one
+    // budget.
+    await _pump(tester, BudgetApp(engine: seed.engine));
+    await _tap(tester, find.text('Accounts'));
+    await _tap(tester, find.text('Checking'));
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Account type'));
+    expect(find.text('Current type: Checking'), findsOneWidget);
+
+    // Sync removes the account while the sheet is open: reverting the group
+    // that added it takes it out of the state the sheet reads.
+    final accountGroup = seed.engine.history
+        .entries()
+        .firstWhere((entry) => entry.summary == 'Added account Checking')
+        .groupId;
+    seed.engine.execute(RevertGroup(groupId: accountGroup));
+
+    // The sheet's next rebuild (any interaction) must not crash, and shows
+    // what happened instead of the form.
+    await _tap(tester, find.text('Savings'));
+    expect(find.text('The account is gone. Close and reopen.'), findsOneWidget);
+    expect(find.text('Current type: Checking'), findsNothing);
+    // The safe screen has no Save action.
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .onPressed,
+      isNull,
+    );
+    expect(seed.state.account(checkingId), isNull);
+  });
 }

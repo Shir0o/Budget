@@ -48,7 +48,36 @@ class _EditAccountTypeScreenState extends State<EditAccountTypeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final account = widget.engine.state.account(widget.accountId)!;
+    final account = widget.engine.state.account(widget.accountId);
+    // Sync can remove or delete the account while the sheet is open, and a
+    // rebuild must not crash then: show what happened instead of the form.
+    if (account == null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FormHeader(
+                title: 'Account type',
+                onClose: () => Navigator.of(context).pop(),
+                // No Save action: there is nothing to save.
+                onSave: null,
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  children: [
+                    CardBox(
+                      child: Hint('The account is gone. Close and reopen.'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     // Changing between credit card and other types moves spending between
     // the Card Payment Category and overspending, so it says so.
     final cardCrossing =
