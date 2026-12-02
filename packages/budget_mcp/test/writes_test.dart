@@ -743,6 +743,7 @@ void main() {
         seed.state.cardPaymentCategory(seed.checking)!.name,
         'Checking Payment',
       );
+      final paymentId = seed.state.cardPaymentCategory(seed.checking)!.id;
       // Change History reads the group; the payment category's events ride
       // along in it.
       expect(
@@ -776,6 +777,18 @@ void main() {
       });
       expect(undone.isError, isFalse, reason: undone.text);
       expect(seed.state.account(seed.checking)!.type, AccountType.checking);
+
+      // Reverting deleted the payment category, so converting back makes a
+      // fresh live one instead of reusing the ghost id.
+      final again = await _call(seed, 'set_account_type', {
+        'accountId': seed.checking,
+        'type': 'creditCard',
+      });
+      expect(again.isError, isFalse, reason: again.text);
+      final payment = seed.state.cardPaymentCategory(seed.checking);
+      expect(payment, isNotNull);
+      expect(payment!.id, isNot(paymentId));
+      expect(seed.state.category(payment.id), isNotNull);
     });
 
     test('revert_change undoes an MCP group only', () async {

@@ -574,10 +574,11 @@ final class BudgetState {
         to.type != AccountType.creditCard;
   }
 
-  /// Whether [accountId] has ever had a Card Payment Category, live or
-  /// dormant (the account changed away from creditCard and back).
+  /// Whether a live Card Payment Category exists for [accountId], dormant
+  /// or not (the account changed away from creditCard and back). A deleted
+  /// Category leaves no entry, so a later conversion makes a fresh one.
   bool hasCardPaymentCategory(String accountId) =>
-      _cardPayment.containsKey(accountId);
+      _categories[_cardPayment[accountId]] != null;
 
   /// [accountId]'s Card Payment Category, or null while the account isn't a
   /// credit card. A category left behind by a type change stays dormant.
@@ -759,9 +760,18 @@ final class BudgetState {
       case EventType.categoryGroupRestored:
         _move(_removedGroups, _groups, p['categoryGroupId'] as String);
       case EventType.categoryDeleted:
-        _move(_categories, _removedCategories, p['categoryId'] as String);
+        final id = p['categoryId'] as String;
+        final category = _categories[id];
+        _move(_categories, _removedCategories, id);
+        if (category?.cardAccountId case final String card) {
+          _cardPayment.remove(card);
+        }
       case EventType.categoryRestored:
-        _move(_removedCategories, _categories, p['categoryId'] as String);
+        final id = p['categoryId'] as String;
+        _move(_removedCategories, _categories, id);
+        if (_categories[id]?.cardAccountId case final String card) {
+          _cardPayment[card] = id;
+        }
       case EventType.reconciled:
         // Only lines cleared before it in HLC order and dated on or before
         // its date are locked. One a device clears after it stays cleared.
