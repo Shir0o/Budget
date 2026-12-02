@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.0](https://github.com/Shir0o/Budget/compare/v1.16.1...v1.17.0) (2026-12-02)
+
+
+### Features
+
+* signed category rollover and editable account types ([#81](https://github.com/Shir0o/Budget/issues/81)) ([d4890d0](https://github.com/Shir0o/Budget/commit/d4890d0f5700d28610a03317169b4891e8a6914b))
+
 ## [1.16.1](https://github.com/Shir0o/Budget/compare/v1.16.0...v1.16.1) (2026-12-02)
 
 
