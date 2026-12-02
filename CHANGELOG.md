@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.15.0](https://github.com/Shir0o/Budget/compare/v1.14.0...v1.15.0) (2026-12-01)
+
+
+### Features
+
+* archive accounts, add app-lock timeout, and auto-assign buttons ([#74](https://github.com/Shir0o/Budget/issues/74)) ([2a1c93a](https://github.com/Shir0o/Budget/commit/2a1c93a0978f1001a6c74c295dc3d1782f653cf2))
+* **mcp:** offer create_transaction on the cloud server ([#76](https://github.com/Shir0o/Budget/issues/76)) ([0ccbcf0](https://github.com/Shir0o/Budget/commit/0ccbcf0e3b45b6d47416a02cce4833b8daddaed5))
+
 ## [1.14.0](https://github.com/Shir0o/Budget/compare/v1.13.0...v1.14.0) (2026-12-01)
 
 
