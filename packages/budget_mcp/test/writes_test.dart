@@ -805,7 +805,10 @@ void main() {
         deviceId: 'test-device',
         actor: Actor.userAndroid,
       );
-      person.execute(RevertGroup(groupId: undone.content['groupId'] as String));
+      final redo = person.execute(
+        RevertGroup(groupId: undone.content['groupId'] as String),
+      );
+      expect(redo, isA<Accepted>(), reason: redo.toString());
       final state = seed.state;
       expect(
         state.categories
