@@ -144,6 +144,82 @@ void main() {
     expect(find.text('Paper & Co.'), findsOneWidget);
   });
 
+  testWidgets('Split divides a transaction and leaves its lines in Review', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+
+    await _tap(tester, find.byKey(const ValueKey('review-split')));
+    await _tap(tester, find.text('Uncategorized'));
+    await tester.enterText(find.byKey(const ValueKey('line-amount')), '28.20');
+    await _tap(tester, find.text('Done'));
+    expect(find.text('Left to split 20.00'), findsOneWidget);
+
+    await _tap(tester, find.text('Add line'));
+    await _tap(tester, find.text('Done'));
+    expect(find.text('Left to split 0.00'), findsOneWidget);
+    await _tap(tester, find.text('Save'));
+
+    final transaction = seed.state.transactions.firstWhere(
+      (t) => t.payee == 'Corner Bistro' && t.amount == const Money(-4820),
+    );
+    expect(transaction.lines, hasLength(2));
+    expect(
+      transaction.lines.map((line) => line.amount.cents),
+      unorderedEquals([-2820, -2000]),
+    );
+    expect(transaction.lines.every((line) => !line.reviewed), isTrue);
+    expect(
+      seed.state.reviewQueue.where(
+        (item) => item.transaction.id == transaction.id,
+      ),
+      hasLength(2),
+    );
+  });
+
+  testWidgets('Split save reloads the values saved on the current line', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+    await _tap(tester, find.text('Last time: Dining out · Business (Meals)'));
+
+    await _tap(tester, find.byKey(const ValueKey('review-split')));
+    await _tap(tester, find.text('Uncategorized'));
+    await tester.enterText(find.byKey(const ValueKey('line-amount')), '28.20');
+    await _tap(tester, find.byKey(const ValueKey('line-category')));
+    await _tap(
+      tester,
+      find.byKey(ValueKey('pick-${seed.categoryId('Groceries')}')),
+    );
+    await _tap(tester, find.text('Done'));
+    await _tap(tester, find.text('Add line'));
+    await _tap(tester, find.text('Done'));
+    await _tap(tester, find.text('Save'));
+
+    expect(find.text('Groceries'), findsOneWidget);
+    expect(find.text('Dining out'), findsNothing);
+    expect(
+      find.text('Choose Personal or Business to finish this line'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text('Personal'));
+    await _tap(tester, find.text('Mark reviewed'));
+
+    final line = seed.state.transactions
+        .firstWhere(
+          (t) => t.payee == 'Corner Bistro' && t.amount == const Money(-4820),
+        )
+        .lines
+        .firstWhere((line) => line.amount == const Money(-2820));
+    expect(line.reviewed, isTrue);
+    expect(line.category, seed.categoryId('Groceries'));
+    expect(line.business, const Personal());
+  });
+
   testWidgets('the memo field saves a note with Mark reviewed', (tester) async {
     final seed = _Seed();
     await _pump(tester, seed.app());

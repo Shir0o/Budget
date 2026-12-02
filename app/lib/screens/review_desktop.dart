@@ -202,8 +202,10 @@ class _DesktopReviewScreenState extends State<DesktopReviewScreen> {
     await openFlow<void>(
       context,
       presentation: FlowPresentation.sheet,
-      builder: (_) =>
-          _SplitSheet(engine: widget.engine, transactionId: row.transaction.id),
+      builder: (_) => ReviewSplitSheet(
+        engine: widget.engine,
+        transactionId: row.transaction.id,
+      ),
     );
     if (mounted) setState(() {});
   }
@@ -845,19 +847,24 @@ class _ReadOnlyRow extends StatelessWidget {
   );
 }
 
-/// The Split sheet (ticket 64): one purchase divided across Categories. The
-/// lines always add up to the transaction's amount before Save is allowed.
-class _SplitSheet extends StatefulWidget {
-  const _SplitSheet({required this.engine, required this.transactionId});
+/// The Split sheet shared by phone and desktop Review: one purchase divided
+/// across Categories. The lines always add up to the transaction's amount
+/// before Save is allowed.
+class ReviewSplitSheet extends StatefulWidget {
+  const ReviewSplitSheet({
+    super.key,
+    required this.engine,
+    required this.transactionId,
+  });
 
   final BudgetEngine engine;
   final String transactionId;
 
   @override
-  State<_SplitSheet> createState() => _SplitSheetState();
+  State<ReviewSplitSheet> createState() => _SplitSheetState();
 }
 
-class _SplitSheetState extends State<_SplitSheet> {
+class _SplitSheetState extends State<ReviewSplitSheet> {
   late final Transaction _saved = widget.engine.state.transaction(
     widget.transactionId,
   )!;
@@ -952,7 +959,7 @@ class _SplitSheetState extends State<_SplitSheet> {
       );
       return;
     }
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
   }
 
   @override
