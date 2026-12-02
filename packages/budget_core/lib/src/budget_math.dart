@@ -54,6 +54,7 @@ final class _Ledger {
     };
 
     var previous = <String, Money>{};
+    var previousCredit = <String, Money>{};
     var next = 0;
     for (
       var month = _first!;
@@ -118,16 +119,22 @@ final class _Ledger {
 
       for (final c in ids) {
         final available = balance[c]!;
-        final credit = unfunded[c] ?? Money.zero;
+        // The credit part of a carried negative Available stays with it: a
+        // month of unfunded card spending is still credit overspending after
+        // the month it happened in, not cash overspending.
+        final credit =
+            (previousCredit[c] ?? Money.zero) + (unfunded[c] ?? Money.zero);
+        final creditOverspent = !available.isNegative
+            ? Money.zero
+            : (-available).compareTo(credit) < 0
+            ? -available
+            : credit;
         _months.putIfAbsent(c, () => {})[month] = _CategoryMonth(
           activity: activity[c]!,
           available: available,
-          creditOverspent: !available.isNegative
-              ? Money.zero
-              : (-available).compareTo(credit) < 0
-              ? -available
-              : credit,
+          creditOverspent: creditOverspent,
         );
+        previousCredit[c] = creditOverspent;
       }
       previous = balance;
     }
@@ -149,9 +156,12 @@ final class _Ledger {
     final byMonth = _months[categoryId];
     if (byMonth == null || month.compareTo(_first!) < 0) return null;
     if (month.compareTo(_last!) <= 0) return byMonth[month];
+    final last = byMonth[_last!]!;
     return _CategoryMonth(
       activity: Money.zero,
-      available: _carry(byMonth[_last!]!.available),
+      available: _carry(last.available),
+      // The last month's classification carries with its Available.
+      creditOverspent: last.creditOverspent,
     );
   }
 }

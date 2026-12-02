@@ -3,6 +3,7 @@ import 'package:test/test.dart';
 
 final _nov = CalendarMonth(2026, 11);
 final _dec = CalendarMonth(2026, 12);
+final _jan = CalendarMonth(2027, 1);
 
 List<Event> _accepted(CommandResult result) {
   expect(result, isA<Accepted>());
@@ -200,6 +201,40 @@ void main() {
       expect(state.unfundedDebt(visa, _dec), Money.zero);
       expect(state.readyToAssign(_dec), const Money(85000));
     });
+
+    test(
+      'carried card overspending stays credit overspending in later months',
+      () {
+        final budget = _Budget();
+        final visa = budget.account('Visa', AccountType.creditCard, 0);
+        budget.assign(budget.groceries, 10000);
+        budget.spend(visa, budget.groceries, 15000);
+
+        final state = budget.state;
+        expect(budget.available(budget.groceries), const Money(-5000));
+        expect(
+          state.creditOverspending(budget.groceries, _nov),
+          const Money(5000),
+        );
+        expect(state.cashOverspending(budget.groceries, _nov), Money.zero);
+
+        // December has no activity, so it reads past the last month: the
+        // carried −50.00 stays credit overspending instead of turning into
+        // cash overspending.
+        expect(
+          state.creditOverspending(budget.groceries, _dec),
+          const Money(5000),
+        );
+        expect(state.cashOverspending(budget.groceries, _dec), Money.zero);
+
+        // A month after the last recorded month does the same.
+        expect(
+          state.creditOverspending(budget.groceries, _jan),
+          const Money(5000),
+        );
+        expect(state.cashOverspending(budget.groceries, _jan), Money.zero);
+      },
+    );
 
     test(
       'ticket 07 example 2: cash overspending carries negative, RTA holds',
