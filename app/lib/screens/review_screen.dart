@@ -105,6 +105,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
     setState(() {}); // The engine's state may have changed.
   }
 
+  Future<void> _openSplit(ReviewItem item) async {
+    await openFlow<void>(
+      context,
+      presentation: FlowPresentation.sheet,
+      builder: (_) => ReviewSplitSheet(
+        engine: widget.engine,
+        transactionId: item.transaction.id,
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     // In the desktop window Review is a list with a detail panel beside it
@@ -381,6 +393,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
+              TextButton(
+                key: const ValueKey('review-split'),
+                onPressed: () => _openSplit(item),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  foregroundColor: context.palette.accent,
+                ),
+                child: const Text('Split'),
+              ),
               FilledButton(
                 onPressed: need == null ? () => _markReviewed(item) : null,
                 style: FilledButton.styleFrom(
