@@ -106,7 +106,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   }
 
   Future<void> _openSplit(ReviewItem item) async {
-    await openFlow<void>(
+    final saved = await openFlow<bool>(
       context,
       presentation: FlowPresentation.sheet,
       builder: (_) => ReviewSplitSheet(
@@ -114,7 +114,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
         transactionId: item.transaction.id,
       ),
     );
-    if (mounted) setState(() {});
+    if (mounted) {
+      setState(() {
+        // A save may have changed this line without changing its id. Cancel
+        // keeps the person's unsaved Review values.
+        if (saved == true) _key = null;
+      });
+    }
   }
 
   @override

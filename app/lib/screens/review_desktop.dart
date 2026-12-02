@@ -959,7 +959,7 @@ class _SplitSheetState extends State<ReviewSplitSheet> {
       );
       return;
     }
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
   }
 
   @override
