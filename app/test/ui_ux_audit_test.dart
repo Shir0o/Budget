@@ -227,6 +227,41 @@ Future<void> _open(WidgetTester tester, Section section) async {
     ),
   );
   await tester.pumpAndSettle();
+  _expectNavLabelsSeparated(tester, '${section.label} tab');
+}
+
+/// Checks the four bottom-navigation labels keep 8 px (spacing.sm) between
+/// neighbours, measured on the labels' own bounding boxes in tab order.
+///
+/// At 1.6x text on a 320 px phone each tab is 80 px wide, so a label that
+/// could reach its tab's edge would put 'Accounts' against 'Review' and
+/// 'History'.
+void _expectNavLabelsSeparated(WidgetTester tester, String view) {
+  final sections = [
+    for (final section in Section.values)
+      if (section.inBottomNav) section,
+  ];
+  final rects = [
+    for (final section in sections)
+      tester.getRect(
+        find.descendant(
+          of: find.byType(MainNav),
+          matching: find.text(section.label),
+        ),
+      ),
+  ];
+  expect(rects, hasLength(4), reason: 'Bottom navigation labels on $view');
+  for (var i = 1; i < rects.length; i++) {
+    expect(
+      rects[i].left,
+      // 0.01 absorbs the sub-pixel rounding a scaled-down FittedBox leaves.
+      greaterThanOrEqualTo(rects[i - 1].right + 8.0 - 0.01),
+      reason:
+          'On $view, ${sections[i].label} starts at ${rects[i].left} and '
+          '${sections[i - 1].label} ends at ${rects[i - 1].right}, so the two '
+          'tab labels are less than 8 px apart',
+    );
+  }
 }
 
 /// Opens the budget switcher sheet by tapping the budget's name, checks it,
@@ -340,6 +375,7 @@ Future<void> _capturePrimaryViews(
   final view = '$prefix: Budget';
   _expectNoOverflow(tester, view);
   await _expectGuidelines(tester, view);
+  _expectNavLabelsSeparated(tester, view);
   expect(find.byType(BudgetScreen), findsOneWidget);
   expect(find.text('READY TO ASSIGN'), findsOneWidget);
   await _capture(tester, home);
