@@ -335,15 +335,24 @@ class _NavTab extends StatelessWidget {
           ),
           SizedBox(
             width: double.infinity,
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected ? context.palette.ink : context.palette.muted,
+            // 4 px a side (spacing.xs) so adjacent labels keep 8 px
+            // (spacing.sm) between them once the label is scaled down: at 1.6x
+            // text on a 320 px phone a tab is 80 px, and an unpadded
+            // 'Accounts' would reach the next tab's label.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                    color: selected
+                        ? context.palette.ink
+                        : context.palette.muted,
+                  ),
                 ),
               ),
             ),
