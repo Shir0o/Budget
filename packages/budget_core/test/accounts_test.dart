@@ -673,6 +673,59 @@ void main() {
       expect(budget.available(payment), const Money(6000));
     });
 
+    test('redoing a reverted conversion never revives the old payment '
+        'category', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+
+      // Convert: C1 comes to life, then the revert deletes it.
+      final first = _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      var state = budget.state;
+      final ghost = state.cardPaymentCategory(savings)!.id;
+      final revert = _accepted(
+        budget.engine.execute(RevertGroup(groupId: first.first.groupId)),
+      );
+      state = budget.state;
+      expect(state.category(ghost), isNull);
+
+      // Converting again makes C2, which takes the mapping and an
+      // Assignment of its own.
+      _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      state = budget.state;
+      final payment = state.cardPaymentCategory(savings)!.id;
+      expect(payment, isNot(ghost));
+      budget.assign(payment, 4000);
+      expect(budget.available(payment), const Money(4000));
+
+      // Redoing the first group must not move C1 back over it: one live
+      // Card Payment Category per account, still C2.
+      _accepted(
+        budget.engine.execute(RevertGroup(groupId: revert.first.groupId)),
+      );
+      state = budget.state;
+      final cards = state.categories
+          .where((category) => category.cardAccountId == savings)
+          .map((category) => category.id)
+          .toSet();
+      expect(cards, {payment});
+      expect(state.category(ghost), isNull);
+      expect(state.cardPaymentCategory(savings)!.id, payment);
+      expect(state.hasCardPaymentCategory(savings), isTrue);
+      // C2 keeps its Assignment and Available.
+      expect(state.assigned(payment, _nov), const Money(4000));
+      expect(budget.available(payment), const Money(4000));
+      expect(state.unfundedDebt(savings, _nov), Money.zero);
+      expect(state.readyToAssign(_nov), const Money(96000));
+    });
+
     test('rejects the same type and an unknown account', () {
       final budget = _Budget();
       final engine = budget.engine;

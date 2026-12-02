@@ -768,6 +768,17 @@ final class BudgetState {
         }
       case EventType.categoryRestored:
         final id = p['categoryId'] as String;
+        final removed = _removedCategories[id];
+        // A Card Payment Category may not come back over a live one: after a
+        // redo (revert of a revert) the newer payment Category already owns
+        // the mapping, so leave this one deleted rather than map two live
+        // Categories to one account.
+        if (removed?.cardAccountId case final String card
+            when _categories.values.any(
+              (category) => category.cardAccountId == card,
+            )) {
+          break;
+        }
         _move(_removedCategories, _categories, id);
         if (_categories[id]?.cardAccountId case final String card) {
           _cardPayment[card] = id;

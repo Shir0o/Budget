@@ -789,6 +789,36 @@ void main() {
       expect(payment, isNotNull);
       expect(payment!.id, isNot(paymentId));
       expect(seed.state.category(payment.id), isNotNull);
+
+      // The new category takes money, then the person redoes the reverted
+      // change: the ghost payment category stays deleted and this one stays
+      // the one mapped payment category (the core fix the redo path needs).
+      final funded = await _call(seed, 'assign', {
+        'categoryId': payment.id,
+        'month': '2026-11',
+        'amountCents': 4000,
+      });
+      expect(funded.isError, isFalse, reason: funded.text);
+
+      final person = BudgetEngine(
+        log: seed.log,
+        deviceId: 'test-device',
+        actor: Actor.userAndroid,
+      );
+      person.execute(RevertGroup(groupId: undone.content['groupId'] as String));
+      final state = seed.state;
+      expect(
+        state.categories
+            .where((category) => category.cardAccountId == seed.checking)
+            .map((category) => category.id),
+        [payment.id],
+      );
+      expect(state.category(paymentId), isNull);
+      expect(state.cardPaymentCategory(seed.checking)!.id, payment.id);
+      expect(state.assigned(payment.id, CalendarMonth(2026, 11)).cents, 4000);
+      // The seed's −48.20 uncategorized spend rode into the payment
+      // category with the conversion, so Available holds it plus the 40.00.
+      expect(state.available(payment.id, CalendarMonth(2026, 11)).cents, 8820);
     });
 
     test('revert_change undoes an MCP group only', () async {
