@@ -391,6 +391,65 @@ void main() {
       expect(b.state.cardPaymentCategory(cardId), isNotNull);
     });
 
+    test(
+      'a redo that would leave a card without its payment category is refused',
+      () {
+        final b = _Budget();
+
+        // Checking → credit card (the group makes the Card Payment Category),
+        // then credit card → savings, so the category is dormant, not gone.
+        final toCard = b.run(
+          SetAccountType(accountId: b.checking, type: AccountType.creditCard),
+        );
+        var state = b.state;
+        final payment = state.cardPaymentCategory(b.checking)!.id;
+        final away = b.run(
+          SetAccountType(accountId: b.checking, type: AccountType.savings),
+        );
+        state = b.state;
+        expect(state.category(payment), isNotNull);
+
+        // Reverting the conversion deletes the dormant category with it, and
+        // sets the type back; the later away-change is a conflict on the type,
+        // reverted anyway.
+        _accepted(b.revert(toCard));
+        state = b.state;
+        expect(state.category(payment), isNull);
+        expect(state.hasCardPaymentCategory(b.checking), isFalse);
+        expect(state.account(b.checking)!.type, AccountType.checking);
+
+        // Redoing the away-change would make a credit card again with no live
+        // Card Payment Category to receive its card math, so it is refused,
+        // and the account keeps its type.
+        expect(_rejected(b.revert(away)), Rejection.cannotRevert);
+        state = b.state;
+        expect(state.account(b.checking)!.type, AccountType.checking);
+        expect(
+          state.categories.where((c) => c.cardAccountId == b.checking),
+          isEmpty,
+        );
+      },
+    );
+
+    test('the ordinary dormant-category revert stays accepted', () {
+      final b = _Budget();
+      b.run(
+        SetAccountType(accountId: b.checking, type: AccountType.creditCard),
+      );
+      final payment = b.state.cardPaymentCategory(b.checking)!.id;
+      final away = b.run(
+        SetAccountType(accountId: b.checking, type: AccountType.savings),
+      );
+
+      // Redoing the conversion back finds the dormant category still live,
+      // so it is accepted.
+      _accepted(b.revert(away));
+
+      final state = b.state;
+      expect(state.account(b.checking)!.type, AccountType.creditCard);
+      expect(state.cardPaymentCategory(b.checking)!.id, payment);
+    });
+
     test('an unknown group is rejected', () {
       final b = _Budget();
       expect(_rejected(b.revert('nope')), Rejection.unknownGroup);

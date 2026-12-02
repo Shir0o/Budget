@@ -497,19 +497,16 @@ final class BudgetState {
   Money activity(String categoryId, CalendarMonth month) =>
       _ledger.at(categoryId, month)?.activity ?? Money.zero;
 
-  /// Last month's Available when it was 0 or more. A negative Available
-  /// doesn't carry; it is overspending (ticket 07).
-  Money carry(String categoryId, CalendarMonth month) {
-    final previous = available(categoryId, month.previous);
-    return previous.isNegative ? Money.zero : previous;
-  }
+  /// Last month's Available, signed: a negative one carries too (ticket 07).
+  Money carry(String categoryId, CalendarMonth month) =>
+      available(categoryId, month.previous);
 
   /// Carry + Assigned + Activity (ticket 07).
   Money available(String categoryId, CalendarMonth month) =>
       _ledger.at(categoryId, month)?.available ?? Money.zero;
 
   /// The part of a negative Available caused by spending from cash
-  /// accounts. It comes out of next month's Ready to Assign.
+  /// accounts. It rolls into next month as part of the negative Available.
   Money cashOverspending(String categoryId, CalendarMonth month) =>
       _ledger.at(categoryId, month)?.cashOverspent ?? Money.zero;
 
@@ -521,8 +518,9 @@ final class BudgetState {
   /// The single, global pool as it stands during [month] (ticket 07):
   /// income lines and cash advances in budget accounts, less uncategorized
   /// outflows (ticket 09), all dated in or before [month], less every
-  /// Assignment in any month (future ones too), less cash overspending
-  /// from months before [month]. Negative means over-assigned.
+  /// Assignment in any month (future ones too). Negative means
+  /// over-assigned. An overspent Category keeps its negative balance
+  /// instead of touching this.
   Money readyToAssign(CalendarMonth month) {
     var total = Money.zero;
     for (final transaction in _transactions.values) {
@@ -544,7 +542,7 @@ final class BudgetState {
         total -= amount;
       }
     }
-    return total - _ledger.cashOverspentBefore(month);
+    return total;
   }
 
   /// Every month any Category has an Assignment in, in order.
@@ -564,25 +562,38 @@ final class BudgetState {
   /// Whether [t] is the card side of a cash advance: a transfer out of a
   /// card into a budget account that isn't a card. As in YNAB, it adds to
   /// Ready to Assign and leaves the Card Payment Category alone, so the new
-  /// debt is unfunded.
+  /// debt is unfunded. Both ends are judged by their current type, so a
+  /// corrected account type recomputes old transfers with it.
   bool _isCashAdvance(Transaction t) {
     final to = _accounts[t.transferAccountId];
     return t.isTransfer &&
         t.amount.isNegative &&
-        _cardPayment.containsKey(t.accountId) &&
+        _accounts[t.accountId]?.type == AccountType.creditCard &&
         to != null &&
         to.type.onBudget &&
-        !_cardPayment.containsKey(to.id);
+        to.type != AccountType.creditCard;
   }
 
-  /// [accountId]'s Card Payment Category, or null when it isn't a card.
+  /// Whether a live Card Payment Category exists for [accountId], dormant
+  /// or not (the account changed away from creditCard and back). A deleted
+  /// Category leaves no entry, so a later conversion makes a fresh one.
+  bool hasCardPaymentCategory(String accountId) =>
+      _categories[_cardPayment[accountId]] != null;
+
+  /// [accountId]'s Card Payment Category, or null while the account isn't a
+  /// credit card. A category left behind by a type change stays dormant.
   Category? cardPaymentCategory(String accountId) =>
-      _categories[_cardPayment[accountId]];
+      _accounts[accountId]?.type == AccountType.creditCard
+      ? _categories[_cardPayment[accountId]]
+      : null;
 
   /// How much of a card's debt at the end of [month] its Card Payment
-  /// Category doesn't cover (ticket 07 examples 4 and 6). Zero for any
-  /// other account.
+  /// Category doesn't cover (ticket 07 examples 4 and 6). Zero while the
+  /// account isn't a credit card.
   Money unfundedDebt(String accountId, CalendarMonth month) {
+    if (_accounts[accountId]?.type != AccountType.creditCard) {
+      return Money.zero;
+    }
     final payment = _cardPayment[accountId];
     if (payment == null) return Money.zero;
     final debt = -_sum(
@@ -630,6 +641,19 @@ final class BudgetState {
             id: id,
             name: p['name'] as String,
             type: account.type,
+            archived: account.archived,
+          );
+        }
+      case EventType.accountTypeSet:
+        final id = p['accountId'] as String;
+        final type = AccountType.values.byName(p['accountType'] as String);
+        for (final accounts in [_accounts, _removedAccounts]) {
+          final account = accounts[id];
+          if (account == null) continue;
+          accounts[id] = Account(
+            id: id,
+            name: account.name,
+            type: type,
             archived: account.archived,
           );
         }
@@ -736,9 +760,29 @@ final class BudgetState {
       case EventType.categoryGroupRestored:
         _move(_removedGroups, _groups, p['categoryGroupId'] as String);
       case EventType.categoryDeleted:
-        _move(_categories, _removedCategories, p['categoryId'] as String);
+        final id = p['categoryId'] as String;
+        final category = _categories[id];
+        _move(_categories, _removedCategories, id);
+        if (category?.cardAccountId case final String card) {
+          _cardPayment.remove(card);
+        }
       case EventType.categoryRestored:
-        _move(_removedCategories, _categories, p['categoryId'] as String);
+        final id = p['categoryId'] as String;
+        final removed = _removedCategories[id];
+        // A Card Payment Category may not come back over a live one: after a
+        // redo (revert of a revert) the newer payment Category already owns
+        // the mapping, so leave this one deleted rather than map two live
+        // Categories to one account.
+        if (removed?.cardAccountId case final String card
+            when _categories.values.any(
+              (category) => category.cardAccountId == card,
+            )) {
+          break;
+        }
+        _move(_removedCategories, _categories, id);
+        if (_categories[id]?.cardAccountId case final String card) {
+          _cardPayment[card] = id;
+        }
       case EventType.reconciled:
         // Only lines cleared before it in HLC order and dated on or before
         // its date are locked. One a device clears after it stays cleared.

@@ -269,23 +269,22 @@ Everyday Checking,,01/05/2024,Landlord,Bills: Rent,Bills,Rent,,12.345,,Cleared
       );
     });
 
-    test('(c) labels carryover, card payment and income as expected', () {
+    test('(c) matches carryover and labels card payment and income', () {
       final tally = comparison.tallyFor(ComparisonCheck.categoryMonths);
 
-      expect(tally.matched, 3);
-      expect(tally.expected, 4);
+      expect(tally.matched, 4);
+      expect(tally.expected, 3);
       expect(tally.ynabOnly, 1);
       expect(tally.differs, 0);
 
-      final carry = _item(
-        comparison,
-        ComparisonCheck.categoryMonths,
-        'Groceries · Feb 2024',
+      // YNAB's negative carryover now matches this budget, so Groceries has
+      // no comparison item at all instead of an expected-difference row.
+      expect(
+        comparison
+            .itemsFor(ComparisonCheck.categoryMonths)
+            .map((item) => item.label),
+        isNot(contains('Groceries · Feb 2024')),
       );
-      expect(carry.status, ComparisonStatus.expected);
-      expect(carry.expected, ExpectedDifference.carryover);
-      expect(carry.ynabCents, const Money(-3040));
-      expect(carry.actualCents, Money.zero);
 
       final card = _item(
         comparison,

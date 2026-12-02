@@ -384,6 +384,18 @@ final class RenameAccount extends Command {
   final String name;
 }
 
+/// Changes an account's type. Changing to [AccountType.creditCard] gives the
+/// account its Card Payment Category (reusing a dormant one from an earlier
+/// card period); changing away never deletes or detaches one, it stays
+/// dormant. Every card behavior is judged by the account's current type, so
+/// historical card spending recomputes with the change.
+final class SetAccountType extends Command {
+  const SetAccountType({required this.accountId, required this.type});
+
+  final String accountId;
+  final AccountType type;
+}
+
 /// Archives an account whose balance is 0.00. It leaves the active lists
 /// but its transactions, history and balance stay.
 final class ArchiveAccount extends Command {

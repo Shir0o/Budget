@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../flows.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'edit_account_type_screen.dart';
 import 'history_screen.dart';
 import 'new_transaction_screen.dart';
 import 'reconcile_screen.dart';
@@ -77,6 +78,11 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
     );
     if (result is Accepted) setState(() {});
   }
+
+  /// Opens the account type editor, then shows the new numbers.
+  Future<void> _editType() => _openFlow(
+    EditAccountTypeScreen(engine: widget.engine, accountId: widget.accountId),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -163,15 +169,19 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
                     icon: Icon(Icons.more_vert, color: context.palette.muted),
                     onSelected: (action) => action(),
                     itemBuilder: (_) => [
+                      PopupMenuItem(
+                        value: _editType,
+                        child: Text('Account type'),
+                      ),
                       if (archived)
                         PopupMenuItem(
                           value: _unarchive,
-                          child: const Text('Unarchive account'),
+                          child: Text('Unarchive account'),
                         )
                       else
                         PopupMenuItem(
                           value: _archive,
-                          child: const Text('Archive account'),
+                          child: Text('Archive account'),
                         ),
                     ],
                   ),

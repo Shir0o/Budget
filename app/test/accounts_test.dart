@@ -248,4 +248,83 @@ void main() {
     await _tap(tester, find.text('OK'));
     expect(seed.state.account(seed.accountId('Checking'))!.archived, isFalse);
   });
+
+  testWidgets('changes an account type from the register options', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Accounts'));
+    await _tap(tester, find.text('Checking'));
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Account type'));
+
+    // The current type is shown, with all five types to choose from.
+    expect(find.text('Current type: Checking'), findsOneWidget);
+    for (final label in accountTypeLabels.values) {
+      expect(find.text(label), findsWidgets, reason: label);
+    }
+
+    // Saving without a change is refused, and the rejection shows.
+    await _tap(tester, find.text('Save'));
+    expect(find.text('It already has that type.'), findsOneWidget);
+    expect(
+      seed.state.account(seed.accountId('Checking'))!.type,
+      AccountType.checking,
+    );
+
+    // Changing to a credit card carries the recomputes warning, and saving
+    // creates its Card Payment Category.
+    await _tap(tester, find.text('Credit card'));
+    expect(find.textContaining('recomputes the budget math'), findsOneWidget);
+    await _tap(tester, find.text('Save'));
+
+    expect(
+      seed.state.account(seed.accountId('Checking'))!.type,
+      AccountType.creditCard,
+    );
+    expect(
+      seed.state.cardPaymentCategory(seed.accountId('Checking')),
+      isNotNull,
+    );
+  });
+
+  testWidgets('an account removed while the type sheet is open stays safe', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final checkingId = seed.accountId('Checking');
+    // The app over the same engine, so the sheet and the revert see one
+    // budget.
+    await _pump(tester, BudgetApp(engine: seed.engine));
+    await _tap(tester, find.text('Accounts'));
+    await _tap(tester, find.text('Checking'));
+    await tester.tap(find.byTooltip('Account options'));
+    await tester.pumpAndSettle();
+    await _tap(tester, find.text('Account type'));
+    expect(find.text('Current type: Checking'), findsOneWidget);
+
+    // Sync removes the account while the sheet is open: reverting the group
+    // that added it takes it out of the state the sheet reads.
+    final accountGroup = seed.engine.history
+        .entries()
+        .firstWhere((entry) => entry.summary == 'Added account Checking')
+        .groupId;
+    seed.engine.execute(RevertGroup(groupId: accountGroup));
+
+    // The sheet's next rebuild (any interaction) must not crash, and shows
+    // what happened instead of the form.
+    await _tap(tester, find.text('Savings'));
+    expect(find.text('The account is gone. Close and reopen.'), findsOneWidget);
+    expect(find.text('Current type: Checking'), findsNothing);
+    // The safe screen has no Save action.
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Save'))
+          .onPressed,
+      isNull,
+    );
+    expect(seed.state.account(checkingId), isNull);
+  });
 }

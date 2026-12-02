@@ -373,6 +373,25 @@ final writeTools = <WriteTool>[
     build: _renameAccount,
   ),
   WriteTool(
+    name: 'set_account_type',
+    description:
+        'Changes an account’s type: checking, savings, cash, creditCard or '
+        'tracking. The name, transactions and balances stay. Changing '
+        'between creditCard and other types recomputes the budget math: the '
+        'account’s card spending, overspending and Card Payment Category '
+        'follow the new type.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'accountId': {'type': 'string'},
+      'type': {
+        'type': 'string',
+        'enum': ['checking', 'savings', 'cash', 'creditCard', 'tracking'],
+      },
+    },
+    required: ['budgetId', 'accountId', 'type'],
+    build: _setAccountType,
+  ),
+  WriteTool(
     name: 'archive_category',
     description:
         'Archives a Category. Refused while its Available is not 0.00.',
@@ -637,6 +656,19 @@ Command _renameAccount(ToolRequest request, CalendarMonth thisMonth) =>
     RenameAccount(
       accountId: request.requireString('accountId'),
       name: request.requireString('name'),
+    );
+
+Command _setAccountType(ToolRequest request, CalendarMonth thisMonth) =>
+    SetAccountType(
+      accountId: request.requireString('accountId'),
+      type:
+          AccountType.values.asNameMap()[request.requireOneOf('type', const [
+            'checking',
+            'savings',
+            'cash',
+            'creditCard',
+            'tracking',
+          ])]!,
     );
 
 Command _setLineCategory(ToolRequest request, CalendarMonth thisMonth) =>

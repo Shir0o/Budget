@@ -26,7 +26,7 @@ Which MCP tools does the local server expose, what are its write limits, and how
 - **Assignments:** `assign(category, month, amount)`, `move_money(from, to, month, amount)`.
 - **Schedules and targets:** `create_schedule`, `update_schedule`, `set_target`, `clear_target`.
 - **Categories:** `create_category`, `rename_category` (hidden ones too), `rename_category_group`, `archive_category`.
-- **Accounts:** `rename_account` (a full account or card number is refused; a last-4 suffix is fine).
+- **Accounts:** `rename_account` (a full account or card number is refused; a last-4 suffix is fine), and `set_account_type(accountId, type)` with type one of checking, savings, cash, creditCard, tracking. The account keeps its name, transactions and balances. Changing between creditCard and the other types recomputes the budget math, because every card behavior is judged by the account's current type; converting to creditCard creates its Card Payment Category (reusing a dormant one) in the same change, and changing away never deletes or detaches it (ticket 07).
 - **Lines:** `retag_line`, `split_line` and `set_line_category` change a line when the person asks for it in a chat, keeping its Review state (ADR 0003, amended).
 - **Review pre-fill:** `suggest_review(transaction, line, category, business, memo)` **fills in** category and business status, and the transaction's memo, but the line **stays Unreviewed** until you confirm it in the app. This keeps "I check each transaction myself" true.
 - **Revert:** `revert_change(groupId)`, only for groups whose actor is `mcp:*`.

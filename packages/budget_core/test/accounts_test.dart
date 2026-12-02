@@ -3,6 +3,7 @@ import 'package:test/test.dart';
 
 final _nov = CalendarMonth(2026, 11);
 final _dec = CalendarMonth(2026, 12);
+final _jan = CalendarMonth(2027, 1);
 
 List<Event> _accepted(CommandResult result) {
   expect(result, isA<Accepted>());
@@ -189,8 +190,9 @@ void main() {
       );
       expect(state.cashOverspending(budget.groceries, _nov), Money.zero);
 
-      // Next month Groceries carries 0 and Ready to Assign is unchanged.
-      expect(state.carry(budget.groceries, _dec), Money.zero);
+      // Next month Groceries carries −50.00, and Ready to Assign is unchanged.
+      expect(state.carry(budget.groceries, _dec), const Money(-5000));
+      expect(state.available(budget.groceries, _dec), const Money(-5000));
       expect(state.readyToAssign(_dec), const Money(90000));
       expect(state.unfundedDebt(visa, _dec), const Money(5000));
 
@@ -200,19 +202,56 @@ void main() {
       expect(state.readyToAssign(_dec), const Money(85000));
     });
 
-    test('ticket 07 example 2: cash overspending reduces next month', () {
-      final budget = _Budget();
-      budget.assign(budget.dining, 2000);
+    test(
+      'carried card overspending stays credit overspending in later months',
+      () {
+        final budget = _Budget();
+        final visa = budget.account('Visa', AccountType.creditCard, 0);
+        budget.assign(budget.groceries, 10000);
+        budget.spend(visa, budget.groceries, 15000);
 
-      budget.spend(budget.checking, budget.dining, 5000);
-      final state = budget.state;
-      expect(budget.available(budget.dining), const Money(-3000));
-      expect(state.cashOverspending(budget.dining, _nov), const Money(3000));
-      expect(state.creditOverspending(budget.dining, _nov), Money.zero);
-      expect(state.carry(budget.dining, _dec), Money.zero);
-      expect(state.readyToAssign(_nov), const Money(98000));
-      expect(state.readyToAssign(_dec), const Money(95000));
-    });
+        final state = budget.state;
+        expect(budget.available(budget.groceries), const Money(-5000));
+        expect(
+          state.creditOverspending(budget.groceries, _nov),
+          const Money(5000),
+        );
+        expect(state.cashOverspending(budget.groceries, _nov), Money.zero);
+
+        // December has no activity, so it reads past the last month: the
+        // carried −50.00 stays credit overspending instead of turning into
+        // cash overspending.
+        expect(
+          state.creditOverspending(budget.groceries, _dec),
+          const Money(5000),
+        );
+        expect(state.cashOverspending(budget.groceries, _dec), Money.zero);
+
+        // A month after the last recorded month does the same.
+        expect(
+          state.creditOverspending(budget.groceries, _jan),
+          const Money(5000),
+        );
+        expect(state.cashOverspending(budget.groceries, _jan), Money.zero);
+      },
+    );
+
+    test(
+      'ticket 07 example 2: cash overspending carries negative, RTA holds',
+      () {
+        final budget = _Budget();
+        budget.assign(budget.dining, 2000);
+
+        budget.spend(budget.checking, budget.dining, 5000);
+        final state = budget.state;
+        expect(budget.available(budget.dining), const Money(-3000));
+        expect(state.cashOverspending(budget.dining, _nov), const Money(3000));
+        expect(state.creditOverspending(budget.dining, _nov), Money.zero);
+        expect(state.carry(budget.dining, _dec), const Money(-3000));
+        expect(state.readyToAssign(_nov), const Money(98000));
+        expect(state.readyToAssign(_dec), const Money(98000));
+      },
+    );
 
     test(
       'cash spending first, then card spending, splits the overspending',
@@ -230,7 +269,7 @@ void main() {
           state.creditOverspending(budget.dining, _nov),
           const Money(1000),
         );
-        expect(state.readyToAssign(_dec), const Money(95000));
+        expect(state.readyToAssign(_dec), const Money(98000));
         expect(state.unfundedDebt(visa, _nov), const Money(1000));
       },
     );
@@ -579,6 +618,234 @@ void main() {
         ),
         Rejection.accountArchived,
       );
+    });
+  });
+
+  group('SetAccountType', () {
+    test('savings to creditCard creates the payment category and recomputes '
+        'card math', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+      budget.assign(budget.groceries, 10000);
+      // Card math is off while it isn't a card: the whole spend is cash
+      // overspending, unfunded card debt is zero.
+      budget.spend(savings, budget.groceries, 15000, day: 6);
+      var state = budget.state;
+      expect(budget.available(budget.groceries), const Money(-5000));
+      expect(state.cashOverspending(budget.groceries, _nov), const Money(5000));
+      expect(state.creditOverspending(budget.groceries, _nov), Money.zero);
+      expect(state.unfundedDebt(savings, _nov), Money.zero);
+
+      final events = _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+
+      // One group: the type Event and the new Card Payment Category.
+      expect(events.map((e) => e.groupId).toSet(), hasLength(1));
+      expect(events.map((e) => e.type), contains(EventType.accountTypeSet));
+      expect(events.map((e) => e.type), contains(EventType.categoryCreated));
+      state = budget.state;
+      final account = state.account(savings)!;
+      expect(account.type, AccountType.creditCard);
+      // Name and archive state are preserved.
+      expect(account.name, 'Savings');
+      expect(account.archived, isFalse);
+
+      // The historical card spending now moves to the payment category.
+      final payment = state.cardPaymentCategory(savings)!;
+      expect(payment.name, 'Savings Payment');
+      expect(payment.cardAccountId, savings);
+      expect(budget.available(payment.id), const Money(10000));
+      expect(
+        state.creditOverspending(budget.groceries, _nov),
+        const Money(5000),
+      );
+      expect(state.cashOverspending(budget.groceries, _nov), Money.zero);
+      expect(state.unfundedDebt(savings, _nov), const Money(5000));
+      // Ready to Assign is untouched by the change.
+      expect(state.readyToAssign(_nov), const Money(90000));
+    });
+
+    test('changing away leaves the payment category dormant, and back '
+        'reuses it', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+      budget.assign(budget.groceries, 10000);
+      budget.spend(savings, budget.groceries, 6000);
+
+      _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      var state = budget.state;
+      final payment = state.cardPaymentCategory(savings)!.id;
+      expect(budget.available(payment), const Money(6000));
+      expect(state.unfundedDebt(savings, _nov), Money.zero);
+
+      _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.checking),
+        ),
+      );
+      state = budget.state;
+      // The category stays, dormant: no card behavior while it isn't a card.
+      expect(state.cardPaymentCategory(savings), isNull);
+      expect(state.category(payment)!.cardAccountId, savings);
+      expect(state.unfundedDebt(savings, _nov), Money.zero);
+      expect(state.creditOverspending(budget.groceries, _nov), Money.zero);
+      expect(state.cashOverspending(budget.groceries, _nov), Money.zero);
+      // Changing back reuses it instead of making another.
+      _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      state = budget.state;
+      expect(state.cardPaymentCategory(savings)!.id, payment);
+      expect(budget.available(payment), const Money(6000));
+    });
+
+    test('redoing a reverted conversion never revives the old payment '
+        'category', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+
+      // Convert: C1 comes to life, then the revert deletes it.
+      final first = _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      var state = budget.state;
+      final ghost = state.cardPaymentCategory(savings)!.id;
+      final revert = _accepted(
+        budget.engine.execute(RevertGroup(groupId: first.first.groupId)),
+      );
+      state = budget.state;
+      expect(state.category(ghost), isNull);
+
+      // Converting again makes C2, which takes the mapping and an
+      // Assignment of its own.
+      _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      state = budget.state;
+      final payment = state.cardPaymentCategory(savings)!.id;
+      expect(payment, isNot(ghost));
+      budget.assign(payment, 4000);
+      expect(budget.available(payment), const Money(4000));
+
+      // Redoing the first group must not move C1 back over it: one live
+      // Card Payment Category per account, still C2.
+      _accepted(
+        budget.engine.execute(RevertGroup(groupId: revert.first.groupId)),
+      );
+      state = budget.state;
+      final cards = state.categories
+          .where((category) => category.cardAccountId == savings)
+          .map((category) => category.id)
+          .toSet();
+      expect(cards, {payment});
+      expect(state.category(ghost), isNull);
+      expect(state.cardPaymentCategory(savings)!.id, payment);
+      expect(state.hasCardPaymentCategory(savings), isTrue);
+      // C2 keeps its Assignment and Available.
+      expect(state.assigned(payment, _nov), const Money(4000));
+      expect(budget.available(payment), const Money(4000));
+      expect(state.unfundedDebt(savings, _nov), Money.zero);
+      expect(state.readyToAssign(_nov), const Money(96000));
+    });
+
+    test('rejects the same type and an unknown account', () {
+      final budget = _Budget();
+      final engine = budget.engine;
+
+      expect(
+        _rejected(
+          engine.execute(
+            SetAccountType(
+              accountId: budget.checking,
+              type: AccountType.checking,
+            ),
+          ),
+        ),
+        Rejection.noChange,
+      );
+      expect(
+        _rejected(
+          engine.execute(
+            SetAccountType(accountId: 'missing', type: AccountType.cash),
+          ),
+        ),
+        Rejection.unknownAccount,
+      );
+    });
+
+    test('reverting the change brings the type back', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+      final events = _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+
+      _accepted(
+        budget.engine.execute(RevertGroup(groupId: events.first.groupId)),
+      );
+
+      final state = budget.state;
+      expect(state.account(savings)!.type, AccountType.savings);
+      // The payment category created in the group is undone with it.
+      expect(state.cardPaymentCategory(savings), isNull);
+    });
+
+    test('reverting the conversion, then converting back, makes a fresh live '
+        'payment category', () {
+      final budget = _Budget();
+      final savings = budget.account('Savings', AccountType.savings, 0);
+      budget.assign(budget.groceries, 10000);
+      budget.spend(savings, budget.groceries, 6000);
+
+      final events = _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      var state = budget.state;
+      final ghost = state.cardPaymentCategory(savings)!.id;
+      expect(budget.available(ghost), const Money(6000));
+
+      // The revert deletes the payment category with the group.
+      _accepted(
+        budget.engine.execute(RevertGroup(groupId: events.first.groupId)),
+      );
+      state = budget.state;
+      expect(state.account(savings)!.type, AccountType.savings);
+      expect(state.category(ghost), isNull);
+      expect(state.cardPaymentCategory(savings), isNull);
+
+      // Back to a card: the deleted category can't be reused, so a live
+      // one takes its place and the card math is whole again.
+      _accepted(
+        budget.engine.execute(
+          SetAccountType(accountId: savings, type: AccountType.creditCard),
+        ),
+      );
+      state = budget.state;
+      final payment = state.cardPaymentCategory(savings);
+      expect(payment, isNotNull);
+      expect(payment!.id, isNot(ghost));
+      expect(state.category(payment.id), isNotNull);
+      expect(state.hasCardPaymentCategory(savings), isTrue);
+      expect(budget.available(payment.id), const Money(6000));
+      expect(state.unfundedDebt(savings, _nov), Money.zero);
+      expect(state.readyToAssign(_nov), const Money(90000));
     });
   });
 }

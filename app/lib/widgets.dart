@@ -45,6 +45,16 @@ CivilDate today() => CivilDate.fromDateTime(DateTime.now());
 
 CalendarMonth thisMonth() => CalendarMonth.of(today());
 
+/// The five account types as the app shows them (ticket 07), shared by Add
+/// account, the import comparison and the account type editor.
+const accountTypeLabels = <AccountType, String>{
+  AccountType.checking: 'Checking',
+  AccountType.savings: 'Savings',
+  AccountType.cash: 'Cash',
+  AccountType.creditCard: 'Credit card',
+  AccountType.tracking: 'Tracking',
+};
+
 /// A Category's Available as a pill: teal above zero, grey at zero and
 /// orange when overspent.
 class AvailablePill extends StatelessWidget {

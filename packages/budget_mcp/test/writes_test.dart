@@ -240,6 +240,7 @@ Map<String, Map<String, Object?>> _examples(_Seed seed) => {
   'rename_category': {'categoryId': seed.dining, 'name': 'Restaurants'},
   'rename_category_group': {'groupId': seed.group, 'name': 'Day to day'},
   'rename_account': {'accountId': seed.checking, 'name': 'Everyday'},
+  'set_account_type': {'accountId': seed.checking, 'type': 'savings'},
   'archive_category': {'categoryId': seed.unused},
   'suggest_review': {
     'transactionId': seed.unreviewed,
@@ -724,6 +725,105 @@ void main() {
       expect(result.isError, isTrue);
     });
 
+    test('set_account_type changes the type and its card math', () async {
+      final seed = _Seed();
+      final result = await _call(seed, 'set_account_type', {
+        'accountId': seed.checking,
+        'type': 'creditCard',
+      });
+      expect(result.isError, isFalse, reason: result.text);
+      final account = seed.state.account(seed.checking)!;
+      expect(account.type, AccountType.creditCard);
+      // The name, transactions and balances stay.
+      expect(account.name, 'Checking');
+      expect(seed.state.balance(seed.checking).cents, 413286);
+      // The Card Payment Category was created in the same change, and Change
+      // History reads the group.
+      expect(
+        seed.state.cardPaymentCategory(seed.checking)!.name,
+        'Checking Payment',
+      );
+      final paymentId = seed.state.cardPaymentCategory(seed.checking)!.id;
+      // Change History reads the group; the payment category's events ride
+      // along in it.
+      expect(
+        result.content['summary'],
+        'Changed the type of Checking and 2 more changes',
+      );
+
+      // The type list is closed.
+      final bad = await _call(seed, 'set_account_type', {
+        'accountId': seed.checking,
+        'type': 'loan',
+      });
+      expect(bad.isError, isTrue);
+      expect(bad.content['error'], contains('must be one of'));
+
+      final same = await _call(seed, 'set_account_type', {
+        'accountId': seed.checking,
+        'type': 'creditCard',
+      });
+      expect(same.isError, isTrue);
+
+      final unknown = await _call(seed, 'set_account_type', {
+        'accountId': 'nope',
+        'type': 'cash',
+      });
+      expect(unknown.isError, isTrue);
+
+      // The change is one revertable group, like every MCP write.
+      final undone = await _call(seed, 'revert_change', {
+        'groupId': result.content['groupId'],
+      });
+      expect(undone.isError, isFalse, reason: undone.text);
+      expect(seed.state.account(seed.checking)!.type, AccountType.checking);
+
+      // Reverting deleted the payment category, so converting back makes a
+      // fresh live one instead of reusing the ghost id.
+      final again = await _call(seed, 'set_account_type', {
+        'accountId': seed.checking,
+        'type': 'creditCard',
+      });
+      expect(again.isError, isFalse, reason: again.text);
+      final payment = seed.state.cardPaymentCategory(seed.checking);
+      expect(payment, isNotNull);
+      expect(payment!.id, isNot(paymentId));
+      expect(seed.state.category(payment.id), isNotNull);
+
+      // The new category takes money, then the person redoes the reverted
+      // change: the ghost payment category stays deleted and this one stays
+      // the one mapped payment category (the core fix the redo path needs).
+      final funded = await _call(seed, 'assign', {
+        'categoryId': payment.id,
+        'month': '2026-11',
+        'amountCents': 4000,
+      });
+      expect(funded.isError, isFalse, reason: funded.text);
+
+      final person = BudgetEngine(
+        log: seed.log,
+        deviceId: 'test-device',
+        actor: Actor.userAndroid,
+      );
+      final redo = person.execute(
+        RevertGroup(groupId: undone.content['groupId'] as String),
+      );
+      expect(redo, isA<Accepted>(), reason: redo.toString());
+      final state = seed.state;
+      expect(
+        state.categories
+            .where((category) => category.cardAccountId == seed.checking)
+            .map((category) => category.id),
+        [payment.id],
+      );
+      expect(state.category(paymentId), isNull);
+      expect(state.cardPaymentCategory(seed.checking)!.id, payment.id);
+      expect(state.assigned(payment.id, CalendarMonth(2026, 11)).cents, 4000);
+      // The seed's −48.20 uncategorized spend rode into the payment
+      // category with the conversion, so Available holds it plus the 40.00.
+      expect(state.available(payment.id, CalendarMonth(2026, 11)).cents, 8820);
+    });
+
     test('revert_change undoes an MCP group only', () async {
       final seed = _Seed();
       final created = await _call(seed, 'create_category', {
@@ -849,6 +949,7 @@ void main() {
           'clear_target',
           'create_category',
           'rename_category',
+          'set_account_type',
           'archive_category',
           'suggest_review',
           'retag_line',
