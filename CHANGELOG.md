@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.16.1](https://github.com/Shir0o/Budget/compare/v1.16.0...v1.16.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ui:** pad bottom nav labels to prevent small-screen collision ([#79](https://github.com/Shir0o/Budget/issues/79)) ([9e90ab6](https://github.com/Shir0o/Budget/commit/9e90ab6225ec1bcf11ba19ad6d5a5ec45a7b8835))
+
 ## [1.16.0](https://github.com/Shir0o/Budget/compare/v1.15.0...v1.16.0) (2026-12-02)
 
 
