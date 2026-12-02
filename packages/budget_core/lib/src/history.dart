@@ -783,6 +783,15 @@ final class ChangeHistory {
             note: _note(record, splitField),
           );
         }
+        if (fields.containsKey('accountType')) {
+          return _Described('Changed the type of $label', [
+            HistoryChange(
+              'Account type',
+              before: _show('accountType', a.before['accountType']),
+              after: _show('accountType', fields['accountType']),
+            ),
+          ]);
+        }
         final names = [for (final field in fields.keys) field];
         return _Described(
           names.length == 1
@@ -1026,6 +1035,14 @@ final class ChangeHistory {
     return switch (field) {
       'payee' || 'memo' => (value as String).isEmpty ? 'empty' : '“$value”',
       'date' || 'nextDue' => _date(value as String),
+      'accountType' => switch (value) {
+        'checking' => 'Checking',
+        'savings' => 'Savings',
+        'cash' => 'Cash',
+        'creditCard' => 'Credit card',
+        'tracking' => 'Tracking',
+        _ => '$value',
+      },
       'amountCents' => _signed(value as int),
       'category' => _categoryName(value),
       'accountId' =>
@@ -1167,6 +1184,7 @@ String _more(int count, String noun) =>
 String _fieldName(String field) => switch (field) {
   splitField => 'Amount and lines',
   'amountCents' => 'Amount',
+  'accountType' => 'Account type',
   'nextDue' => 'Next due',
   'accountId' => 'Account',
   'bankId' => 'Bank link',

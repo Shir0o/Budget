@@ -14,12 +14,10 @@ What are the exact formulas for category balances, Ready to Assign, overspending
 
 - **Activity(c, m):** the sum of transaction lines in category c dated in month m, including pending ones.
 - **Available(c, m) = Carry(c, m) + Assigned(c, m) + Activity(c, m)**
-- **Carry(c, m):**
-  - If Available(c, m−1) ≥ 0: Carry = Available(c, m−1). Money rolls over forever.
-  - If Available(c, m−1) < 0: Carry = 0. The negative amount is handled as overspending (below).
-- **Cash overspending(c, m):** the part of a negative Available caused by spending from budget (non-card) accounts. It is **subtracted from Ready to Assign in month m+1**.
-- **Credit overspending(c, m):** the part of a negative Available caused by card spending that was not funded. It is **not** subtracted from Ready to Assign. It stays as unfunded card debt (the card's balance is larger than its Card Payment Category).
-- **Ready to Assign(m) (a single global number):** all income lines (lines categorized to Ready to Assign, in budget accounts) dated in or before month m + cash advances dated in or before m − all Assignments in every month, including future months − all cash overspending from months already closed − uncategorized outflows dated in or before m (ticket 09). It can go negative; the UI then shows "over-assigned" and automation stops assigning.
+- **Carry(c, m) = Available(c, m−1), signed.** Every balance rolls over, positive or negative: money saved carries forever, and an overspent category carries its negative balance in the category itself (amended: a negative Available is no longer clamped to 0 and no longer reduces Ready to Assign).
+- **Cash overspending(c, m):** the part of a negative Available caused by spending from budget (non-card) accounts. It rolls into month m+1 as part of the negative Available; Ready to Assign is not reduced.
+- **Credit overspending(c, m):** the part of a negative Available caused by card spending that was not funded. It also rolls over, and it shows as unfunded card debt (the card's balance is larger than its Card Payment Category).
+- **Ready to Assign(m) (a single global number):** all income lines (lines categorized to Ready to Assign, in budget accounts) dated in or before month m + cash advances dated in or before m − all Assignments in every month, including future months − uncategorized outflows dated in or before m (ticket 09). It can go negative; the UI then shows "over-assigned" and automation stops assigning. Overspending never touches it.
 - **Future months:** you may assign ahead. Future assignments reduce Ready to Assign immediately.
 - **Transactions that count:** every entered transaction counts on its date, including pending ones. Scheduled (not yet happened) transactions never count; they only drive targets and forecasts.
 
@@ -35,14 +33,17 @@ What are the exact formulas for category balances, Ready to Assign, overspending
 
 One per credit card account, created automatically. When a card transaction line in category c is spent with Available(c) ≥ that amount, the same amount moves from c into the card's Card Payment Category. Inflows and refunds move it back.
 
+Every card behavior (the ledger's payment lookup, cardPaymentCategory, unfundedDebt, cash advances) is judged by the account's **current** type. Changing an account's type with SetAccountType recomputes history against the new type at once: a checking account corrected to creditCard starts behaving as a card (and gets its Card Payment Category, or reuses the dormant one from an earlier card period), and a card corrected back to checking stops. A Card Payment Category is never deleted or detached by a type change; it stays dormant until the account is a card again.
+
 ### Worked examples
 
 1. **Rollover.** Groceries: October Available $40. November Assigned $300, Activity −$280. November Available = 40 + 300 − 280 = **$60**, and it carries into December.
-2. **Cash overspending.** Dining: November Available $20, debit spend $50, so Available = **−$30**. December: Dining Carry = 0, and Ready to Assign drops by **$30** on Dec 1.
+2. **Cash overspending (amended).** Dining: November Available $20, debit spend $50, so Available = **−$30**. December: Dining carries the **−$30** and spends on top of it, and Ready to Assign is unchanged.
 3. **Card spending, fully funded.** Groceries Available $100. Spend $60 on Visa. Groceries becomes $40, and Visa Payment goes **+$60**. Paying $60 from checking to Visa is a transfer that brings Visa Payment to **$0**.
-4. **Credit overspending.** Groceries Available $100. Spend $150 on Visa. Visa Payment +$100, and Groceries = **−$50** (credit overspending). Next month Groceries Carry = 0, Ready to Assign is unchanged, and Visa shows **$50 of unfunded debt** until you assign $50 to Visa Payment.
+4. **Credit overspending (amended).** Groceries Available $100. Spend $150 on Visa. Visa Payment +$100, and Groceries = **−$50** (credit overspending). Next month Groceries carries **−$50**, Ready to Assign is unchanged, and Visa shows **$50 of unfunded debt** until you assign $50 to Visa Payment.
 5. **Card refund.** A $20 Groceries refund on Visa: Groceries +$20 and Visa Payment −$20.
 6. **Existing card debt** (at account creation or import): Visa Payment starts at $0, and the whole balance shows as unfunded debt.
 7. **Split.** A $120 Target purchase split into $80 Groceries and $40 Household applies each line's rules on its own (card moves happen per line).
-8. **Archiving a category that has a balance:** you must first move its Available to another category or back to Ready to Assign. Archiving with a non-zero balance is blocked.
+8. **Archiving a category that has a balance (amended):** you must first move its Available to another category or back to Ready to Assign. Archiving with a non-zero balance is blocked, and a negative Available that has rolled over blocks it too until it is covered.
 9. **Income.** A $3,000 paycheck categorized to Ready to Assign: Ready to Assign +$3,000. Income can never be categorized directly into a spending category; refunds can.
+10. **Account type correction.** Savings was really a credit card: SetAccountType(savings → creditCard) creates its Card Payment Category in one group, and last month's $150 card spend from it re-appears as $100 funded in the payment category plus $50 of credit overspending. Changing it back leaves the payment category dormant and the spend is cash overspending again.

@@ -151,6 +151,13 @@ final Map<String, EventSpec> eventSpecs = {
       SetsFields(EntityRef.account(_id(p, 'accountId')), {'name': p['name']}),
     ],
   ),
+  EventType.accountTypeSet: EventSpec(
+    (p) => [
+      SetsFields(EntityRef.account(_id(p, 'accountId')), {
+        'accountType': p['accountType'],
+      }),
+    ],
+  ),
   EventType.accountArchived: _lifecycle(
     EntityKind.account,
     'accountId',
@@ -476,6 +483,12 @@ List<PlannedEvent>? writeFields(EntityRef entity, Map<String, Object?> fields) {
         events.add((
           account ? EventType.accountRenamed : EventType.categoryGroupRenamed,
           {key: entity.id, 'name': name},
+        ));
+      }
+      if (account && rest.containsKey('accountType')) {
+        events.add((
+          EventType.accountTypeSet,
+          {key: entity.id, 'accountType': rest.remove('accountType')},
         ));
       }
       if (account && rest.containsKey(archivedField)) {

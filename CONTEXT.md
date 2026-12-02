@@ -22,7 +22,7 @@ Money moved from Ready to Assign into a category for a specific month.
 _Avoid_: Budgeted amount, allocation
 
 **Overspending**:
-A category whose balance goes negative from cash-account spending. It is taken out of the next month's Ready to Assign.
+A category whose balance goes negative. The negative balance rolls into the next month's balance, in the category itself; Ready to Assign is not reduced.
 
 **Card Payment Category**:
 A category tied to one credit card account. When you spend on the card, that amount moves from the spending category into this category so the debt stays funded.
@@ -31,7 +31,7 @@ _Avoid_: CC payment envelope
 ### Accounts and transactions
 
 **Account**:
-A place money lives, such as checking, savings, or a credit card. Full bank account and card numbers are never stored.
+A place money lives, such as checking, savings, or a credit card. Full bank account and card numbers are never stored. Its type can be changed later; changing to or from a credit card recomputes the budget math.
 
 **Transaction**:
 A dated money movement in one account, assigned to a category (or to Ready to Assign, for income).

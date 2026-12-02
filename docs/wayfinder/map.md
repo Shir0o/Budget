@@ -21,7 +21,7 @@ A complete business-logic spec for a private, local-first, zero-based envelope b
 - [SimpleFIN Bridge behavior](tickets/03-simplefin-behavior.md): setup token → access URL; ≤ 24 requests/day; ≤ 90-day window; pending charges can get new ids when they post.
 - [Schedule C business tags and deduction rules](tickets/04-schedule-c-business-tags.md): 19 preset tags mapped to Schedule C lines; meals 50%, gifts $25 per recipient, business-use %.
 - [Event log structure and merge rules](tickets/06-event-log-and-merge.md): HLC-ordered, attributed events; field-level last writer wins; assignments as deltas; delete beats a concurrent edit.
-- [Budget math: rollover, overspending, credit cards](tickets/07-budget-math.md): YNAB-style rollover; cash overspending hits next month's Ready to Assign; credit overspending becomes unfunded debt.
+- [Budget math: rollover, overspending, credit cards](tickets/07-budget-math.md): YNAB-style rollover, signed: every category balance, negative or positive, rolls into the next month and Ready to Assign is untouched; credit overspending shows as unfunded debt; an account's type can be changed later and its card behavior follows the current type.
 - [Targets, automation, and predicted expenses](tickets/08-targets-and-automation.md): four target kinds; off/suggest/auto per category; priority fill; 12-month forecast; recurring-charge suggestions.
 - [Transactions, Review, and Business Tags](tickets/09-transactions-review-business-tags.md): every line needs a category + Personal/Business from a person; yearly deductible report with CSV.
 - [Bank sync and transaction matching](tickets/10-bank-sync-matching.md): one device holds the token; ≤ 20 fetches/day; id → pending-posted → manual-match order; changed amounts go back to Review.

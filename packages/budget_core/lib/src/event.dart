@@ -81,6 +81,14 @@ abstract final class EventType {
   /// balances stay.
   static const accountRenamed = 'AccountRenamed';
 
+  /// `{accountId, accountType}`. An account's new type (ticket 07); its
+  /// name, archived state, transactions and balances stay. Changing to
+  /// creditCard goes with the [EventType.categoryCreated] that makes its
+  /// Card Payment Category in the same group, and every card behavior is
+  /// judged by the account's current type, so historical card spending
+  /// recomputes with the change.
+  static const accountTypeSet = 'AccountTypeSet';
+
   /// `{accountId}`. An account at a 0.00 balance is hidden from the active
   /// lists; its transactions and history stay.
   static const accountArchived = 'AccountArchived';

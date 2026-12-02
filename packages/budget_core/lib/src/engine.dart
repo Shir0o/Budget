@@ -415,6 +415,24 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
         }),
       ]);
 
+    case SetAccountType(:final accountId, :final type):
+      final account = state.account(accountId);
+      if (account == null) return const Rejected(Rejection.unknownAccount);
+      if (account.type == type) return const Rejected(Rejection.noChange);
+      return Accepted([
+        stamp.event(EventType.accountTypeSet, {
+          'accountId': accountId,
+          'accountType': type.name,
+        }),
+        // Converting to creditCard gets its Card Payment Category, reusing
+        // the dormant one when the account has been a card before. Changing
+        // away never deletes or detaches one; it stays for a later
+        // conversion back.
+        if (type == AccountType.creditCard &&
+            !state.hasCardPaymentCategory(accountId))
+          ..._cardPaymentCategory(state, stamp, accountId, account.name),
+      ]);
+
     case ArchiveAccount(:final accountId):
       final account = state.account(accountId);
       if (account == null) return const Rejected(Rejection.unknownAccount);

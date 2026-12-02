@@ -158,8 +158,10 @@ void main() {
       expect(state.available(groceries, _dec), const Money(6000));
     });
 
-    test('cash overspending comes out of next month\'s Ready to Assign', () {
-      // Ticket 07, worked example 2.
+    test('cash overspending keeps its negative balance and Ready to Assign '
+        'is unchanged', () {
+      // Ticket 07, worked example 2, as amended: the negative Available rolls
+      // into next month in the Category itself.
       final budget = _Budget();
       final dining = budget.category('Dining out');
       budget.assign(dining, _nov, 2000);
@@ -167,10 +169,11 @@ void main() {
       final state = budget.state;
 
       expect(state.available(dining, _nov), const Money(-3000));
-      expect(state.carry(dining, _dec), Money.zero);
-      expect(state.available(dining, _dec), Money.zero);
+      expect(state.carry(dining, _dec), const Money(-3000));
+      expect(state.available(dining, _dec), const Money(-3000));
+      expect(state.cashOverspending(dining, _nov), const Money(3000));
       expect(state.readyToAssign(_nov), const Money(500000 - 2000));
-      expect(state.readyToAssign(_dec), const Money(500000 - 2000 - 3000));
+      expect(state.readyToAssign(_dec), const Money(500000 - 2000));
     });
 
     test('is zero before a Category has any money', () {
@@ -421,13 +424,17 @@ void main() {
       );
     });
 
-    test('is allowed after last month\'s overspending was taken from '
-        'Ready to Assign', () {
+    test('is blocked until the carried negative balance is covered', () {
       final budget = _Budget();
       final dining = budget.category('Dining out');
       budget.spend(dining, CivilDate(2026, 11, 20), 5000);
 
       expect(archive(budget, dining, _nov), Rejection.categoryHasBalance);
+      // The negative Available rolls into December, so December is blocked
+      // too until the money is covered.
+      expect(archive(budget, dining, _dec), Rejection.categoryHasBalance);
+
+      budget.assign(dining, _dec, 5000);
       expect(archive(budget, dining, _dec), isNull);
     });
   });

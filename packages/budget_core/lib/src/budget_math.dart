@@ -74,7 +74,13 @@ final class _Ledger {
       for (; next < transactions.length; next++) {
         final t = transactions[next];
         if (CalendarMonth.of(t.date) != month) break;
-        final payment = state._cardPayment[t.accountId];
+        // Card behavior follows the account's current type: a checking
+        // account corrected to creditCard makes its historical spending card
+        // spending again, and a card corrected back to checking stops.
+        final payment =
+            state.account(t.accountId)?.type == AccountType.creditCard
+            ? state._cardPayment[t.accountId]
+            : null;
         for (final line in t.lines) {
           final category = line.category;
           if (category == readyToAssignCategory) continue;
@@ -134,8 +140,9 @@ final class _Ledger {
   /// The last month each Category had any Activity.
   final lastActive = <String, CalendarMonth>{};
 
-  static Money _carry(Money? available) =>
-      available == null || available.isNegative ? Money.zero : available;
+  /// Last month's Available, signed: a negative one carries too, and stays
+  /// in the Category instead of touching Ready to Assign (ticket 07).
+  static Money _carry(Money? available) => available ?? Money.zero;
 
   /// Null before the first month. After the last, Available rolls over.
   _CategoryMonth? at(String categoryId, CalendarMonth month) {
@@ -146,16 +153,5 @@ final class _Ledger {
       activity: Money.zero,
       available: _carry(byMonth[_last!]!.available),
     );
-  }
-
-  /// Every Category's cash overspending in the months before [month].
-  Money cashOverspentBefore(CalendarMonth month) {
-    var total = Money.zero;
-    for (final byMonth in _months.values) {
-      for (final MapEntry(key: m, value: figures) in byMonth.entries) {
-        if (m.compareTo(month) < 0) total += figures.cashOverspent;
-      }
-    }
-    return total;
   }
 }
