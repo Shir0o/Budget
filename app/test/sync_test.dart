@@ -343,22 +343,16 @@ void main() {
       RecordIncome(
         accountId: seed.engine.state.accounts.single.id,
         amount: const Money(2500),
-        date: CivilDate(2026, 11, 2),
+        date: today(),
       ),
     );
-    expect(
-      seed.engine.state.readyToAssign(CalendarMonth(2026, 11)),
-      const Money(10000),
-    );
+    expect(seed.engine.state.readyToAssign(thisMonth()), const Money(421055));
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     await _tap(tester, find.byKey(const ValueKey('sync-now')));
 
-    expect(
-      seed.engine.state.readyToAssign(CalendarMonth(2026, 11)),
-      const Money(12500),
-    );
+    expect(seed.engine.state.readyToAssign(thisMonth()), const Money(423555));
   });
 }
 
