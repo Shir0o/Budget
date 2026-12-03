@@ -81,11 +81,17 @@ class _DesktopShellState extends State<DesktopShell>
     WidgetsBinding.instance.addObserver(this);
   }
 
-  /// Coming back to the app syncs when the last sync is a while ago, so the
-  /// cloud MCP server's queued edits apply without a trip to Settings.
+  /// Coming back to the app reloads any external local writes (such as
+  /// `budget-mcp`) and syncs when the last sync is a while ago, so queued edits
+  /// apply without a trip to Settings.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _syncIfDue();
+    if (state == AppLifecycleState.resumed) {
+      if (_library?.current.reloadFromLog() ?? false) {
+        _followEngine();
+      }
+      _syncIfDue();
+    }
   }
 
   Future<void> _syncIfDue() async {

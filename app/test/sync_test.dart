@@ -316,6 +316,50 @@ void main() {
     expect(progress, findsNothing);
     expect(find.byKey(const ValueKey('sync-now')), findsOneWidget);
   });
+
+  testWidgets('sync reloads external local EventLog writes before syncing', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final drive = InMemoryDrive();
+    final services = AppServices(
+      keys: InMemoryBudgetKeyStore(),
+      prefs: InMemoryDevicePrefs(),
+      saver: InMemoryFileSaver(),
+      authenticator: FakeAuthenticator(),
+      drive: drive,
+    );
+    await tester.pumpWidget(BudgetApp(engine: seed.engine, services: services));
+    await _openSync(tester);
+    await _tap(tester, find.byKey(const ValueKey('turn-on-sync')));
+
+    // Another process (such as local budget-mcp) writes to the same log.
+    final mcp = BudgetEngine(
+      log: seed.log,
+      deviceId: seed.engine.deviceId,
+      actor: const Actor.fromValue('mcp:audit'),
+    );
+    mcp.execute(
+      RecordIncome(
+        accountId: seed.engine.state.accounts.single.id,
+        amount: const Money(2500),
+        date: CivilDate(2026, 11, 2),
+      ),
+    );
+    expect(
+      seed.engine.state.readyToAssign(CalendarMonth(2026, 11)),
+      const Money(10000),
+    );
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await _tap(tester, find.byKey(const ValueKey('sync-now')));
+
+    expect(
+      seed.engine.state.readyToAssign(CalendarMonth(2026, 11)),
+      const Money(12500),
+    );
+  });
 }
 
 /// A Drive that can hold every read until [release], so a test can look at
