@@ -459,11 +459,11 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       if (_checkActive(state, categoryId) case final rejected?) return rejected;
       final delta = amount - state.assigned(categoryId, month);
       if (delta == Money.zero) return const Rejected(Rejection.noChange);
-      // Moving money out of an envelope cannot make it negative. Spending can
+      // Moving money out of a Category cannot make it negative. Spending can
       // still overspend a Category, but an Assignment must leave Available at
-      // or above zero; a savings envelope has no floor below zero.
+      // or above zero; a savings Category has no floor below zero.
       if (delta.isNegative &&
-          (state.available(categoryId, month) + delta).isNegative) {
+          _wouldMakeLaterAvailableNegative(state, categoryId, month, delta)) {
         return const Rejected(Rejection.insufficientAvailable);
       }
       return Accepted([_assignment(stamp, categoryId, month, delta)]);
@@ -489,7 +489,12 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       if (!amount.isPositive) {
         return const Rejected(Rejection.amountMustBePositive);
       }
-      if (state.available(fromCategoryId, month).compareTo(amount) < 0) {
+      if (_wouldMakeLaterAvailableNegative(
+        state,
+        fromCategoryId,
+        month,
+        -amount,
+      )) {
         return const Rejected(Rejection.insufficientAvailable);
       }
       return Accepted([
@@ -677,6 +682,30 @@ Rejected? _checkAccount(BudgetState state, String accountId) {
   if (account == null) return const Rejected(Rejection.unknownAccount);
   if (account.archived) return const Rejected(Rejection.accountArchived);
   return null;
+}
+
+/// Whether [delta] would take [categoryId] below zero in [month] or any later
+/// month that inherits the change through carry-forward.
+bool _wouldMakeLaterAvailableNegative(
+  BudgetState state,
+  String categoryId,
+  CalendarMonth month,
+  Money delta,
+) {
+  if (!delta.isNegative) return false;
+  var latest = state.lastActiveMonth(categoryId);
+  for (final assigned in state.assignmentMonths) {
+    if (latest == null || assigned.compareTo(latest) > 0) latest = assigned;
+  }
+  if (latest == null || latest.compareTo(month) < 0) latest = month;
+  var checking = month;
+  while (checking.compareTo(latest) <= 0) {
+    if ((state.available(categoryId, checking) + delta).isNegative) {
+      return true;
+    }
+    checking = checking.next;
+  }
+  return false;
 }
 
 Event _assignment(
