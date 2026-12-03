@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.18.0](https://github.com/Shir0o/Budget/compare/v1.17.1...v1.18.0) (2026-12-03)
+
+
+### Features
+
+* reload event log on app resume and sync ([#87](https://github.com/Shir0o/Budget/issues/87)) ([bc0e933](https://github.com/Shir0o/Budget/commit/bc0e93357062914103f65c2ee65503387f267f54))
+
+
+### Bug Fixes
+
+* reduce card overfunding, clarify assign-all, filter unreviewed ([#85](https://github.com/Shir0o/Budget/issues/85)) ([f5c7f40](https://github.com/Shir0o/Budget/commit/f5c7f4052a2ab84beb0cc3fc99e0ab45266a2af8))
+
 ## [1.17.1](https://github.com/Shir0o/Budget/compare/v1.17.0...v1.17.1) (2026-12-03)
 
 
