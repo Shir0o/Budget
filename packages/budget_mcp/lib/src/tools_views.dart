@@ -456,6 +456,12 @@ final class McpViewReads {
     final toMonth = to == null ? null : CalendarMonth.of(to).toIso();
     final counts = (index['months'] as Map).cast<String, Object?>();
     final lists = index['lists'] as Map;
+    final onBudgetById = <String, bool>{
+      for (final account
+          in (index['accounts'] as Map)['accounts'] as List? ?? const [])
+        if (account is Map && account['id'] is String)
+          account['id'] as String: account['onBudget'] as bool? ?? true,
+    };
     final months = [
       for (final month in counts.keys)
         if ((fromMonth == null || month.compareTo(fromMonth) >= 0) &&
@@ -483,7 +489,11 @@ final class McpViewReads {
         return false;
       }
       if (reviewed != null &&
-          reviewed != lines.every((line) => line['reviewed'] == true)) {
+          (reviewed
+              ? !lines.every((line) => line['reviewed'] == true)
+              : t['transferAccountId'] != null ||
+                    !(onBudgetById[t['accountId']] ?? true) ||
+                    lines.every((line) => line['reviewed'] == true))) {
         return false;
       }
       return true;

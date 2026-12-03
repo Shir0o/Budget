@@ -233,7 +233,8 @@ final class BudgetTools {
         'reviewed': {
           'type': 'boolean',
           'description':
-              'true: every line Reviewed. false: any line still Unreviewed.',
+              'true: every line Reviewed. false: reviewable (on-budget, '
+              'non-transfer) with any line still Unreviewed.',
         },
         'page': _page,
         'limit': _limit,
@@ -589,8 +590,17 @@ final class BudgetTools {
                     if (payee == null ||
                         transaction.payee.toLowerCase().contains(payee))
                       if (reviewed == null ||
-                          reviewed ==
-                              transaction.lines.every((line) => line.reviewed))
+                          (reviewed
+                              ? transaction.lines.every((line) => line.reviewed)
+                              : !transaction.isTransfer &&
+                                    (state
+                                            .account(transaction.accountId)
+                                            ?.type
+                                            .onBudget ??
+                                        true) &&
+                                    !transaction.lines.every(
+                                      (line) => line.reviewed,
+                                    )))
                         transaction,
         ]..sort((a, b) {
           final byDate = b.date.compareTo(a.date);

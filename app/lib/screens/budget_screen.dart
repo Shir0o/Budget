@@ -75,7 +75,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final result = widget.engine.execute(AssignAllUnderfunded(month: _month));
     setState(() {});
     if (result is Rejected && result.reason == Rejection.noChange) {
-      _say('Nothing is underfunded.');
+      _say(
+        widget.engine.state.readyToAssign(_month).isPositive
+            ? 'Nothing is underfunded.'
+            : 'Nothing in Ready to Assign.',
+      );
     }
   }
 
@@ -84,7 +88,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
     final result = widget.engine.execute(ReduceOverfunding(month: _month));
     setState(() {});
     if (result is Rejected && result.reason == Rejection.noChange) {
-      _say('No Target is overfunded.');
+      _say('Nothing is overfunded.');
     }
   }
 

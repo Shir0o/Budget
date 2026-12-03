@@ -232,5 +232,141 @@ void main() {
       );
       expect(seed.state.assigned(holiday, _nov), const Money(15000));
     });
+
+    test('pulls excess on a Card Payment Category down to card debt', () {
+      final seed = _Seed({}, rta: const Money(50000));
+      final cardId =
+          _accepted(
+                    seed.engine.execute(
+                      AddAccount(
+                        name: 'Visa',
+                        type: AccountType.creditCard,
+                        startingBalance: const Money(-10000),
+                        asOf: _nov1,
+                      ),
+                    ),
+                  )
+                  .firstWhere((e) => e.type == EventType.accountCreated)
+                  .payload['accountId']
+              as String;
+      final paymentId = seed.state.cardPaymentCategory(cardId)!.id;
+      _accepted(
+        seed.engine.execute(
+          SetAssignment(
+            categoryId: paymentId,
+            month: _nov,
+            amount: const Money(25000),
+          ),
+        ),
+      );
+      expect(seed.state.readyToAssign(_nov), const Money(25000));
+
+      final events = _accepted(
+        seed.engine.execute(ReduceOverfunding(month: _nov)),
+      );
+
+      expect(events.single.payload['deltaCents'], -15000);
+      expect(seed.state.available(paymentId, _nov), const Money(10000));
+      expect(seed.state.readyToAssign(_nov), const Money(40000));
+    });
+
+    test(
+      'pulls overfunded Card Payment Category to zero when card debt is zero',
+      () {
+        final seed = _Seed({}, rta: const Money(50000));
+        final cardId =
+            _accepted(
+                      seed.engine.execute(
+                        AddAccount(
+                          name: 'Visa',
+                          type: AccountType.creditCard,
+                          startingBalance: Money.zero,
+                          asOf: _nov1,
+                        ),
+                      ),
+                    )
+                    .firstWhere((e) => e.type == EventType.accountCreated)
+                    .payload['accountId']
+                as String;
+        final paymentId = seed.state.cardPaymentCategory(cardId)!.id;
+        _accepted(
+          seed.engine.execute(
+            SetAssignment(
+              categoryId: paymentId,
+              month: _nov,
+              amount: const Money(12000),
+            ),
+          ),
+        );
+
+        final events = _accepted(
+          seed.engine.execute(ReduceOverfunding(month: _nov)),
+        );
+
+        expect(events.single.payload['deltaCents'], -12000);
+        expect(seed.state.available(paymentId, _nov), Money.zero);
+        expect(seed.state.readyToAssign(_nov), const Money(50000));
+      },
+    );
+
+    test('leaves exact or underfunded Card Payment Category untouched', () {
+      final seed = _Seed({}, rta: const Money(50000));
+      final cardId =
+          _accepted(
+                    seed.engine.execute(
+                      AddAccount(
+                        name: 'Visa',
+                        type: AccountType.creditCard,
+                        startingBalance: const Money(-10000),
+                        asOf: _nov1,
+                      ),
+                    ),
+                  )
+                  .firstWhere((e) => e.type == EventType.accountCreated)
+                  .payload['accountId']
+              as String;
+      final paymentId = seed.state.cardPaymentCategory(cardId)!.id;
+      _accepted(
+        seed.engine.execute(
+          SetAssignment(
+            categoryId: paymentId,
+            month: _nov,
+            amount: const Money(10000),
+          ),
+        ),
+      );
+
+      expect(
+        _rejected(seed.engine.execute(ReduceOverfunding(month: _nov))),
+        Rejection.noChange,
+      );
+    });
+
+    test('does not drive a later month negative when reducing overfunding', () {
+      final seed = _Seed({'Rent': const Money(10000)}, rta: const Money(50000));
+      seed.assign('Rent', 20000);
+      final dec = _nov.next;
+      // Withdraw 8000 in December so Dec Available is 12000; reducing Nov by
+      // 10000 is safe (leaves Dec at 2000), whereas withdrawing 15000 in Dec
+      // leaves Dec at 5000, capping Nov reduction to 5000.
+      _accepted(
+        seed.engine.execute(
+          SetAssignment(
+            categoryId: seed.id('Rent'),
+            month: dec,
+            amount: const Money(-15000),
+          ),
+        ),
+      );
+      expect(seed.available('Rent'), const Money(20000));
+      expect(seed.state.available(seed.id('Rent'), dec), const Money(5000));
+
+      final events = _accepted(
+        seed.engine.execute(ReduceOverfunding(month: _nov)),
+      );
+
+      expect(events.single.payload['deltaCents'], -5000);
+      expect(seed.state.available(seed.id('Rent'), dec), Money.zero);
+    });
   });
 }

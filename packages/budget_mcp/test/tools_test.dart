@@ -226,6 +226,18 @@ Future<ToolResult> _call(
 
 Map<String, Object?> _arguments(_Seed seed) => {'budgetId': seed.budgetId};
 
+final class _MemoryViewFiles implements McpViewFiles {
+  _MemoryViewFiles(this._views);
+
+  final McpViewSet _views;
+
+  @override
+  Map<String, Object?>? get index => _views.index;
+
+  @override
+  Future<Map<String, Object?>?> open(String name) async => _views.files[name];
+}
+
 void main() {
   group('the read tools (ticket 13)', () {
     test('list_budgets shows budgets that are not Off', () async {
@@ -346,6 +358,102 @@ void main() {
       };
       expect(ids, hasLength(firstPage.length + secondPage.length));
     });
+
+    test(
+      'search_transactions(reviewed: false) skips transfers and tracking',
+      () async {
+        final seed = _Seed();
+        final person = BudgetEngine(
+          log: seed.log,
+          deviceId: 'test-device',
+          actor: Actor.userAndroid,
+        );
+        final savingsId = seed.state.accounts
+            .firstWhere((a) => a.type == AccountType.savings)
+            .id;
+        final trackingId =
+            (person.execute(
+                  AddAccount(
+                    name: '401k',
+                    type: AccountType.tracking,
+                    startingBalance: const Money(50000),
+                    asOf: CivilDate(2026, 11, 1),
+                  ),
+                ) as Accepted).events.first.payload['accountId']
+                as String;
+        final transferId =
+            (person.execute(
+                  CreateTransfer(
+                    fromAccountId: seed.checking,
+                    toAccountId: savingsId,
+                    date: CivilDate(2026, 11, 16),
+                    amount: const Money(5000),
+                  ),
+                ) as Accepted).events.first.payload['transactionId']
+                as String;
+        final trackingTxId =
+            (person.execute(
+                  CreateTransaction(
+                    accountId: trackingId,
+                    date: CivilDate(2026, 11, 16),
+                    amount: const Money(2500),
+                    payee: 'Dividend',
+                    lines: [const LineInput(amount: Money(2500))],
+                  ),
+                ) as Accepted).events.first.payload['transactionId']
+                as String;
+
+        final tools = _tools(seed);
+        final res1 = await _call(tools, 'search_transactions', {
+          ..._arguments(seed),
+          'reviewed': false,
+          'limit': maxPageSize,
+        });
+        final res2 = await _call(tools, 'search_transactions', {
+          ..._arguments(seed),
+          'reviewed': false,
+          'page': 2,
+          'limit': maxPageSize,
+        });
+        final ids = {
+          for (final t in [
+            ...(res1.content['transactions'] as List).cast<Map>(),
+            ...(res2.content['transactions'] as List).cast<Map>(),
+          ])
+            t['id'],
+        };
+        expect(ids, isNot(contains(transferId)));
+        expect(ids, isNot(contains(trackingTxId)));
+        expect(ids, isNot(contains(seed.bistro)));
+
+        // View-based reads (cloud MCP) apply the exact same filter.
+        final views = buildMcpViews(
+          budgetId: seed.budgetId,
+          events: seed.log.readAll(),
+          now: DateTime(2026, 11, 20),
+          platform: 'test',
+        );
+        final viewReads = McpViewReads(
+          files: _MemoryViewFiles(views),
+          mode: McpMode.readOnly,
+          now: DateTime(2026, 11, 20),
+        );
+        final viewRes = await viewReads.call(
+          ToolRequest('search_transactions', {
+            ..._arguments(seed),
+            'reviewed': false,
+            'from': '2026-11-16',
+            'to': '2026-11-16',
+          }),
+        );
+        final viewIds = {
+          for (final t in (viewRes.content['transactions'] as List).cast<Map>())
+            t['id'],
+        };
+        expect(viewIds, isNot(contains(transferId)));
+        expect(viewIds, isNot(contains(trackingTxId)));
+      },
+    );
 
     test('get_transaction gives one transaction in full', () async {
       final seed = _Seed();

@@ -233,7 +233,11 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
     );
     setState(() {});
     if (result is Rejected && result.reason == Rejection.noChange) {
-      _say('Nothing is underfunded.');
+      _say(
+        widget.engine.state.readyToAssign(widget.month).isPositive
+            ? 'Nothing is underfunded.'
+            : 'Nothing in Ready to Assign.',
+      );
     }
   }
 
@@ -243,7 +247,7 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
     );
     setState(() {});
     if (result is Rejected && result.reason == Rejection.noChange) {
-      _say('No Target is overfunded.');
+      _say('Nothing is overfunded.');
     }
   }
 
