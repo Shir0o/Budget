@@ -787,6 +787,10 @@ enum Rejection {
   /// [MoveMoney] or [CreateTransfer] of zero or less.
   amountMustBePositive,
 
+  /// [SetAssignment] or [MoveMoney] that would take more than the Category's
+  /// Available, making an envelope negative without spending.
+  insufficientAvailable,
+
   /// [MoveMoney] from a Category to itself.
   sameCategory,
 

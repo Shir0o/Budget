@@ -854,6 +854,8 @@ String _rejection(Rejection reason) => switch (reason) {
         'amount. To change a split’s amount, use split_transaction with every '
         'line.',
   Rejection.amountMustBePositive => 'The amount must be more than zero.',
+  Rejection.insufficientAvailable =>
+    'That Category does not hold enough Available.',
   Rejection.incomeMustBePositive => 'Income must be more than zero.',
   Rejection.sameCategory => 'Choose two different Categories.',
   Rejection.sameAccount => 'Choose two different accounts.',

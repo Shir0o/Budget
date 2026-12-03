@@ -459,6 +459,13 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       if (_checkActive(state, categoryId) case final rejected?) return rejected;
       final delta = amount - state.assigned(categoryId, month);
       if (delta == Money.zero) return const Rejected(Rejection.noChange);
+      // Moving money out of an envelope cannot make it negative. Spending can
+      // still overspend a Category, but an Assignment must leave Available at
+      // or above zero; a savings envelope has no floor below zero.
+      if (delta.isNegative &&
+          (state.available(categoryId, month) + delta).isNegative) {
+        return const Rejected(Rejection.insufficientAvailable);
+      }
       return Accepted([_assignment(stamp, categoryId, month, delta)]);
 
     case MoveMoney(
@@ -481,6 +488,9 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       }
       if (!amount.isPositive) {
         return const Rejected(Rejection.amountMustBePositive);
+      }
+      if (state.available(fromCategoryId, month).compareTo(amount) < 0) {
+        return const Rejected(Rejection.insufficientAvailable);
       }
       return Accepted([
         _assignment(stamp, fromCategoryId, month, -amount),

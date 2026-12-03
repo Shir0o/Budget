@@ -316,6 +316,48 @@ void main() {
       expect(state.readyToAssign(_dec), before);
     });
 
+    test('cannot withdraw more than the Category holds', () {
+      final budget = _Budget();
+      final groceries = budget.category('Groceries');
+      budget.assign(groceries, _nov, 10000);
+
+      expect(
+        _rejected(
+          budget.engine.execute(
+            SetAssignment(
+              categoryId: groceries,
+              month: _nov,
+              amount: const Money(-100),
+            ),
+          ),
+        ),
+        Rejection.insufficientAvailable,
+      );
+      expect(budget.state.available(groceries, _nov), const Money(10000));
+    });
+
+    test('MoveMoney cannot make the source negative', () {
+      final budget = _Budget();
+      final groceries = budget.category('Groceries');
+      final dining = budget.category('Dining out');
+      budget.assign(groceries, _nov, 10000);
+
+      expect(
+        _rejected(
+          budget.engine.execute(
+            MoveMoney(
+              fromCategoryId: groceries,
+              toCategoryId: dining,
+              month: _nov,
+              amount: const Money(10001),
+            ),
+          ),
+        ),
+        Rejection.insufficientAvailable,
+      );
+      expect(budget.state.available(groceries, _nov), const Money(10000));
+    });
+
     test('to Ready to Assign gives the money back', () {
       final budget = _Budget();
       final groceries = budget.category('Groceries');

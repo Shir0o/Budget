@@ -72,6 +72,13 @@ final class _Ledger {
         lastActive[c] = month;
       }
 
+      void payFromPayment(String c, Money payment) {
+        final held = balance[c]!;
+        if (!held.isPositive) return;
+        final applied = payment.compareTo(held) < 0 ? payment : held;
+        add(c, -applied);
+      }
+
       for (; next < transactions.length; next++) {
         final t = transactions[next];
         if (CalendarMonth.of(t.date) != month) break;
@@ -94,7 +101,11 @@ final class _Ledger {
                 !t.startingBalance &&
                 !state._isCashAdvance(t) &&
                 (t.isTransfer || line.amount.isNegative)) {
-              add(payment, -line.amount);
+              if (t.isTransfer) {
+                payFromPayment(payment, line.amount);
+              } else {
+                add(payment, -line.amount);
+              }
             }
             continue;
           }
@@ -112,7 +123,7 @@ final class _Ledger {
             unfunded[category] =
                 (unfunded[category] ?? Money.zero) + spent - funded;
           } else {
-            add(payment, -line.amount);
+            payFromPayment(payment, line.amount);
           }
         }
       }

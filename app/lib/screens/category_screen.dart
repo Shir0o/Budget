@@ -491,6 +491,9 @@ class _AssignSheetState extends State<_AssignSheet> {
     if (result is Accepted ||
         (result is Rejected && result.reason == Rejection.noChange)) {
       Navigator.of(context).pop();
+    } else if (result is Rejected &&
+        result.reason == Rejection.insufficientAvailable) {
+      setState(() => _error = 'That envelope does not hold that much.');
     }
   }
 
