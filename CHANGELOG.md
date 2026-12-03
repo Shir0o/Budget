@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.17.1](https://github.com/Shir0o/Budget/compare/v1.17.0...v1.17.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* prevent negative envelopes and card-payment overfunding ([#83](https://github.com/Shir0o/Budget/issues/83)) ([c169fea](https://github.com/Shir0o/Budget/commit/c169fea89e113b545c0d9441f46a555c4bb71a93))
+
 ## [1.17.0](https://github.com/Shir0o/Budget/compare/v1.16.1...v1.17.0) (2026-12-02)
 
 
