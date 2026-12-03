@@ -281,6 +281,58 @@ void main() {
     expect(replayed.accounts, engine.state.accounts);
     expect(replayed.readyToAssign(_nov), const Money(5700));
   });
+
+  group('reloadFromLog', () {
+    test('returns false when nothing new was written to the log', () {
+      final log = InMemoryEventLog();
+      final engine = _engine(log: log);
+      _withChecking(engine, balance: const Money(5000));
+
+      expect(engine.reloadFromLog(), isFalse);
+    });
+
+    test('replays external writes and advances HLC when log changes', () {
+      final log = InMemoryEventLog();
+      var ms = 1763700000000;
+      final app = _engine(log: log, nowMs: () => ms);
+      final checking = _withChecking(app, balance: const Money(5000));
+
+      // Another process (such as budget-mcp) writes to the same EventLog.
+      ms += 1000;
+      final mcp = BudgetEngine(
+        log: log,
+        deviceId: 'device-a',
+        actor: const Actor.fromValue('mcp:audit'),
+        nowMs: () => ms,
+      );
+      _accepted(
+        mcp.execute(
+          RecordIncome(
+            accountId: checking,
+            amount: const Money(2500),
+            date: _nov1,
+          ),
+        ),
+      );
+      expect(app.state.readyToAssign(_nov), const Money(5000));
+
+      expect(app.reloadFromLog(), isTrue);
+      expect(app.state.readyToAssign(_nov), const Money(7500));
+      expect(app.reloadFromLog(), isFalse);
+
+      // Next command on the app sorts after the reloaded MCP event.
+      _accepted(
+        app.execute(
+          RecordIncome(
+            accountId: checking,
+            amount: const Money(1000),
+            date: _nov1,
+          ),
+        ),
+      );
+      expect(app.state.readyToAssign(_nov), const Money(8500));
+    });
+  });
 }
 
 String _withCheckingAfterBudget(BudgetEngine engine) {

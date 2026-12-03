@@ -53,6 +53,7 @@ Future<SyncRun> syncNow({
 }
 
 Future<SyncRun> _syncOnce(BudgetEngine engine, AppServices services) async {
+  engine.reloadFromLog();
   final budget = engine.state.budget;
   if (budget == null) {
     return const SyncRun(

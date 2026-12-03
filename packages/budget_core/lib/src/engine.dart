@@ -104,6 +104,25 @@ final class BudgetEngine {
     return arrived;
   }
 
+  /// Re-reads the underlying [EventLog] to pick up Events written by another
+  /// process (such as `budget-mcp` on macOS). Returns true when the log
+  /// changed and [state] was replayed.
+  bool reloadFromLog() {
+    final stored = _log.readAll().toList();
+    if (stored.length == _events.length) {
+      final known = {for (final event in _events) event.id};
+      if (stored.every((event) => known.contains(event.id))) return false;
+    }
+    stored.sort((a, b) => a.hlc.compareTo(b.hlc));
+    _events
+      ..clear()
+      ..addAll(stored);
+    _state = BudgetState.replay(_events);
+    _history = null;
+    if (_events.isNotEmpty) _clock.last = _events.last.hlc;
+    return true;
+  }
+
   /// Replaces every value [targets] name in this log, in memory and in the
   /// store, leaving the rest alone.
   void _rewriteRedacted(Set<RedactTarget> targets) {
