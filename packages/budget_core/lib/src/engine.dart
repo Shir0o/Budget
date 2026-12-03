@@ -545,13 +545,14 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
         final holding = state.targetHolding(category.id, month);
         if (holding == null) continue;
         final excess = state.available(category.id, month) - holding;
-        if (!excess.isPositive) continue;
+        final safeExcess = _maxSafeReduction(state, category.id, month, excess);
+        if (!safeExcess.isPositive) continue;
         events.add(
           _assignment(
             stamp,
             category.id,
             month,
-            -excess,
+            -safeExcess,
             note: 'reduced overfunding',
           ),
         );
@@ -684,6 +685,18 @@ Rejected? _checkAccount(BudgetState state, String accountId) {
   return null;
 }
 
+CalendarMonth _latestBudgetMonth(
+  BudgetState state,
+  String categoryId,
+  CalendarMonth month,
+) {
+  var latest = state.lastActiveMonth(categoryId);
+  for (final assigned in state.assignmentMonths) {
+    if (latest == null || assigned.compareTo(latest) > 0) latest = assigned;
+  }
+  return latest == null || latest.compareTo(month) < 0 ? month : latest;
+}
+
 /// Whether [delta] would take [categoryId] below zero in [month] or any later
 /// month that inherits the change through carry-forward.
 bool _wouldMakeLaterAvailableNegative(
@@ -693,11 +706,7 @@ bool _wouldMakeLaterAvailableNegative(
   Money delta,
 ) {
   if (!delta.isNegative) return false;
-  var latest = state.lastActiveMonth(categoryId);
-  for (final assigned in state.assignmentMonths) {
-    if (latest == null || assigned.compareTo(latest) > 0) latest = assigned;
-  }
-  if (latest == null || latest.compareTo(month) < 0) latest = month;
+  final latest = _latestBudgetMonth(state, categoryId, month);
   var checking = month;
   while (checking.compareTo(latest) <= 0) {
     if ((state.available(categoryId, checking) + delta).isNegative) {
@@ -706,6 +715,27 @@ bool _wouldMakeLaterAvailableNegative(
     checking = checking.next;
   }
   return false;
+}
+
+/// Caps [excess] so reducing [categoryId] in [month] never drives its
+/// Available negative in [month] or any later month that inherits the change.
+Money _maxSafeReduction(
+  BudgetState state,
+  String categoryId,
+  CalendarMonth month,
+  Money excess,
+) {
+  if (!excess.isPositive) return Money.zero;
+  final latest = _latestBudgetMonth(state, categoryId, month);
+  var maxReduction = excess;
+  var checking = month;
+  while (checking.compareTo(latest) <= 0) {
+    final available = state.available(categoryId, checking);
+    if (!available.isPositive) return Money.zero;
+    if (available.compareTo(maxReduction) < 0) maxReduction = available;
+    checking = checking.next;
+  }
+  return maxReduction;
 }
 
 Event _assignment(

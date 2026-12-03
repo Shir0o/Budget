@@ -79,11 +79,20 @@ extension AutomationQueries on BudgetState {
     return gap.isPositive ? gap : Money.zero;
   }
 
-  /// What [categoryId] should hold in [month] for its Target, or null when
-  /// "reduce overfunding" doesn't apply: no Target, a By-date Target whose
-  /// date has passed, a short Repeating Target with no due date this month,
-  /// or a Driven-by-schedule Target, which has no fixed amount of its own.
+  /// What [categoryId] should hold in [month] for its Target or Card Payment
+  /// Category, or null when "reduce overfunding" doesn't apply: a dormant Card
+  /// Payment Category, no Target, a By-date Target whose date has passed, a
+  /// short Repeating Target with no due date this month, or a
+  /// Driven-by-schedule Target, which has no fixed amount of its own.
   Money? targetHolding(String categoryId, CalendarMonth month) {
+    if (category(categoryId)?.cardAccountId case final cardId?) {
+      if (account(cardId)?.type != AccountType.creditCard) return null;
+      final debt = -_sum(
+        cardId,
+        (t) => CalendarMonth.of(t.date).compareTo(month) <= 0,
+      );
+      return debt.isPositive ? debt : Money.zero;
+    }
     final target = this.target(categoryId);
     if (target == null) return null;
     return switch (target) {
