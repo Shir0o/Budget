@@ -73,7 +73,21 @@ class _MoveMoneyScreenState extends State<MoveMoneyScreen> {
         amount: amount,
       ),
     );
-    if (result is Accepted) Navigator.of(context).pop();
+    if (result is Accepted) {
+      Navigator.of(context).pop();
+      return;
+    }
+    if (result is Rejected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            result.reason == Rejection.insufficientAvailable
+                ? 'That Category does not hold enough money.'
+                : 'Could not move the money.',
+          ),
+        ),
+      );
+    }
   }
 
   @override

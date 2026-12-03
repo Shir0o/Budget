@@ -600,7 +600,9 @@ final class BudgetState {
       accountId,
       (t) => CalendarMonth.of(t.date).compareTo(month) <= 0,
     );
-    final unfunded = debt - available(payment, month);
+    final paymentAvailable = available(payment, month);
+    final funded = paymentAvailable.isPositive ? paymentAvailable : Money.zero;
+    final unfunded = debt - funded;
     return unfunded.isPositive ? unfunded : Money.zero;
   }
 

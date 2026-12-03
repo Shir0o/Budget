@@ -316,6 +316,86 @@ void main() {
       expect(state.readyToAssign(_dec), before);
     });
 
+    test('cannot withdraw more than the Category holds', () {
+      final budget = _Budget();
+      final groceries = budget.category('Groceries');
+      budget.assign(groceries, _nov, 10000);
+
+      expect(
+        _rejected(
+          budget.engine.execute(
+            SetAssignment(
+              categoryId: groceries,
+              month: _nov,
+              amount: const Money(-100),
+            ),
+          ),
+        ),
+        Rejection.insufficientAvailable,
+      );
+      expect(budget.state.available(groceries, _nov), const Money(10000));
+    });
+
+    test('MoveMoney cannot make the source negative', () {
+      final budget = _Budget();
+      final groceries = budget.category('Groceries');
+      final dining = budget.category('Dining out');
+      budget.assign(groceries, _nov, 10000);
+
+      expect(
+        _rejected(
+          budget.engine.execute(
+            MoveMoney(
+              fromCategoryId: groceries,
+              toCategoryId: dining,
+              month: _nov,
+              amount: const Money(10001),
+            ),
+          ),
+        ),
+        Rejection.insufficientAvailable,
+      );
+      expect(budget.state.available(groceries, _nov), const Money(10000));
+    });
+
+    test('withdrawal is rejected when a later month would go negative', () {
+      final budget = _Budget();
+      final groceries = budget.category('Groceries');
+      final dining = budget.category('Dining out');
+      budget.assign(groceries, _nov, 10000);
+      budget.spend(groceries, CivilDate(2026, 12, 5), 5000);
+
+      expect(budget.state.available(groceries, _nov), const Money(10000));
+      expect(budget.state.available(groceries, _dec), const Money(5000));
+
+      expect(
+        _rejected(
+          budget.engine.execute(
+            SetAssignment(
+              categoryId: groceries,
+              month: _nov,
+              amount: Money.zero,
+            ),
+          ),
+        ),
+        Rejection.insufficientAvailable,
+      );
+      expect(
+        _rejected(
+          budget.engine.execute(
+            MoveMoney(
+              fromCategoryId: groceries,
+              toCategoryId: dining,
+              month: _nov,
+              amount: const Money(10000),
+            ),
+          ),
+        ),
+        Rejection.insufficientAvailable,
+      );
+      expect(budget.state.available(groceries, _nov), const Money(10000));
+    });
+
     test('to Ready to Assign gives the money back', () {
       final budget = _Budget();
       final groceries = budget.category('Groceries');
