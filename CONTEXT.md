@@ -22,7 +22,7 @@ Money moved from Ready to Assign into a category for a specific month.
 _Avoid_: Budgeted amount, allocation
 
 **Overspending**:
-A category whose balance goes negative. The negative balance rolls into the next month's balance, in the category itself; Ready to Assign is not reduced.
+A category whose balance goes negative from cash-account spending. It is taken out of the next month's Ready to Assign.
 
 **Card Payment Category**:
 A category tied to one credit card account. When you spend on the card, that amount moves from the spending category into this category so the debt stays funded.

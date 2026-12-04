@@ -497,16 +497,19 @@ final class BudgetState {
   Money activity(String categoryId, CalendarMonth month) =>
       _ledger.at(categoryId, month)?.activity ?? Money.zero;
 
-  /// Last month's Available, signed: a negative one carries too (ticket 07).
-  Money carry(String categoryId, CalendarMonth month) =>
-      available(categoryId, month.previous);
+  /// Last month's Available when it was 0 or more. A negative Available
+  /// doesn't carry; it is overspending (ticket 07).
+  Money carry(String categoryId, CalendarMonth month) {
+    final previous = available(categoryId, month.previous);
+    return previous.isNegative ? Money.zero : previous;
+  }
 
   /// Carry + Assigned + Activity (ticket 07).
   Money available(String categoryId, CalendarMonth month) =>
       _ledger.at(categoryId, month)?.available ?? Money.zero;
 
   /// The part of a negative Available caused by spending from cash
-  /// accounts. It rolls into next month as part of the negative Available.
+  /// accounts. It comes out of next month's Ready to Assign.
   Money cashOverspending(String categoryId, CalendarMonth month) =>
       _ledger.at(categoryId, month)?.cashOverspent ?? Money.zero;
 
@@ -518,9 +521,8 @@ final class BudgetState {
   /// The single, global pool as it stands during [month] (ticket 07):
   /// income lines and cash advances in budget accounts, less uncategorized
   /// outflows (ticket 09), all dated in or before [month], less every
-  /// Assignment in any month (future ones too). Negative means
-  /// over-assigned. An overspent Category keeps its negative balance
-  /// instead of touching this.
+  /// Assignment in any month (future ones too), less cash overspending
+  /// from months before [month]. Negative means over-assigned.
   Money readyToAssign(CalendarMonth month) {
     var total = Money.zero;
     for (final transaction in _transactions.values) {
@@ -542,7 +544,7 @@ final class BudgetState {
         total -= amount;
       }
     }
-    return total;
+    return total - _ledger.cashOverspentBefore(month);
   }
 
   /// Every month any Category has an Assignment in, in order.

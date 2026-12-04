@@ -170,7 +170,8 @@ void main() {
     expect(find.text('−30.00'), findsOneWidget);
     expect(
       find.text(
-        'Overspent · rolls into ${monthName(seed.month.next)}’s balance',
+        'Overspent · comes out of ${monthName(seed.month.next)}’s '
+        'Ready to Assign',
       ),
       findsOneWidget,
     );

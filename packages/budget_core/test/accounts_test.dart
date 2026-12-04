@@ -202,9 +202,9 @@ void main() {
       );
       expect(state.cashOverspending(budget.groceries, _nov), Money.zero);
 
-      // Next month Groceries carries −50.00, and Ready to Assign is unchanged.
-      expect(state.carry(budget.groceries, _dec), const Money(-5000));
-      expect(state.available(budget.groceries, _dec), const Money(-5000));
+      // Next month Groceries carries 0 and Ready to Assign is unchanged.
+      expect(state.carry(budget.groceries, _dec), Money.zero);
+      expect(state.available(budget.groceries, _dec), Money.zero);
       expect(state.readyToAssign(_dec), const Money(90000));
       expect(state.unfundedDebt(visa, _dec), const Money(5000));
 
@@ -214,56 +214,36 @@ void main() {
       expect(state.readyToAssign(_dec), const Money(85000));
     });
 
-    test(
-      'carried card overspending stays credit overspending in later months',
-      () {
-        final budget = _Budget();
-        final visa = budget.account('Visa', AccountType.creditCard, 0);
-        budget.assign(budget.groceries, 10000);
-        budget.spend(visa, budget.groceries, 15000);
+    test('card overspending resets to 0 in later months', () {
+      final budget = _Budget();
+      final visa = budget.account('Visa', AccountType.creditCard, 0);
+      budget.assign(budget.groceries, 10000);
+      budget.spend(visa, budget.groceries, 15000);
 
-        final state = budget.state;
-        expect(budget.available(budget.groceries), const Money(-5000));
-        expect(
-          state.creditOverspending(budget.groceries, _nov),
-          const Money(5000),
-        );
-        expect(state.cashOverspending(budget.groceries, _nov), Money.zero);
+      final state = budget.state;
+      // December has no activity, so it reads past the last month, and
+      // January lies past it too: neither carries the −50.00.
+      for (final month in [_dec, _jan]) {
+        expect(state.available(budget.groceries, month), Money.zero);
+        expect(state.creditOverspending(budget.groceries, month), Money.zero);
+        expect(state.cashOverspending(budget.groceries, month), Money.zero);
+        expect(state.unfundedDebt(visa, month), const Money(5000));
+      }
+    });
 
-        // December has no activity, so it reads past the last month: the
-        // carried −50.00 stays credit overspending instead of turning into
-        // cash overspending.
-        expect(
-          state.creditOverspending(budget.groceries, _dec),
-          const Money(5000),
-        );
-        expect(state.cashOverspending(budget.groceries, _dec), Money.zero);
+    test('ticket 07 example 2: cash overspending reduces next month', () {
+      final budget = _Budget();
+      budget.assign(budget.dining, 2000);
 
-        // A month after the last recorded month does the same.
-        expect(
-          state.creditOverspending(budget.groceries, _jan),
-          const Money(5000),
-        );
-        expect(state.cashOverspending(budget.groceries, _jan), Money.zero);
-      },
-    );
-
-    test(
-      'ticket 07 example 2: cash overspending carries negative, RTA holds',
-      () {
-        final budget = _Budget();
-        budget.assign(budget.dining, 2000);
-
-        budget.spend(budget.checking, budget.dining, 5000);
-        final state = budget.state;
-        expect(budget.available(budget.dining), const Money(-3000));
-        expect(state.cashOverspending(budget.dining, _nov), const Money(3000));
-        expect(state.creditOverspending(budget.dining, _nov), Money.zero);
-        expect(state.carry(budget.dining, _dec), const Money(-3000));
-        expect(state.readyToAssign(_nov), const Money(98000));
-        expect(state.readyToAssign(_dec), const Money(98000));
-      },
-    );
+      budget.spend(budget.checking, budget.dining, 5000);
+      final state = budget.state;
+      expect(budget.available(budget.dining), const Money(-3000));
+      expect(state.cashOverspending(budget.dining, _nov), const Money(3000));
+      expect(state.creditOverspending(budget.dining, _nov), Money.zero);
+      expect(state.carry(budget.dining, _dec), Money.zero);
+      expect(state.readyToAssign(_nov), const Money(98000));
+      expect(state.readyToAssign(_dec), const Money(95000));
+    });
 
     test(
       'cash spending first, then card spending, splits the overspending',
@@ -281,7 +261,7 @@ void main() {
           state.creditOverspending(budget.dining, _nov),
           const Money(1000),
         );
-        expect(state.readyToAssign(_dec), const Money(98000));
+        expect(state.readyToAssign(_dec), const Money(95000));
         expect(state.unfundedDebt(visa, _nov), const Money(1000));
       },
     );
