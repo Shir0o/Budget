@@ -37,8 +37,6 @@ in and the Impeccable command that fits it.
   derive it from the live content stack or document the trade-off (`shell.dart`).
 - A flow keeps the presentation it opened with when crossing the breakpoint;
   either re-present it or document that only the chrome changes (`flows.dart`).
-- Search sorts every match before applying the 50-row cap; keep the index
-  newest-first so typing is a scan and a take (`shell.dart`).
 - `Palette.lerp` snaps at the midpoint of a theme change; interpolate the fields
   or set `themeAnimationDuration: Duration.zero` (`theme.dart`).
 - The possible-transfers row still paints its ink under the card fill

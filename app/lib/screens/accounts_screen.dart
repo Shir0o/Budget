@@ -9,6 +9,7 @@ import '../widgets.dart';
 import 'account_register_screen.dart';
 import 'add_account_screen.dart';
 import 'reconcile_screen.dart';
+import 'search_screen.dart';
 import 'settings_screen.dart';
 
 /// Accounts (canvas: Accounts): net worth, then budget and tracking
@@ -67,6 +68,9 @@ class _AccountsScreenState extends State<AccountsScreen> {
     await openFlow<void>(context, builder: (_) => screen);
     await _refresh();
   }
+
+  Future<void> _openSearch() =>
+      _open(TransactionSearchScreen(engine: widget.engine));
 
   /// A fetch or a reconcile may have changed the budget or the bank's
   /// balance.
@@ -138,6 +142,17 @@ class _AccountsScreenState extends State<AccountsScreen> {
                             fontSize: 24,
                             fontWeight: FontWeight.w600,
                           ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: _openSearch,
+                        tooltip: 'Search transactions',
+                        icon: const Icon(Icons.search),
+                        color: context.palette.inkSoft,
+                        iconSize: 22,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
                         ),
                       ),
                       IconButton(

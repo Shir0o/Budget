@@ -767,34 +767,13 @@ class _ToolbarSearch extends StatefulWidget {
 /// says how to narrow the rest.
 const _maxSearchResults = 50;
 
-/// One transaction's searchable payee, memo and line memos, lowered once when
-/// the state changes rather than on every keystroke.
-class _SearchEntry {
-  _SearchEntry(this.transaction)
-    : fields = [
-        transaction.payee.toLowerCase(),
-        transaction.memo.toLowerCase(),
-        for (final line in transaction.lines) line.memo.toLowerCase(),
-      ];
-
-  final Transaction transaction;
-  final List<String> fields;
-
-  bool matches(String needle) {
-    for (final field in fields) {
-      if (field.contains(needle)) return true;
-    }
-    return false;
-  }
-}
-
 class _ToolbarSearchState extends State<_ToolbarSearch> {
   final _controller = SearchController();
 
   /// The state [_searchIndex] was built from, so typing reuses it and only a
-  /// new state rebuilds the lowered text.
+  /// new state rebuilds the searchable text.
   BudgetState? _indexedState;
-  var _searchIndex = const <_SearchEntry>[];
+  TransactionSearchIndex? _searchIndex;
 
   /// Whether this state has already asked for the view and it has not closed
   /// yet. The view is a route, and openView pushes a second one without this.
@@ -830,22 +809,21 @@ class _ToolbarSearchState extends State<_ToolbarSearch> {
     _controller.openView();
   }
 
-  List<_SearchEntry> _indexFor(BudgetState state) {
+  TransactionSearchIndex _indexFor(BudgetState state) {
     if (!identical(_indexedState, state)) {
       _indexedState = state;
-      _searchIndex = [
-        for (final transaction in state.transactions) _SearchEntry(transaction),
-      ];
+      _searchIndex = TransactionSearchIndex(state);
     }
-    return _searchIndex;
+    return _searchIndex!;
   }
 
   Iterable<Widget> _suggestions(SearchController controller) {
     final query = controller.text.trim();
     if (query.isEmpty) {
-      return const [_SearchNote('Search payees and memos')];
+      return const [_SearchNote('Search transactions')];
     }
-    final results = _findTransactions(_indexFor(widget.state), query);
+    final results = _indexFor(widget.state)
+        .search(query, limit: _maxSearchResults + 1);
     if (results.isEmpty) {
       return const [_SearchNote('No matching transactions')];
     }
@@ -867,7 +845,7 @@ class _ToolbarSearchState extends State<_ToolbarSearch> {
           },
         ),
       if (results.length > _maxSearchResults)
-        _SearchNote(
+        const _SearchNote(
           'Showing the first $_maxSearchResults matches. '
           'Refine the search to narrow it.',
         ),
@@ -879,7 +857,7 @@ class _ToolbarSearchState extends State<_ToolbarSearch> {
     searchController: _controller,
     // A floating view beside the window, as a Mac search field behaves.
     isFullScreen: false,
-    viewHintText: 'Search payees and memos',
+    viewHintText: 'Search transactions',
     viewOnClose: () => _opening = false,
     builder: (context, controller) => SizedBox(
       // The toolbar's 240 px cap; a narrower window gives the field less
@@ -988,15 +966,6 @@ class _SearchNote extends StatelessWidget {
       style: TextStyle(fontSize: 13, color: context.palette.muted),
     ),
   );
-}
-
-/// Every transaction whose payee or memo contains [query], newest first.
-List<Transaction> _findTransactions(List<_SearchEntry> index, String query) {
-  final needle = query.toLowerCase();
-  return [
-    for (final entry in index)
-      if (entry.matches(needle)) entry.transaction,
-  ]..sort((a, b) => b.date.compareTo(a.date));
 }
 
 /// Every section, then the budget accounts with their total, Tracking Accounts
