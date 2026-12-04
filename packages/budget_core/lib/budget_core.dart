@@ -35,5 +35,6 @@ export 'src/money.dart';
 export 'src/redact_field.dart';
 export 'src/redaction.dart';
 export 'src/review.dart';
+export 'src/search.dart';
 export 'src/sensitive_numbers.dart';
 export 'src/target.dart';

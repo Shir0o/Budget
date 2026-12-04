@@ -829,10 +829,10 @@ void main() {
     );
 
     // The results view is closed until the key asks for it.
-    expect(find.text('Search payees and memos'), findsNothing);
+    expect(find.text('Search transactions'), findsNothing);
 
     await _cmd(tester, LogicalKeyboardKey.keyF);
-    expect(find.text('Search payees and memos'), findsWidgets);
+    expect(find.text('Search transactions'), findsWidgets);
 
     // The view's own bar keeps the cursor, so the arrow keys walk the matches
     // and Enter opens one, instead of moving a caret in the toolbar behind it.
@@ -872,11 +872,11 @@ void main() {
     // the transient search view closes over the section it asked for.
     await _cmd(tester, LogicalKeyboardKey.digit2);
     expect(find.byType(ReviewScreen), findsOneWidget);
-    expect(find.text('Search payees and memos'), findsNothing);
+    expect(find.text('Search transactions'), findsNothing);
 
     // The key still opens search after the close.
     await _cmd(tester, LogicalKeyboardKey.keyF);
-    expect(find.text('Search payees and memos'), findsWidgets);
+    expect(find.text('Search transactions'), findsWidgets);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
   testWidgets('keyboard focus rings sidebar rows at 3:1 or better', (

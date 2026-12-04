@@ -12,6 +12,7 @@ import 'budget_desktop.dart';
 import 'budget_switcher.dart';
 import 'category_screen.dart';
 import 'new_transaction_screen.dart';
+import 'search_screen.dart';
 import 'settings_screen.dart';
 
 /// The Budget month (canvas: Main): Ready to Assign with the Assign
@@ -104,6 +105,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
     await openFlow<void>(context, builder: (_) => screen);
     if (mounted) setState(() {});
   }
+
+  Future<void> _openSearch() =>
+      _open(TransactionSearchScreen(engine: widget.engine));
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +205,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           height: 44,
                         ),
                       );
+                      final search = IconButton(
+                        onPressed: _openSearch,
+                        tooltip: 'Search transactions',
+                        icon: const Icon(Icons.search),
+                        color: context.palette.ink,
+                        iconSize: 22,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
+                        ),
+                      );
                       // A narrow phone, or large text, gives the month its
                       // own line so nothing is clipped.
                       final compact = _isCompact(
@@ -212,6 +227,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           children: [
                             Expanded(child: name),
                             switcher,
+                            search,
                             settings,
                           ],
                         );
@@ -223,6 +239,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           Row(
                             children: [
                               Expanded(child: name),
+                              search,
                               settings,
                             ],
                           ),
