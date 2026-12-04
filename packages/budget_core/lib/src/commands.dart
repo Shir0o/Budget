@@ -334,9 +334,10 @@ final class SplitLine extends Command {
   final List<LinePart> parts;
 }
 
-/// Marks Reviewed, as one change, every Unreviewed line in the Review
-/// queue that a one-time import brought in and that needs nothing more
-/// (`reviewNeed` is null). For a budget imported before imports arrived
+/// Marks Reviewed, as one change, every Unreviewed line that a one-time
+/// import brought in and that needs nothing more: a line in the Review
+/// queue whose `reviewNeed` is null, and any transfer or tracking-account
+/// line, which never enters Review. For a budget imported before imports arrived
 /// Reviewed (ADR 0003, amended): the person said everything they imported
 /// was already reviewed. Lines that still need a Category, Personal or
 /// Business, a Business Tag or a gift's recipient stay Unreviewed. A person

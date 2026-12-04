@@ -70,12 +70,21 @@ extension Review on BudgetState {
   /// answer (ticket 10, step 4).
   List<ReviewItem> get reviewQueue => [
     for (final transaction in _newestFirst())
-      if (!transaction.isTransfer &&
-          transaction.pendingMatch == null &&
-          (account(transaction.accountId)?.type.onBudget ?? true))
+      if (inReview(transaction) && transaction.pendingMatch == null)
         for (final line in transaction.lines)
           if (!line.reviewed) ReviewItem(transaction, line),
   ];
+
+  /// Whether [transaction]'s lines go through Review: not a transfer, and
+  /// in an on-budget account. Other lines have nothing for a person to
+  /// decide, so they never count as Unreviewed.
+  bool inReview(Transaction transaction) =>
+      !transaction.isTransfer &&
+      (account(transaction.accountId)?.type.onBudget ?? true);
+
+  /// Whether [transaction] has a line still waiting in Review.
+  bool needsReview(Transaction transaction) =>
+      inReview(transaction) && transaction.lines.any((line) => !line.reviewed);
 
   /// The Category and business status most recently Reviewed on a line for
   /// [payee], ignoring case. Lines of [exceptTransactionId] and lines whose

@@ -986,17 +986,24 @@ CommandResult _markImportedReviewed(BudgetState state, _Stamp stamp) {
     return const Rejected(Rejection.personRequired);
   }
   final ready = <String, Set<String>>{};
-  for (final item in state.reviewQueue) {
-    final transaction = item.transaction;
-    final line = item.line;
+  for (final transaction in state.transactions) {
     if (!state.createdByImport(transaction.id)) continue;
-    final need = reviewNeed(
-      category: line.category,
-      business: line.business,
-      recipient: line.recipient,
-    );
-    if (need != null) continue;
-    ready.putIfAbsent(transaction.id, () => {}).add(line.id);
+    if (transaction.pendingMatch != null) continue;
+    for (final line in transaction.lines) {
+      if (line.reviewed) continue;
+      // Transfer and tracking-account lines never enter Review, so they
+      // need nothing more.
+      if (state.inReview(transaction) &&
+          reviewNeed(
+                category: line.category,
+                business: line.business,
+                recipient: line.recipient,
+              ) !=
+              null) {
+        continue;
+      }
+      ready.putIfAbsent(transaction.id, () => {}).add(line.id);
+    }
   }
   if (ready.isEmpty) return const Rejected(Rejection.noChange);
   Map<String, Object?> stored(TransactionLine line, {required bool reviewed}) =>

@@ -310,7 +310,7 @@ class _RegisterRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = transaction;
-    final unreviewed = t.lines.any((line) => !line.reviewed);
+    final unreviewed = state.needsReview(t);
     final what = unreviewed
         ? 'Unreviewed'
         : t.isTransfer && t.lines.single.category == null

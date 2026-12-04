@@ -482,7 +482,7 @@ class _RegisterTableRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = transaction;
-    final unreviewed = t.lines.any((line) => !line.reviewed);
+    final unreviewed = state.needsReview(t);
     return InkWell(
       key: ValueKey('register-row-${t.id}'),
       onTap: onTap,
@@ -585,7 +585,7 @@ String _payeeLabel(BudgetState state, Transaction t) => t.isTransfer
     : t.payee;
 
 String _categoryLabel(BudgetState state, Transaction t) {
-  if (t.lines.any((line) => !line.reviewed)) return 'Unreviewed';
+  if (state.needsReview(t)) return 'Unreviewed';
   if (t.isTransfer && t.lines.single.category == null) return 'Transfer';
   if (t.isSplit) return 'Split · ${t.lines.length}';
   return categoryName(state, t.lines.single.category);
