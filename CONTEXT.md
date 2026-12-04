@@ -24,6 +24,9 @@ _Avoid_: Budgeted amount, allocation
 **Overspending**:
 A category whose balance goes negative from cash-account spending. It is taken out of the next month's Ready to Assign.
 
+**Covered**:
+The part of a month's Assignment that brings a negative carried balance back to zero. It pays back earlier Overspending instead of funding the month; the rest of the Assignment is for the month itself.
+
 **Card Payment Category**:
 A category tied to one credit card account. When you spend on the card, that amount moves from the spending category into this category so the debt stays funded.
 _Avoid_: CC payment envelope

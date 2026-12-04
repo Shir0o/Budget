@@ -199,6 +199,7 @@ const _panelWidth = 360.0;
 /// The money columns, shared by the header, group totals and rows so they
 /// line up.
 const _assignedColumn = 100.0;
+const _coveredColumn = 100.0;
 const _activityColumn = 100.0;
 const _availableColumn = 112.0;
 
@@ -447,6 +448,14 @@ class _CategoryTable extends StatelessWidget {
                 ),
               ),
               SizedBox(
+                width: _coveredColumn,
+                child: Text(
+                  'COVERED',
+                  style: label,
+                  textAlign: TextAlign.right,
+                ),
+              ),
+              SizedBox(
                 width: _activityColumn,
                 child: Text(
                   'ACTIVITY',
@@ -484,6 +493,10 @@ class _CategoryTable extends StatelessWidget {
                     assigned: categories.fold<Money>(
                       Money.zero,
                       (sum, c) => sum + state.assigned(c.id, month),
+                    ),
+                    covered: categories.fold<Money>(
+                      Money.zero,
+                      (sum, c) => sum + state.covered(c.id, month),
                     ),
                     activity: categories.fold<Money>(
                       Money.zero,
@@ -542,12 +555,14 @@ class _GroupTotals extends StatelessWidget {
     super.key,
     required this.name,
     required this.assigned,
+    required this.covered,
     required this.activity,
     required this.available,
   });
 
   final String name;
   final Money assigned;
+  final Money covered;
   final Money activity;
   final Money available;
 
@@ -570,6 +585,18 @@ class _GroupTotals extends StatelessWidget {
           width: _assignedColumn,
           child: Text(
             assigned.format(),
+            textAlign: TextAlign.right,
+            style: amountStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: context.palette.inkSoft,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: _coveredColumn,
+          child: Text(
+            covered.format(),
             textAlign: TextAlign.right,
             style: amountStyle(
               fontSize: 12,
@@ -647,6 +674,18 @@ class _CategoryTableRow extends StatelessWidget {
                   width: _assignedColumn,
                   child: Text(
                     state.assigned(category.id, month).format(),
+                    textAlign: TextAlign.right,
+                    style: amountStyle(
+                      fontSize: 13,
+                      color: context.palette.muted,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: _coveredColumn,
+                  child: Text(
+                    state.covered(category.id, month).format(),
+                    key: ValueKey('covered-${category.id}'),
                     textAlign: TextAlign.right,
                     style: amountStyle(
                       fontSize: 13,

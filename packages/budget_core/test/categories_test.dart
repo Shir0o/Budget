@@ -173,6 +173,36 @@ void main() {
       expect(state.readyToAssign(_dec), const Money(500000 - 2000 - 3000));
     });
 
+    test('Covered is the part of Assigned that brings a negative Carry '
+        'back to zero', () {
+      final budget = _Budget();
+      final dining = budget.category('Dining out');
+      final groceries = budget.category('Groceries');
+      budget.assign(dining, _nov, 2000);
+      budget.spend(dining, CivilDate(2026, 11, 20), 5000);
+      budget.assign(dining, _dec, 10000);
+      budget.assign(groceries, _nov, 4000);
+      budget.assign(groceries, _dec, 30000);
+      final state = budget.state;
+
+      // $30 carried in negative: $30 of December’s $100 covers it.
+      expect(state.covered(dining, _dec), const Money(3000));
+      expect(state.available(dining, _dec), const Money(7000));
+      // Nothing to cover when the Carry isn't negative.
+      expect(state.covered(dining, _nov), Money.zero);
+      expect(state.covered(groceries, _dec), Money.zero);
+    });
+
+    test('Covered is at most Assigned', () {
+      final budget = _Budget();
+      final dining = budget.category('Dining out');
+      budget.spend(dining, CivilDate(2026, 11, 20), 5000);
+      budget.assign(dining, _dec, 2000);
+
+      expect(budget.state.covered(dining, _dec), const Money(2000));
+      expect(budget.state.available(dining, _dec), const Money(-3000));
+    });
+
     test('is zero before a Category has any money', () {
       final budget = _Budget();
       final rent = budget.category('Rent');

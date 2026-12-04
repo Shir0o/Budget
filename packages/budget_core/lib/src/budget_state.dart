@@ -504,6 +504,16 @@ final class BudgetState {
     return previous.isNegative ? Money.zero : previous;
   }
 
+  /// The part of [month]'s Assigned that only brought a negative Carry back
+  /// to zero: money that covered overspending from an earlier month rather
+  /// than funding this one. The rest of Assigned is for [month] itself.
+  Money covered(String categoryId, CalendarMonth month) {
+    final carried = carry(categoryId, month);
+    final assigned = this.assigned(categoryId, month);
+    if (!carried.isNegative || !assigned.isPositive) return Money.zero;
+    return assigned.compareTo(-carried) < 0 ? assigned : -carried;
+  }
+
   /// Carry + Assigned + Activity (ticket 07).
   Money available(String categoryId, CalendarMonth month) =>
       _ledger.at(categoryId, month)?.available ?? Money.zero;
