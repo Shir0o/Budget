@@ -980,14 +980,14 @@ void main() {
     final seed = _MonthSeed();
     await _pumpAppAt(tester, const Size(1280, 820), seed.app());
 
-    // Ready to Assign, with what this month's Overspending rolls into next
-    // month's balances.
+    // Ready to Assign, with what this month's Overspending takes from next
+    // month.
     expect(find.text('READY TO ASSIGN'), findsOneWidget);
     expect(find.text('\$420.00'), findsOneWidget);
     expect(
       find.text(
-        '\$30.00 of Overspending rolls into '
-        '${monthName(seed.month.next)}’s balances',
+        '\$30.00 of Overspending comes out of '
+        '${monthName(seed.month.next)}’s Ready to Assign',
       ),
       findsOneWidget,
     );
@@ -1023,8 +1023,8 @@ void main() {
     // One status line per Category.
     expect(
       tester.widget<Text>(find.byKey(ValueKey('status-${seed.dining}'))).data,
-      'Overspent · \$30.00 rolls into ${monthName(seed.month.next)}’s '
-      'balance',
+      'Overspent · \$30.00 comes out of ${monthName(seed.month.next)}’s '
+      'Ready to Assign',
     );
     expect(
       tester

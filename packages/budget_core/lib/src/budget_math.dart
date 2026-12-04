@@ -54,7 +54,6 @@ final class _Ledger {
     };
 
     var previous = <String, Money>{};
-    var previousCredit = <String, Money>{};
     var next = 0;
     for (
       var month = _first!;
@@ -130,22 +129,16 @@ final class _Ledger {
 
       for (final c in ids) {
         final available = balance[c]!;
-        // The credit part of a carried negative Available stays with it: a
-        // month of unfunded card spending is still credit overspending after
-        // the month it happened in, not cash overspending.
-        final credit =
-            (previousCredit[c] ?? Money.zero) + (unfunded[c] ?? Money.zero);
-        final creditOverspent = !available.isNegative
-            ? Money.zero
-            : (-available).compareTo(credit) < 0
-            ? -available
-            : credit;
+        final credit = unfunded[c] ?? Money.zero;
         _months.putIfAbsent(c, () => {})[month] = _CategoryMonth(
           activity: activity[c]!,
           available: available,
-          creditOverspent: creditOverspent,
+          creditOverspent: !available.isNegative
+              ? Money.zero
+              : (-available).compareTo(credit) < 0
+              ? -available
+              : credit,
         );
-        previousCredit[c] = creditOverspent;
       }
       previous = balance;
     }
@@ -158,21 +151,31 @@ final class _Ledger {
   /// The last month each Category had any Activity.
   final lastActive = <String, CalendarMonth>{};
 
-  /// Last month's Available, signed: a negative one carries too, and stays
-  /// in the Category instead of touching Ready to Assign (ticket 07).
-  static Money _carry(Money? available) => available ?? Money.zero;
+  /// Last month's Available when it was 0 or more. A negative Available
+  /// doesn't carry: it resets to 0, and its cash part comes out of the next
+  /// month's Ready to Assign (ticket 07).
+  static Money _carry(Money? available) =>
+      available == null || available.isNegative ? Money.zero : available;
 
   /// Null before the first month. After the last, Available rolls over.
   _CategoryMonth? at(String categoryId, CalendarMonth month) {
     final byMonth = _months[categoryId];
     if (byMonth == null || month.compareTo(_first!) < 0) return null;
     if (month.compareTo(_last!) <= 0) return byMonth[month];
-    final last = byMonth[_last!]!;
     return _CategoryMonth(
       activity: Money.zero,
-      available: _carry(last.available),
-      // The last month's classification carries with its Available.
-      creditOverspent: last.creditOverspent,
+      available: _carry(byMonth[_last!]!.available),
     );
+  }
+
+  /// Every Category's cash overspending in the months before [month].
+  Money cashOverspentBefore(CalendarMonth month) {
+    var total = Money.zero;
+    for (final byMonth in _months.values) {
+      for (final MapEntry(key: m, value: figures) in byMonth.entries) {
+        if (m.compareTo(month) < 0) total += figures.cashOverspent;
+      }
+    }
+    return total;
   }
 }

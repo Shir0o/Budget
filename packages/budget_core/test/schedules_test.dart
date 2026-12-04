@@ -373,7 +373,7 @@ void main() {
       expect(budget.state.needed(car, _dec), const Money(15000));
     });
 
-    test('a negative carry adds its shortfall to what its schedules need', () {
+    test('a negative balance adds nothing to what its schedules need', () {
       final budget = _Budget();
       final car = budget.category('Car insurance');
       budget.schedule(
@@ -392,14 +392,14 @@ void main() {
       budget.run(
         SetTarget(categoryId: car, target: const DrivenByScheduleTarget()),
       );
-      // November is overspent by $50, and December carries it.
+      // November is overspent by $50, so December carries nothing.
       budget.assign(car, _nov, 15000);
       budget.spend(car, CivilDate(2026, 11, 20), 20000);
       budget.spend(car, CivilDate(2026, 12, 2), 5000);
 
-      expect(budget.state.available(car, _dec), const Money(-10000));
-      // 600 ÷ 5, with the carried −50 counted against it, plus Roadside's 50.
-      expect(budget.state.needed(car, _dec), const Money(18000));
+      expect(budget.state.available(car, _dec), const Money(-5000));
+      // 600 ÷ 5 + 50, as with nothing in the Category.
+      expect(budget.state.needed(car, _dec), const Money(17000));
     });
 
     test('counts every due date of a weekly schedule', () {
