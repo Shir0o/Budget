@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.19.0](https://github.com/Shir0o/Budget/compare/v1.18.0...v1.19.0) (2026-12-04)
+
+
+### Features
+
+* **search:** search transactions across every field ([#89](https://github.com/Shir0o/Budget/issues/89)) ([eaa562d](https://github.com/Shir0o/Budget/commit/eaa562dea6e1d1a12a8c20a11bcaace20f6d993e))
+
+
+### Bug Fixes
+
+* **core:** reset overspent categories to 0 at month end again ([#90](https://github.com/Shir0o/Budget/issues/90)) ([d44ff7d](https://github.com/Shir0o/Budget/commit/d44ff7dcfbf04ad114c6a281ed23255055d70e94))
+* **review:** clear imported transfer and tracking lines, stop calling them Unreviewed ([#91](https://github.com/Shir0o/Budget/issues/91)) ([1aa7176](https://github.com/Shir0o/Budget/commit/1aa7176896e7925c2d8d581071c644e906ff9ce3))
+
 ## [1.18.0](https://github.com/Shir0o/Budget/compare/v1.17.1...v1.18.0) (2026-12-03)
 
 
