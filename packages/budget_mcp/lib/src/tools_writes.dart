@@ -497,7 +497,8 @@ final writeTools = <WriteTool>[
     description:
         'Marks Reviewed, as one change, every Unreviewed line that a one-time '
         'import (such as from Actual) brought in and that already has a '
-        'Category and Personal or Business, and a recipient for a gift. Lines '
+        'Category and Personal or Business, and a recipient for a gift, plus '
+        'its transfer and tracking-account lines, which need nothing. Lines '
         'that still need something stay Unreviewed, and lines from bank sync '
         'or added by hand are never touched. Revert it with revert_change.',
     arguments: {'budgetId': BudgetTools._budgetId},

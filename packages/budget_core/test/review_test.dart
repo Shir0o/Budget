@@ -624,6 +624,37 @@ void main() {
     });
   });
 
+  group('needsReview', () {
+    test('only counts lines Review would list', () {
+      final budget = _Budget();
+      const bankSync = Actor.fromValue('bank-sync');
+      final savings = budget.addAccount('Savings', AccountType.savings);
+      final retirement = budget.addAccount('401k', AccountType.tracking);
+      final transfer = budget.transfer(savings, 10000, actor: bankSync);
+      final fee =
+          budget
+                  .run(
+                    CreateTransaction(
+                      accountId: retirement,
+                      date: _nov12,
+                      amount: const Money(-1500),
+                      payee: 'Fund fee',
+                      lines: [const LineInput(amount: Money(-1500))],
+                    ),
+                    bankSync,
+                  )
+                  .single
+                  .payload['transactionId']
+              as String;
+      final spend = budget.spend(4820, actor: bankSync);
+      final state = budget.state;
+
+      expect(state.needsReview(state.transaction(transfer)!), isFalse);
+      expect(state.needsReview(state.transaction(fee)!), isFalse);
+      expect(state.needsReview(state.transaction(spend)!), isTrue);
+    });
+  });
+
   group('payeeHint', () {
     test("is the payee's most recently Reviewed values", () {
       final budget = _Budget();
@@ -798,6 +829,50 @@ void main() {
         );
       }
       expect(budget.run(const MarkImportedReviewed()), hasLength(1));
+    });
+
+    test('marks imported transfer and tracking-account lines too', () {
+      final budget = _Budget();
+      final savings = budget.addAccount('Savings', AccountType.savings);
+      final retirement = budget.addAccount('401k', AccountType.tracking);
+      final importedTransfer = budget.transfer(
+        savings,
+        10000,
+        actor: Actor.imported,
+      );
+      final bankTransfer = budget.transfer(
+        savings,
+        2500,
+        actor: Actor.bankSync,
+      );
+      String fee(Actor actor) =>
+          budget
+                  .run(
+                    CreateTransaction(
+                      accountId: retirement,
+                      date: _nov12,
+                      amount: const Money(-1500),
+                      payee: 'Fund fee',
+                      lines: [const LineInput(amount: Money(-1500))],
+                    ),
+                    actor,
+                  )
+                  .single
+                  .payload['transactionId']
+              as String;
+      final importedFee = fee(Actor.imported);
+      final bankFee = fee(Actor.bankSync);
+      final otherSide = budget.state
+          .transaction(importedTransfer)!
+          .transferTransactionId!;
+
+      budget.run(const MarkImportedReviewed(), mcp);
+
+      expect(budget.line(importedTransfer).reviewed, isTrue);
+      expect(budget.line(otherSide).reviewed, isTrue);
+      expect(budget.line(importedFee).reviewed, isTrue);
+      expect(budget.line(bankTransfer).reviewed, isFalse);
+      expect(budget.line(bankFee).reviewed, isFalse);
     });
 
     test('changes nothing when no imported line is ready', () {
