@@ -30,6 +30,7 @@ final class TransactionSearchIndex {
   /// `unreviewed`, `reviewed`, `cleared`, `reconciled`, `transfer`, `split`,
   /// `income` or `expense`. Prefix a term with `-` to exclude it.
   List<Transaction> search(String query, {int? limit}) {
+    if (limit != null && limit <= 0) return const [];
     final clauses = _parse(query);
     if (clauses.isEmpty) return const [];
     final matches = <Transaction>[];
@@ -198,41 +199,50 @@ final class _TextClause implements _Clause {
 }
 
 final class _AmountClause implements _Clause {
-  _AmountClause(this.operator, this.cents);
+  _AmountClause(this.operator, this.cents, {this.negate = false});
 
   final String operator;
   final int cents;
+  final bool negate;
 
   @override
   bool matches(_Entry entry) {
     final value = entry.magnitudeCents;
-    return switch (operator) {
+    final found = switch (operator) {
       '>' => value > cents,
       '>=' => value >= cents,
       '<' => value < cents,
       '<=' => value <= cents,
       _ => value == cents,
     };
+    return negate ? !found : found;
   }
 }
 
 final class _DateClause implements _Clause {
-  _DateClause(this.operator, this.value, {required this.fullDate});
+  _DateClause(
+    this.operator,
+    this.value, {
+    required this.fullDate,
+    this.negate = false,
+  });
 
   final String operator;
 
   /// `YYYY-MM` or `YYYY-MM-DD`.
   final String value;
   final bool fullDate;
+  final bool negate;
 
   @override
   bool matches(_Entry entry) {
     final valueToCompare = fullDate ? entry.date : entry.month;
-    return switch (operator) {
+    final found = switch (operator) {
       'before' => valueToCompare.compareTo(value) < 0,
       'after' => valueToCompare.compareTo(value) > 0,
       _ => valueToCompare == value,
     };
+    return negate ? !found : found;
   }
 }
 
@@ -249,7 +259,7 @@ final class _FlagClause implements _Clause {
   }
 }
 
-final _tokens = RegExp(r'"([^"]*)"|(\S+)');
+final _tokens = RegExp(r'(-?[a-zA-Z]+):"([^"]*)"|"([^"]*)"|(\S+)');
 final _amount = RegExp(
   r'^(?:amount:)?(>=|<=|>|<|=)?\$?(-?\d[\d,]*(?:\.\d{1,2})?)$',
 );
@@ -258,7 +268,12 @@ final _date = RegExp(r'^(\d{4})-(\d{2})(?:-(\d{2}))?$');
 List<_Clause> _parse(String query) {
   final clauses = <_Clause>[];
   for (final match in _tokens.allMatches(query)) {
-    var token = (match.group(1) ?? match.group(2) ?? '').trim();
+    final prefixed = match.group(1);
+    var token =
+        (prefixed != null
+                ? '$prefixed:"${match.group(2)}"'
+                : match.group(3) ?? match.group(4) ?? '')
+            .trim();
     if (token.isEmpty) continue;
     var negate = false;
     if (token.length > 1 && token.startsWith('-')) {
@@ -269,7 +284,10 @@ List<_Clause> _parse(String query) {
 
     final colon = token.indexOf(':');
     final prefix = colon > 0 ? token.substring(0, colon) : '';
-    final value = colon > 0 ? token.substring(colon + 1) : token;
+    var value = colon > 0 ? token.substring(colon + 1) : token;
+    if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
+      value = value.substring(1, value.length - 1);
+    }
     if (value.isEmpty) continue;
 
     if (prefix == 'is') {
@@ -292,6 +310,7 @@ List<_Clause> _parse(String query) {
             prefix == 'month' ? 'on' : prefix,
             fullDate ? value : '${parsed.group(1)}-${parsed.group(2)}',
             fullDate: fullDate,
+            negate: negate,
           ),
         );
         continue;
@@ -300,12 +319,19 @@ List<_Clause> _parse(String query) {
 
     final amount = _amount.firstMatch(value);
     if (amount != null &&
+        (prefix.isEmpty || prefix == 'amount') &&
         (prefix == 'amount' ||
             amount.group(1) != null ||
             value.startsWith(r'$'))) {
       final parsed = Money.tryParse(amount.group(2)!);
       if (parsed != null) {
-        clauses.add(_AmountClause(amount.group(1) ?? '=', parsed.cents.abs()));
+        clauses.add(
+          _AmountClause(
+            amount.group(1) ?? '=',
+            parsed.cents.abs(),
+            negate: negate,
+          ),
+        );
         continue;
       }
     }
@@ -319,8 +345,7 @@ List<_Clause> _parse(String query) {
       'recipient' => 'recipient',
       _ => 'all',
     };
-    final text = field == 'all' ? token : value;
-    clauses.add(_TextClause(field, text, negate: negate));
+    clauses.add(_TextClause(field, value, negate: negate));
   }
   return clauses;
 }

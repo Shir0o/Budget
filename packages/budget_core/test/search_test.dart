@@ -216,6 +216,32 @@ void main() {
       expect(budget.search('account:checking -expense'), ['Employer']);
     });
 
+    test('applies exclusions to amount and date filters', () {
+      final budget = _SearchBudget();
+      expect(
+        budget.search('-amount:>50'),
+        orderedEquals(['Mystery', 'Cafe', 'Green Grocer']),
+      );
+      expect(
+        budget.search('-on:2026-11'),
+        orderedEquals(['Mystery', 'Cafe', 'Bookstore']),
+      );
+    });
+
+    test('keeps a quoted field value together and does not treat other fields as amounts', () {
+      final budget = _SearchBudget();
+      expect(budget.search('payee:"Green Grocer"'), ['Green Grocer']);
+      expect(budget.search('memo:>50'), isEmpty);
+    });
+
+    test('a zero limit returns no rows', () {
+      final budget = _SearchBudget();
+      expect(
+        TransactionSearchIndex(budget.state).search('cafe', limit: 0),
+        isEmpty,
+      );
+    });
+
     test('is capped and lists newest first', () {
       final budget = _SearchBudget();
       expect(budget.search('category:everyday', limit: 1), ['Cafe']);
