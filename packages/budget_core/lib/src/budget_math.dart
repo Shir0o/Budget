@@ -147,19 +147,18 @@ final class _Ledger {
           final category = line.category;
           if (category == readyToAssignCategory) continue;
           if (category == null) {
-            // A payment to the card spends its Card Payment Category.
-            // Uncategorized card spending comes out of Ready to Assign, so
-            // it is funded. A cash advance goes to Ready to Assign instead,
-            // so its debt is unfunded.
+            // A payment to the card spends its Card Payment Category by its
+            // full amount, even below zero: the part beyond what it held
+            // paid unfunded debt with cash, so it is cash overspending and
+            // comes out of the next month's Ready to Assign (ticket 07
+            // example 11). Uncategorized card spending comes out of Ready to
+            // Assign, so it is funded. A cash advance goes to Ready to Assign
+            // instead, so its debt is unfunded.
             if (payment != null &&
                 !t.startingBalance &&
                 !state._isCashAdvance(t) &&
                 (t.isTransfer || line.amount.isNegative)) {
-              if (t.isTransfer) {
-                payFromPayment(payment, line.amount);
-              } else {
-                add(payment, -line.amount);
-              }
+              add(payment, -line.amount);
             }
             continue;
           }

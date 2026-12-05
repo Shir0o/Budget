@@ -175,16 +175,25 @@ void main() {
       expect(state.readyToAssign(_dec), const Money(90000));
     });
 
-    test('overpaying a card never makes its Payment Category negative', () {
+    test('ticket 07 example 11: paying unfunded debt is cash overspending', () {
       final budget = _Budget();
       final visa = budget.account('Visa', AccountType.creditCard, -5000);
       budget.assign(budget.payment(visa), 3000);
 
       budget.transfer(budget.checking, visa, 5000);
       final state = budget.state;
-      expect(budget.available(budget.payment(visa)), Money.zero);
+      expect(budget.available(budget.payment(visa)), const Money(-2000));
+      expect(
+        state.cashOverspending(budget.payment(visa), _nov),
+        const Money(2000),
+      );
       expect(state.balance(visa), Money.zero);
       expect(state.unfundedDebt(visa, _nov), Money.zero);
+      // The 20.00 paid without funding comes out of next month's Ready to
+      // Assign, and Visa Payment starts December at 0.
+      expect(state.readyToAssign(_nov), const Money(97000));
+      expect(state.readyToAssign(_dec), const Money(95000));
+      expect(state.available(budget.payment(visa), _dec), Money.zero);
     });
 
     test('ticket 07 example 4: credit overspending becomes card debt', () {
