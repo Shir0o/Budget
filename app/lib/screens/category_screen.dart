@@ -236,7 +236,7 @@ class _CategoryScreenState extends State<CategoryScreen> {
                                 _signed(covered),
                               ),
                               (
-                                'Assigned for ${monthName(month)}',
+                                'Assigned ahead',
                                 _signed(state.assigned(id, month) - covered),
                               ),
                             ] else

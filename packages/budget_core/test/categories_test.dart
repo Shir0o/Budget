@@ -18,7 +18,7 @@ Rejection _rejected(CommandResult result) {
 /// A budget named Home with a checking account holding [income], all of it
 /// in Ready to Assign.
 final class _Budget {
-  _Budget({Money income = const Money(500000)}) {
+  _Budget({Money income = const Money(500000), this.madeAt}) {
     _accepted(engine.execute(const CreateBudget(name: 'Home')));
     _accepted(
       engine.execute(
@@ -35,12 +35,19 @@ final class _Budget {
 
   final log = InMemoryEventLog();
   late BudgetEngine engine = _open();
+
+  /// The local time each command is made at; now when null.
+  DateTime? madeAt;
   late final String checking;
 
   BudgetState get state => engine.state;
 
-  BudgetEngine _open() =>
-      BudgetEngine(log: log, deviceId: 'device-a', actor: Actor.userAndroid);
+  BudgetEngine _open() => BudgetEngine(
+    log: log,
+    deviceId: 'device-a',
+    actor: Actor.userAndroid,
+    nowMs: () => (madeAt ?? DateTime.now()).millisecondsSinceEpoch,
+  );
 
   String group(String name) {
     final event = _accepted(engine.execute(CreateCategoryGroup(name: name)))
@@ -173,34 +180,57 @@ void main() {
       expect(state.readyToAssign(_dec), const Money(500000 - 2000 - 3000));
     });
 
-    test('Covered is the part of Assigned that brings a negative Carry '
-        'back to zero', () {
-      final budget = _Budget();
+    test('Covered is money assigned after spending put a Category below '
+        'zero', () {
+      final budget = _Budget(madeAt: DateTime(2026, 12, 1, 9));
       final dining = budget.category('Dining out');
       final groceries = budget.category('Groceries');
-      budget.assign(dining, _nov, 2000);
-      budget.spend(dining, CivilDate(2026, 11, 20), 5000);
-      budget.assign(dining, _dec, 10000);
-      budget.assign(groceries, _nov, 4000);
+      budget.assign(dining, _dec, 2000);
       budget.assign(groceries, _dec, 30000);
+      budget.spend(dining, CivilDate(2026, 12, 3), 5000);
+      budget.spend(groceries, CivilDate(2026, 12, 3), 28000);
+      budget.madeAt = DateTime(2026, 12, 6, 9);
+      budget.assign(dining, _dec, 10000);
       final state = budget.state;
 
-      // $30 carried in negative: $30 of December’s $100 covers it.
+      // $20 ahead, $50 spent, then $80 more: $30 of it covered.
       expect(state.covered(dining, _dec), const Money(3000));
-      expect(state.available(dining, _dec), const Money(7000));
-      // Nothing to cover when the Carry isn't negative.
-      expect(state.covered(dining, _nov), Money.zero);
+      expect(state.assigned(dining, _dec), const Money(10000));
+      expect(state.available(dining, _dec), const Money(5000));
+      // Assigned ahead and never below zero.
       expect(state.covered(groceries, _dec), Money.zero);
     });
 
-    test('Covered is at most Assigned', () {
-      final budget = _Budget();
-      final dining = budget.category('Dining out');
-      budget.spend(dining, CivilDate(2026, 11, 20), 5000);
-      budget.assign(dining, _dec, 2000);
+    test('spending dated the day an Assignment is made comes first', () {
+      final budget = _Budget(madeAt: DateTime(2026, 12, 6, 9));
+      final gas = budget.category('Gas');
+      budget.spend(gas, CivilDate(2026, 12, 6), 6218);
+      budget.assign(gas, _dec, 6218);
 
-      expect(budget.state.covered(dining, _dec), const Money(2000));
+      expect(budget.state.covered(gas, _dec), const Money(6218));
+      expect(budget.state.available(gas, _dec), Money.zero);
+    });
+
+    test('an Assignment made before its month is ahead, not Covered', () {
+      final budget = _Budget(madeAt: DateTime(2026, 11, 25, 9));
+      final dining = budget.category('Dining out');
+      budget.assign(dining, _dec, 2000);
+      budget.spend(dining, CivilDate(2026, 12, 3), 5000);
+
+      expect(budget.state.covered(dining, _dec), Money.zero);
       expect(budget.state.available(dining, _dec), const Money(-3000));
+    });
+
+    test('an Assignment to a past month that ended below zero is Covered', () {
+      final budget = _Budget(madeAt: DateTime(2026, 11, 1, 9));
+      final dining = budget.category('Dining out');
+      budget.assign(dining, _nov, 2000);
+      budget.spend(dining, CivilDate(2026, 11, 20), 5000);
+      budget.madeAt = DateTime(2026, 12, 3, 9);
+      budget.assign(dining, _nov, 5000);
+
+      expect(budget.state.covered(dining, _nov), const Money(3000));
+      expect(budget.state.available(dining, _nov), Money.zero);
     });
 
     test('is zero before a Category has any money', () {

@@ -6,15 +6,24 @@ final class _CategoryMonth {
     required this.activity,
     required this.available,
     this.creditOverspent = Money.zero,
+    this.covered = Money.zero,
   });
 
   final Money activity;
   final Money available;
   final Money creditOverspent;
+  final Money covered;
 
   Money get cashOverspent =>
       available.isNegative ? -available - creditOverspent : Money.zero;
 }
+
+typedef _Change = ({
+  String category,
+  CalendarMonth month,
+  Money delta,
+  CivilDate? madeOn,
+});
 
 /// Ticket 07's budget math, worked out month by month from the first month
 /// with an Assignment or a transaction to the last.
@@ -53,6 +62,11 @@ final class _Ledger {
           if (line.category case final c? when c != readyToAssignCategory) c,
     };
 
+    final changes = <CalendarMonth, List<_Change>>{};
+    for (final change in state._assignmentChanges) {
+      changes.putIfAbsent(change.month, () => []).add(change);
+    }
+
     var previous = <String, Money>{};
     var next = 0;
     for (
@@ -71,6 +85,46 @@ final class _Ledger {
         lastActive[c] = month;
       }
 
+      // Covered: the same month again, with each Assignment applied on the
+      // day it was made instead of at the start. Money assigned while the
+      // Category is already below zero covers spending. This pass only
+      // counts; Available above doesn't depend on it.
+      final running = {for (final c in ids) c: _carry(previous[c])};
+      final covered = <String, Money>{};
+      final firstDay = CivilDate(month.year, month.month, 1);
+      final later = <_Change>[];
+      for (final change in changes[month] ?? const <_Change>[]) {
+        if (change.madeOn case final made? when made.compareTo(firstDay) >= 0) {
+          later.add(change);
+        } else {
+          running[change.category] = running[change.category]! + change.delta;
+        }
+      }
+      // List.sort isn't stable, so break ties on the order applied.
+      final indexed = later.indexed.toList()
+        ..sort((a, b) {
+          final byDay = a.$2.madeOn!.compareTo(b.$2.madeOn!);
+          return byDay != 0 ? byDay : a.$1 - b.$1;
+        });
+      later
+        ..clear()
+        ..addAll([for (final (_, change) in indexed) change]);
+      var nextChange = 0;
+      // Applies the Assignments made before [day], or all that are left.
+      void assignBefore(CivilDate? day) {
+        for (; nextChange < later.length; nextChange++) {
+          final change = later[nextChange];
+          if (day != null && change.madeOn!.compareTo(day) >= 0) return;
+          final held = running[change.category]!;
+          if (change.delta.isPositive && held.isNegative) {
+            covered[change.category] =
+                (covered[change.category] ?? Money.zero) +
+                (change.delta.compareTo(-held) < 0 ? change.delta : -held);
+          }
+          running[change.category] = held + change.delta;
+        }
+      }
+
       void payFromPayment(String c, Money payment) {
         final held = balance[c]!;
         if (!held.isPositive) return;
@@ -81,6 +135,7 @@ final class _Ledger {
       for (; next < transactions.length; next++) {
         final t = transactions[next];
         if (CalendarMonth.of(t.date) != month) break;
+        assignBefore(t.date);
         // Card behavior follows the account's current type: a checking
         // account corrected to creditCard makes its historical spending card
         // spending again, and a card corrected back to checking stops.
@@ -110,6 +165,7 @@ final class _Ledger {
           }
           final before = balance[category]!;
           add(category, line.amount);
+          running[category] = running[category]! + line.amount;
           if (payment == null) continue;
           if (line.amount.isNegative) {
             final spent = -line.amount;
@@ -127,9 +183,13 @@ final class _Ledger {
         }
       }
 
+      assignBefore(null);
+
       for (final c in ids) {
         final available = balance[c]!;
         final credit = unfunded[c] ?? Money.zero;
+        final assigned = state.assigned(c, month);
+        final cover = covered[c] ?? Money.zero;
         _months.putIfAbsent(c, () => {})[month] = _CategoryMonth(
           activity: activity[c]!,
           available: available,
@@ -138,6 +198,11 @@ final class _Ledger {
               : (-available).compareTo(credit) < 0
               ? -available
               : credit,
+          covered: !assigned.isPositive
+              ? Money.zero
+              : cover.compareTo(assigned) > 0
+              ? assigned
+              : cover,
         );
       }
       previous = balance;

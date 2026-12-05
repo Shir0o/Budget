@@ -192,9 +192,9 @@ final class BudgetTools {
       name: 'get_month',
       description:
           'One month: Ready to Assign, then each Category’s Assigned, '
-          'Covered (the part of Assigned that paid back overspending carried '
-          'in from earlier months), Activity, Available and overspending, '
-          'and what its Target needs.',
+          'Covered (the part of Assigned made after spending had already '
+          'put the Category below zero that month), Activity, Available and '
+          'overspending, and what its Target needs.',
       arguments: {
         'budgetId': _budgetId,
         'month': {

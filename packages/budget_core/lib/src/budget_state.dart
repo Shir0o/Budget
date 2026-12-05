@@ -373,6 +373,10 @@ final class BudgetState {
   /// Totals by Category id, then month.
   final _assigned = <String, Map<CalendarMonth, Money>>{};
 
+  /// Each Assignment change in the order applied, with the local day it was
+  /// made on, for [covered]. Null for an imported one.
+  final _assignmentChanges = <_Change>[];
+
   /// Card Payment Category ids by card account id.
   final _cardPayment = <String, String>{};
 
@@ -504,15 +508,14 @@ final class BudgetState {
     return previous.isNegative ? Money.zero : previous;
   }
 
-  /// The part of [month]'s Assigned that only brought a negative Carry back
-  /// to zero: money that covered overspending from an earlier month rather
-  /// than funding this one. The rest of Assigned is for [month] itself.
-  Money covered(String categoryId, CalendarMonth month) {
-    final carried = carry(categoryId, month);
-    final assigned = this.assigned(categoryId, month);
-    if (!carried.isNegative || !assigned.isPositive) return Money.zero;
-    return assigned.compareTo(-carried) < 0 ? assigned : -carried;
-  }
+  /// The part of [month]'s Assigned that was made while [categoryId] was
+  /// already below zero in [month], up to what brought it back to zero:
+  /// money assigned after the fact to cover spending, as opposed to money
+  /// assigned ahead. An Assignment counts from the local day it was made;
+  /// spending dated that same day comes first. Imported Assignments count
+  /// as made ahead.
+  Money covered(String categoryId, CalendarMonth month) =>
+      _ledger.at(categoryId, month)?.covered ?? Money.zero;
 
   /// Carry + Assigned + Activity (ticket 07).
   Money available(String categoryId, CalendarMonth month) =>
@@ -859,12 +862,20 @@ final class BudgetState {
           cardAccountId: category.cardAccountId,
         );
       case EventType.assignmentChanged:
-        _add(
-          _assigned,
-          p['category'] as String,
-          CalendarMonth.parse(p['month'] as String),
-          Money(p['deltaCents'] as int),
-        );
+        final category = p['category'] as String;
+        final month = CalendarMonth.parse(p['month'] as String);
+        final delta = Money(p['deltaCents'] as int);
+        _add(_assigned, category, month, delta);
+        _assignmentChanges.add((
+          category: category,
+          month: month,
+          delta: delta,
+          madeOn: event.actor == Actor.imported
+              ? null
+              : CivilDate.fromDateTime(
+                  DateTime.fromMillisecondsSinceEpoch(event.hlc.wallMs),
+                ),
+        ));
       case EventType.targetSet:
         _targets[p['categoryId'] as String] = Target.fromJson(
           (p['target'] as Map).cast<String, Object?>(),

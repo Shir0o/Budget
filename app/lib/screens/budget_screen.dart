@@ -603,8 +603,8 @@ class _CategoryRow extends StatelessWidget {
                 if (state.covered(category.id, month) case final covered
                     when covered.isPositive)
                   Text(
-                    '${covered.formatDollars()} covered '
-                    '${monthName(month.previous)}’s overspending',
+                    '${covered.formatDollars()} assigned to cover '
+                    'overspending',
                     key: ValueKey('covered-${category.id}'),
                     style: TextStyle(
                       fontSize: 12,
