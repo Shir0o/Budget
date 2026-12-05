@@ -72,6 +72,10 @@ void main() {
   testWidgets('All months shows every month with a running Available', (
     tester,
   ) async {
+    // Tall enough that both screens build every row.
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final seed = _Seed();
     await tester.pumpWidget(
       MaterialApp(
