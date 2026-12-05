@@ -110,13 +110,9 @@ final class CategoryHistory {
     String categoryId, {
     CalendarMonth? through,
   }) {
-    final histories = CategoryHistory.all(
-      state,
-      history,
-      [categoryId],
-      through: through,
-    );
-    return histories[categoryId]!;
+    final ids = [categoryId];
+    final all = CategoryHistory.all(state, history, ids, through: through);
+    return all[categoryId]!;
   }
 
   /// [CategoryHistory.of] for each of [categoryIds], in one pass over the

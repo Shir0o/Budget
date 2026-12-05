@@ -134,21 +134,12 @@ void main() {
     expect(month.available, const Money(23000));
 
     final rows = _money(month);
-    expect([for (final row in rows) row.title], [
-      'Market',
-      'Moved from Dining out',
-      'Assigned',
-    ]);
-    expect([for (final row in rows) row.amount], const [
-      Money(-12000),
-      Money(5000),
-      Money(30000),
-    ]);
-    expect([for (final row in rows) row.balance], const [
-      Money(23000),
-      Money(35000),
-      Money(30000),
-    ]);
+    final titles = [for (final row in rows) row.title];
+    expect(titles, ['Market', 'Moved from Dining out', 'Assigned']);
+    final amounts = [for (final row in rows) row.amount];
+    expect(amounts, const [Money(-12000), Money(5000), Money(30000)]);
+    final balances = [for (final row in rows) row.balance];
+    expect(balances, const [Money(23000), Money(35000), Money(30000)]);
     expect(rows.first.kind, CategoryHistoryKind.transaction);
     expect(rows.first.date, CivilDate(2026, 11, 12));
     expect(rows.first.actor, isNull);
@@ -157,10 +148,8 @@ void main() {
     expect(rows[1].groupId, isNotNull);
 
     final dining = _money(budget.of(budget.dining).months.single);
-    expect([for (final row in dining) row.title], [
-      'Moved to Groceries',
-      'Assigned',
-    ]);
+    final diningTitles = [for (final row in dining) row.title];
+    expect(diningTitles, ['Moved to Groceries', 'Assigned']);
     expect(dining.first.balance, const Money(5000));
   });
 
@@ -179,14 +168,10 @@ void main() {
     expect(dec.available, const Money(21000));
 
     final rows = _money(dec);
-    expect([for (final row in rows) row.date], [
-      CivilDate(2026, 12, 3),
-      CivilDate(2026, 12, 1),
-    ]);
-    expect([for (final row in rows) row.balance], const [
-      Money(21000),
-      Money(25000),
-    ]);
+    final dates = [for (final row in rows) row.date];
+    expect(dates, [CivilDate(2026, 12, 3), CivilDate(2026, 12, 1)]);
+    final balances = [for (final row in rows) row.balance];
+    expect(balances, const [Money(21000), Money(25000)]);
     for (final month in months) {
       expect(_money(month).first.balance, month.available);
     }
