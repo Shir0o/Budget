@@ -193,7 +193,9 @@ CommandResult _commitImport(
       case ByDateTarget(:final amount) || KeepAtLeastTarget(:final amount)
           when !amount.isPositive:
         return _invalidImport;
-      case DrivenByScheduleTarget():
+      case AverageSpendingTarget(:final months) when months < 1:
+        return _invalidImport;
+      case DrivenByScheduleTarget() || AverageSpendingTarget():
       case RepeatingTarget() || ByDateTarget() || KeepAtLeastTarget():
     }
   }

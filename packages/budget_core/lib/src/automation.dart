@@ -83,7 +83,8 @@ extension AutomationQueries on BudgetState {
   /// Category, or null when "reduce overfunding" doesn't apply: a dormant Card
   /// Payment Category, no Target, a By-date Target whose date has passed, a
   /// short Repeating Target with no due date this month, or a
-  /// Driven-by-schedule Target, which has no fixed amount of its own.
+  /// Driven-by-schedule Target, which has no fixed amount of its own. An
+  /// Average-spending Target holds this month's average.
   Money? targetHolding(String categoryId, CalendarMonth month) {
     if (category(categoryId)?.cardAccountId case final cardId?) {
       if (account(cardId)?.type != AccountType.creditCard) return null;
@@ -107,7 +108,23 @@ extension AutomationQueries on BudgetState {
       ByDateTarget(:final amount) => amount,
       KeepAtLeastTarget(:final amount) => amount,
       DrivenByScheduleTarget() => null,
+      AverageSpendingTarget t => averageSpending(categoryId, month, t.months),
     };
+  }
+
+  /// What [categoryId] spent on average in the [months] months before
+  /// [month], rounded up to the cent: its Activity's outflows less refunds,
+  /// over [months] even when some had no spending, as in Actual Budget. Zero
+  /// when refunds outweigh spending. [month] itself never counts, so a
+  /// future month's average includes months that haven't ended yet.
+  Money averageSpending(String categoryId, CalendarMonth month, int months) {
+    var spent = 0;
+    var before = month;
+    for (var i = 0; i < months; i++) {
+      before = before.previous;
+      spent -= activity(categoryId, before).cents;
+    }
+    return spent > 0 ? Money((spent + months - 1) ~/ months) : Money.zero;
   }
 
   /// The Suggestion Batch for [month]: the suggest-mode lines of a run.

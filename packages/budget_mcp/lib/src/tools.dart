@@ -814,13 +814,11 @@ final class BudgetTools {
                 ByDateTarget() => 'byDate',
                 KeepAtLeastTarget() => 'keepAtLeast',
                 DrivenByScheduleTarget() => 'schedule',
+                AverageSpendingTarget() => 'average',
               },
-              'amountCents': switch (target) {
-                RepeatingTarget(:final amount) => amount.cents,
-                ByDateTarget(:final amount) => amount.cents,
-                KeepAtLeastTarget(:final amount) => amount.cents,
-                DrivenByScheduleTarget() => null,
-              },
+              'amountCents': _amountOf(state, category.id, target, month),
+              if (target case AverageSpendingTarget(:final months))
+                'months': months,
               'automationMode': state.automationMode(category.id).name,
               'assignedCents': state.assigned(category.id, month).cents,
               'neededCents': state.needed(category.id, month).cents,
@@ -829,6 +827,21 @@ final class BudgetTools {
       ],
     };
   }
+
+  /// [target]'s amount in [month], or null for a Driven-by-schedule Target,
+  /// which has none. An Average-spending Target's is that month's average.
+  static int? _amountOf(
+    BudgetState state,
+    String categoryId,
+    Target target,
+    CalendarMonth month,
+  ) => switch (target) {
+    RepeatingTarget(:final amount) => amount.cents,
+    ByDateTarget(:final amount) => amount.cents,
+    KeepAtLeastTarget(:final amount) => amount.cents,
+    DrivenByScheduleTarget() => null,
+    AverageSpendingTarget() => state.targetHolding(categoryId, month)?.cents,
+  };
 
   Map<String, Object?> _schedules(BudgetState state, McpBudget budget) => {
     'budgetId': budget.id,

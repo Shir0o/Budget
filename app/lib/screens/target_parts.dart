@@ -67,6 +67,10 @@ String describeTarget(Target target, {int scheduled = 0}) => switch (target) {
     scheduled == 1
         ? 'Driven by schedule · 1 transaction'
         : 'Driven by schedule · $scheduled transactions',
+  AverageSpendingTarget(:final months) =>
+    months == 1
+        ? 'Average spending · last month'
+        : 'Average spending · last $months months',
 };
 
 /// `Nov`
@@ -74,12 +78,14 @@ String shortMonth(CalendarMonth month) => formatMonth(month).substring(0, 3);
 
 /// How [target]'s Needed in [month] is worked out, given what the Category
 /// holds before assigning: `600.00 over 6 months, Nov–Apr`. [scheduled] is
-/// how many Scheduled Transactions a Driven-by-schedule Target sums.
+/// how many Scheduled Transactions a Driven-by-schedule Target sums, and
+/// [average] what an Average-spending Target averages to in [month].
 String neededExplanation(
   Target target,
   CalendarMonth month,
   Money availableBeforeAssigning, {
   int scheduled = 0,
+  Money average = Money.zero,
 }) {
   String over(Money amount, CalendarMonth due) {
     final remaining = amount - availableBeforeAssigning;
@@ -114,6 +120,9 @@ String neededExplanation(
       scheduled == 1
           ? 'Sums 1 scheduled transaction'
           : 'Sums $scheduled scheduled transactions',
+    AverageSpendingTarget(:final months) =>
+      'Tops up to the $months-month average, ${average.format()} · has '
+          '${availableBeforeAssigning.format()}',
   };
 }
 

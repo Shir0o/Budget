@@ -18,9 +18,10 @@ How does each Target compute what a category needs, when and how does automation
 | **One-time by date** | amount A, date D | (A − Available-before-assigning) ÷ months left including m. After D: complete. If spending then drops Available below A, the target stays complete and does not refill. |
 | **Keep at least** | amount A | max(0, A − Available-before-assigning) |
 | **Driven by schedule** | none; uses the category's scheduled transactions | The sum, over each scheduled outflow in the category, of its implied Repeating target (its amount, recurrence, and next date). The category's Carry counts once across them: it goes to the monthly-or-longer schedule due last first, up to its amount, then to the next. Weekly or daily schedules ignore it. |
+| **Average spending** | N months (3 unless set) | max(0, Avg − Available-before-assigning), where Avg is the category's spending (outflows less refunds, from Activity) over the N calendar months before m, divided by N and rounded up to the cent; a month with no spending counts as 0, and Avg is 0 when refunds outweigh spending. It moves each month. It follows Actual Budget's `#template average N months`, except that it tops up from the Carry like the other spending kinds, where Actual assigns the full average whatever is left over. For a future month, the months before it that haven't ended count as they stand. |
 
 - **Available-before-assigning** follows YNAB and depends on the kind:
-  - **Repeating, Keep at least, and Driven by schedule** are for spending (YNAB's "Needed for spending" and "Refill up to"): Carry(c, m) alone. This month's Activity doesn't count, so paying the bill doesn't make the category look underfunded again. Example: Groceries $500 monthly, nothing carried, $500 assigned, $300 spent: Underfunded $0.
+  - **Repeating, Keep at least, Driven by schedule, and Average spending** are for spending (YNAB's "Needed for spending" and "Refill up to"): Carry(c, m) alone. This month's Activity doesn't count, so paying the bill doesn't make the category look underfunded again. Example: Groceries $500 monthly, nothing carried, $500 assigned, $300 spent: Underfunded $0.
   - **One-time by date** is a balance to reach (YNAB's "Have a balance of X by date"): Carry(c, m) + Activity(c, m).
 - **Underfunded(c, m)** = max(0, Needed − Assigned(c, m)).
 

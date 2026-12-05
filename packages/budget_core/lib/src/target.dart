@@ -32,6 +32,7 @@ sealed class Target {
       ),
       'keepAtLeast' => KeepAtLeastTarget(amount: amount()),
       'schedule' => const DrivenByScheduleTarget(),
+      'average' => AverageSpendingTarget(months: json['months'] as int),
       final kind => throw FormatException('Unknown Target kind', kind),
     };
   }
@@ -41,9 +42,10 @@ sealed class Target {
   /// the spending kinds (`BudgetState.availableBeforeAssigning`). Never
   /// negative.
   ///
-  /// A [DrivenByScheduleTarget] has nothing of its own to answer with: its
-  /// sum needs the Category's Scheduled Transactions, so
-  /// `BudgetState.needed` works it out.
+  /// A [DrivenByScheduleTarget] or an [AverageSpendingTarget] has nothing of
+  /// its own to answer with: the first sums the Category's Scheduled
+  /// Transactions and the second averages its spending, so
+  /// `BudgetState.needed` works them out.
   Money needed(CalendarMonth month, Money availableBeforeAssigning);
 
   Map<String, Object?> toJson();
@@ -178,6 +180,34 @@ final class DrivenByScheduleTarget extends Target {
 
   @override
   Map<String, Object?> toJson() => {'kind': 'schedule'};
+}
+
+/// What the Category spent on average over the [months] complete months
+/// before each month, as Actual Budget's `#template average N months` does.
+/// It has no amount of its own: the average comes from the Category's
+/// Activity, so `BudgetState.needed` works it out, and it moves each month.
+///
+/// Like a monthly [RepeatingTarget], it fills the Category up to that
+/// amount from its Carry, where Actual's template assigns the full average
+/// every month whatever is left over.
+final class AverageSpendingTarget extends Target {
+  const AverageSpendingTarget({this.months = 3});
+
+  /// 1 or more. 3 unless set.
+  final int months;
+
+  /// Zero: the average is over the Category's Activity, which a Target
+  /// can't see. `BudgetState.needed` answers for it.
+  @override
+  Money needed(CalendarMonth month, Money availableBeforeAssigning) =>
+      Money.zero;
+
+  /// max(0, [average] − Available before assigning).
+  Money neededFrom(Money average, Money availableBeforeAssigning) =>
+      _share(average - availableBeforeAssigning, 1);
+
+  @override
+  Map<String, Object?> toJson() => {'kind': 'average', 'months': months};
 }
 
 /// How many months from [from] to [to], both included. Zero when [to] is
