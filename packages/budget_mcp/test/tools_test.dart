@@ -277,6 +277,7 @@ void main() {
           .cast<Map>()
           .singleWhere((row) => row['id'] == seed.groceries);
       expect(groceries['assignedCents'], 30000);
+      expect(groceries['coveredCents'], 0);
       expect(groceries['targetNeededCents'], 40000);
       expect(groceries['group'], 'Everyday');
     });

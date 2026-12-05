@@ -192,7 +192,9 @@ final class BudgetTools {
       name: 'get_month',
       description:
           'One month: Ready to Assign, then each Category’s Assigned, '
-          'Activity, Available and overspending, and what its Target needs.',
+          'Covered (the part of Assigned made after spending had already '
+          'put the Category below zero that month), Activity, Available and '
+          'overspending, and what its Target needs.',
       arguments: {
         'budgetId': _budgetId,
         'month': {
@@ -517,6 +519,7 @@ final class BudgetTools {
             'group': state.categoryGroup(category.groupId)?.name ?? '',
             'archived': category.archived,
             'assignedCents': state.assigned(category.id, month).cents,
+            'coveredCents': state.covered(category.id, month).cents,
             'activityCents': state.activity(category.id, month).cents,
             'availableCents': state.available(category.id, month).cents,
             'cashOverspentCents': state

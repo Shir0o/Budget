@@ -229,10 +229,21 @@ class _CategoryScreenState extends State<CategoryScreen> {
                               'Carried from ${monthName(month.previous)}',
                               state.carry(id, month).format(),
                             ),
-                            (
-                              'Assigned this month',
-                              _signed(state.assigned(id, month)),
-                            ),
+                            if (state.covered(id, month) case final covered
+                                when covered.isPositive) ...[
+                              (
+                                'Assigned to cover overspending',
+                                _signed(covered),
+                              ),
+                              (
+                                'Assigned ahead',
+                                _signed(state.assigned(id, month) - covered),
+                              ),
+                            ] else
+                              (
+                                'Assigned this month',
+                                _signed(state.assigned(id, month)),
+                              ),
                             ('Activity', _signed(state.activity(id, month))),
                           ],
                           total: available.format(),

@@ -600,6 +600,17 @@ class _CategoryRow extends StatelessWidget {
                       available,
                     ],
                   ),
+                if (state.covered(category.id, month) case final covered
+                    when covered.isPositive)
+                  Text(
+                    '${covered.formatDollars()} assigned to cover '
+                    'overspending',
+                    key: ValueKey('covered-${category.id}'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: context.palette.muted,
+                    ),
+                  ),
                 for (final note in [
                   if (state.cashOverspending(category.id, month).isPositive)
                     'Overspent · comes out of '

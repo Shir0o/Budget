@@ -992,8 +992,14 @@ void main() {
       findsOneWidget,
     );
 
-    // Assigned, Activity and Available above the Categories.
-    for (final label in ['CATEGORY', 'ASSIGNED', 'ACTIVITY', 'AVAILABLE']) {
+    // Assigned, Covered, Activity and Available above the Categories.
+    for (final label in [
+      'CATEGORY',
+      'ASSIGNED',
+      'COVERED',
+      'ACTIVITY',
+      'AVAILABLE',
+    ]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
 
