@@ -111,6 +111,7 @@ final class ActualCategory {
     required this.groupId,
     required this.isIncome,
     required this.hidden,
+    this.goalDef,
   });
 
   final String id;
@@ -118,6 +119,9 @@ final class ActualCategory {
   final String groupId;
   final bool isIncome;
   final bool hidden;
+
+  /// Actual's `categories.goal_def` JSON string, when present.
+  final String? goalDef;
 }
 
 final class ActualPayee {
@@ -327,6 +331,7 @@ ActualExport _read(Database database, Map<String, Object?>? metadata) {
       groupId: _string(row, 'cat_group') ?? '',
       isIncome: _bool(row, 'is_income'),
       hidden: _bool(row, 'hidden'),
+      goalDef: has('goal_def') ? _string(row, 'goal_def') : null,
     ),
   );
 

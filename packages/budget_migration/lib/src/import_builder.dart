@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:budget_core/budget_core.dart';
 
 import 'actual_export.dart';
@@ -354,25 +356,44 @@ ImportPlan buildImportPlan({
     );
   }
 
-  // Targets from `#template` lines, best effort.
+  // Targets from `categories.goal_def` JSON or `#template` / `#goal` notes,
+  // best effort.
   final targets = <ImportTarget>[];
   final unconvertedTemplates = <String>[];
-  for (final MapEntry(key: id, value: note) in export.notes.entries) {
-    final category = mappedCategoryById[id];
-    if (category == null || category.income) continue;
+  for (final category in export.categories) {
+    final mapped = mappedCategoryById[category.id];
+    if (mapped == null || mapped.income) continue;
+
+    final goalDef = category.goalDef?.trim();
+    if (goalDef != null && goalDef.isNotEmpty) {
+      final parsedGoal = _parseGoalDefColumn(goalDef, today);
+      if (parsedGoal.hasTemplates) {
+        if (parsedGoal.target != null) {
+          targets.add(
+            ImportTarget(categoryId: mapped.id, target: parsedGoal.target!),
+          );
+        } else {
+          unconvertedTemplates.add(mapped.name);
+        }
+        continue;
+      }
+    }
+
+    final note = export.notes[category.id];
+    if (note == null || note.isEmpty) continue;
     final templateLines = [
       for (final line in note.split('\n'))
-        if (line.contains('#template')) line,
+        if (_directivePattern.hasMatch(line)) line,
     ];
     if (templateLines.isEmpty) continue;
     final target = templateLines.length == 1
         ? _parseTemplate(templateLines.single, today)
         : null;
     if (target == null) {
-      unconvertedTemplates.add(category.name);
+      unconvertedTemplates.add(mapped.name);
       continue;
     }
-    targets.add(ImportTarget(categoryId: category.id, target: target));
+    targets.add(ImportTarget(categoryId: mapped.id, target: target));
   }
   if (unconvertedTemplates.isNotEmpty) {
     warnings.add(
@@ -523,11 +544,145 @@ _transfer(
   );
 }
 
-/// One `#template` line as a Target, or null when it doesn't parse.
+final _directivePattern = RegExp(
+  r'#(?:template(?:-\d+)?|goal)\b',
+  caseSensitive: false,
+);
+
+/// Decodes Actual's `categories.goal_def` JSON column. `hasTemplates` is false
+/// when the column is null or an empty list so note fallback can run.
+({bool hasTemplates, Target? target}) _parseGoalDefColumn(
+  String raw,
+  CivilDate today,
+) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(raw);
+  } on FormatException {
+    return (hasTemplates: true, target: null);
+  }
+  if (decoded == null) return (hasTemplates: false, target: null);
+  if (decoded is! List) return (hasTemplates: true, target: null);
+  if (decoded.isEmpty) return (hasTemplates: false, target: null);
+  if (decoded.length != 1 || decoded.single is! Map) {
+    return (hasTemplates: true, target: null);
+  }
+  return (
+    hasTemplates: true,
+    target: _parseGoalDef(
+      (decoded.single as Map).cast<String, Object?>(),
+      today,
+    ),
+  );
+}
+
+Target? _parseGoalDef(Map<String, Object?> def, CivilDate today) {
+  switch (def['type']) {
+    case 'by' || 'spend':
+      final amount = _dollars(def['amount']);
+      final monthText = def['month'];
+      if (amount == null || monthText is! String) return null;
+      final due = _parseGoalDate(monthText);
+      if (due == null) return null;
+      if (def['annual'] is bool || def['repeat'] is int) {
+        final every = def['repeat'] is int ? def['repeat'] as int : 1;
+        if (every < 1) return null;
+        final interval = def['annual'] == true
+            ? TargetInterval.years
+            : TargetInterval.months;
+        return RepeatingTarget(
+          amount: amount,
+          every: every,
+          interval: interval,
+          nextDue: due,
+        );
+      }
+      return ByDateTarget(amount: amount, date: due);
+    case 'periodic':
+      final amount = _dollars(def['amount']);
+      if (amount == null || def['limit'] != null) return null;
+      final period = def['period'];
+      if (period is! Map) return null;
+      final unit = period['period'];
+      final interval = unit is String ? _targetInterval(unit) : null;
+      final every = period['amount'];
+      if (interval == null || every is! int || every < 1) return null;
+      var nextDue = CivilDate(today.year, today.month, 1);
+      if (def['starting'] case final String starting) {
+        final parsed = _parseGoalDate(starting);
+        if (parsed == null) return null;
+        nextDue = parsed;
+      }
+      return RepeatingTarget(
+        amount: amount,
+        every: every,
+        interval: interval,
+        nextDue: nextDue,
+      );
+    case 'simple':
+      if (def['monthly'] != null) {
+        if (def['limit'] != null) return null;
+        final monthly = _dollars(def['monthly']);
+        if (monthly == null) return null;
+        return RepeatingTarget(
+          amount: monthly,
+          every: 1,
+          interval: TargetInterval.months,
+          nextDue: CivilDate(today.year, today.month, 1),
+        );
+      }
+      if (def['limit'] case final Map limit) {
+        final limitAmount = _dollars(limit['amount']);
+        final period = limit['period'];
+        if (limitAmount != null && (period == null || period == 'monthly')) {
+          return KeepAtLeastTarget(amount: limitAmount);
+        }
+      }
+      return null;
+    case 'limit':
+      final amount = _dollars(def['amount']);
+      final period = def['period'];
+      if (amount != null && (period == null || period == 'monthly')) {
+        return KeepAtLeastTarget(amount: amount);
+      }
+      return null;
+    case 'goal':
+      final amount = _dollars(def['amount']);
+      return amount == null ? null : KeepAtLeastTarget(amount: amount);
+    case 'schedule':
+      return const DrivenByScheduleTarget();
+    default:
+      return null;
+  }
+}
+
+/// One `#template` or `#goal` line as a Target, or null when it doesn't parse.
 Target? _parseTemplate(String line, CivilDate today) {
-  final text = line.substring(line.indexOf('#template') + '#template'.length);
+  final goalMatch = RegExp(
+    r'#goal\b(.*)$',
+    caseSensitive: false,
+  ).firstMatch(line);
+  if (goalMatch != null) {
+    final amount = Money.tryParse(goalMatch[1]!.trim());
+    return amount == null || !amount.isPositive
+        ? null
+        : KeepAtLeastTarget(amount: amount);
+  }
+
+  final templateMatch = RegExp(
+    r'#template(?:-\d+)?\b(.*)$',
+    caseSensitive: false,
+  ).firstMatch(line);
+  if (templateMatch == null) return null;
+  final text = templateMatch[1]!.trim();
+  if (text.isEmpty) return null;
+
+  if (RegExp(r'^schedule\b', caseSensitive: false).hasMatch(text)) {
+    return const DrivenByScheduleTarget();
+  }
+
   final upTo = RegExp(
-    r'^\s*up to\s+(\$?[\d,]+(?:\.\d{1,2})?)',
+    r'^up\s+to\s+(\$?[\d,]+(?:\.\d{1,2})?)(?:\s+hold)?$',
     caseSensitive: false,
   ).firstMatch(text);
   if (upTo != null) {
@@ -536,36 +691,109 @@ Target? _parseTemplate(String line, CivilDate today) {
         ? null
         : KeepAtLeastTarget(amount: amount);
   }
-  final amountMatch = RegExp(r'^\s*(\$?[\d,]+(?:\.\d{1,2})?)').firstMatch(text);
+
+  final amountMatch = RegExp(r'^(\$?[\d,]+(?:\.\d{1,2})?)(.*)$')
+      .firstMatch(text);
   if (amountMatch == null) return null;
+  final rest = amountMatch[2]!;
+  if (rest.isNotEmpty && !RegExp(r'^\s').hasMatch(rest)) return null;
   final amount = Money.tryParse(amountMatch[1]!);
   if (amount == null || !amount.isPositive) return null;
+
+  if (RegExp(r'\bup\s+to\b', caseSensitive: false).hasMatch(rest)) {
+    return null;
+  }
+
+  CivilDate? due;
   final by = RegExp(
-    r'\bby\s+(\d{4})-(\d{1,2})',
+    r'\bby\s+(\d{4}-\d{1,2}(?:-\d{1,2})?)\b',
     caseSensitive: false,
-  ).firstMatch(text);
+  ).firstMatch(rest);
   if (by != null) {
-    final month = CalendarMonth(int.parse(by[1]!), int.parse(by[2]!));
-    return ByDateTarget(
+    due = _parseGoalDate(by[1]!);
+    if (due == null) return null;
+  }
+
+  int? every;
+  TargetInterval? interval;
+  final repeat = RegExp(
+    r'\brepeat\s+every\s+(?:(\d+)\s+)?(day|week|month|year)s?\b',
+    caseSensitive: false,
+  ).firstMatch(rest);
+  if (repeat != null) {
+    every = repeat[1] == null ? 1 : int.parse(repeat[1]!);
+    if (every < 1) return null;
+    interval = _targetInterval(repeat[2]!.toLowerCase());
+    if (interval == null) return null;
+  }
+
+  CivilDate? startDate;
+  final starting = RegExp(
+    r'\bstarting\s+(\d{4}-\d{1,2}-\d{1,2})\b',
+    caseSensitive: false,
+  ).firstMatch(rest);
+  if (starting != null) {
+    startDate = _parseGoalDate(starting[1]!);
+    if (startDate == null) return null;
+  }
+
+  if (due != null && every != null && interval != null) {
+    return RepeatingTarget(
       amount: amount,
-      date: CivilDate(month.year, month.month, 1).addMonths(1).addDays(-1),
+      every: every,
+      interval: interval,
+      nextDue: due,
     );
   }
-  final repeat = RegExp(
-    r'repeat every\s+(\d+)\s+(day|week|month|year)s?',
-    caseSensitive: false,
-  ).firstMatch(text);
-  final every = repeat == null ? 1 : int.parse(repeat[1]!);
-  final interval = switch (repeat?[2]?.toLowerCase()) {
-    'day' => TargetInterval.days,
-    'week' => TargetInterval.weeks,
-    'year' => TargetInterval.years,
-    _ => TargetInterval.months,
-  };
-  return RepeatingTarget(
-    amount: amount,
-    every: every,
-    interval: interval,
-    nextDue: CivilDate(today.year, today.month, 1),
-  );
+  if (due != null) {
+    return ByDateTarget(amount: amount, date: due);
+  }
+  if (every != null && interval != null) {
+    return RepeatingTarget(
+      amount: amount,
+      every: every,
+      interval: interval,
+      nextDue: startDate ?? CivilDate(today.year, today.month, 1),
+    );
+  }
+  if (rest.trim().isEmpty) {
+    return RepeatingTarget(
+      amount: amount,
+      every: 1,
+      interval: TargetInterval.months,
+      nextDue: CivilDate(today.year, today.month, 1),
+    );
+  }
+  return null;
 }
+
+Money? _dollars(Object? value) {
+  final Money? amount = switch (value) {
+    final int dollars => Money(dollars * 100),
+    final double dollars => Money.tryParse(dollars.toString()),
+    final String text => Money.tryParse(text),
+    _ => null,
+  };
+  return amount != null && amount.isPositive ? amount : null;
+}
+
+CivilDate? _parseGoalDate(String text) {
+  final match = RegExp(r'^(\d{4})-(\d{1,2})(?:-(\d{1,2}))?$').firstMatch(text);
+  if (match == null) return null;
+  final year = int.parse(match[1]!);
+  final month = int.parse(match[2]!);
+  if (month < 1 || month > 12) return null;
+  final lastDay = CivilDate(year, month, 1).addMonths(1).addDays(-1);
+  if (match[3] == null) return lastDay;
+  final day = int.parse(match[3]!);
+  if (day < 1 || day > lastDay.day) return null;
+  return CivilDate(year, month, day);
+}
+
+TargetInterval? _targetInterval(String unit) => switch (unit.toLowerCase()) {
+  'day' || 'days' => TargetInterval.days,
+  'week' || 'weeks' => TargetInterval.weeks,
+  'month' || 'months' => TargetInterval.months,
+  'year' || 'years' => TargetInterval.years,
+  _ => null,
+};
