@@ -21,8 +21,9 @@ final class BudgetMcpServer extends MCPServer with ToolsSupport {
           inputSchema: ObjectSchema.fromMap(spec.inputSchema),
           annotations: ToolAnnotations(
             readOnlyHint: !spec.writes,
-            // A write tool only adds or edits; nothing is deleted.
-            destructiveHint: false,
+            // Only delete_transaction and delete_schedule remove anything,
+            // and both are revertable.
+            destructiveHint: spec.destructive,
             openWorldHint: false,
           ),
         ),
@@ -49,7 +50,9 @@ const _instructions =
     'Access to one local budget, as far as Settings allows: Off, Read-only or '
     'Read-write. Every string is redacted: card and account numbers never '
     'leave the device, and account names carry at most a last-4 suffix. '
-    'Nothing here deletes anything. Only a person marks a line Reviewed in '
+    'Nothing here deletes a budget, an account or a Category; '
+    'delete_transaction and delete_schedule can be reverted. '
+    'Only a person marks a line Reviewed in '
     'the app, except mark_imported_reviewed, which does it for lines a '
     'one-time import brought in. Each write is one Event group with actor mcp:<client>, '
     'revertable with revert_change or from Change History.';

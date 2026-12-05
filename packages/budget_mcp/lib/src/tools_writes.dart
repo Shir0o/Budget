@@ -41,6 +41,7 @@ final class WriteTool {
     required this.description,
     this.arguments = const {},
     this.required = const [],
+    this.destructive = false,
     required this.build,
   });
 
@@ -48,6 +49,10 @@ final class WriteTool {
   final String description;
   final Map<String, Object?> arguments;
   final List<String> required;
+
+  /// Whether it removes something, such as a transaction. Even then the
+  /// removal is one change that `revert_change` brings back.
+  final bool destructive;
 
   /// The Command one call runs, or a refusal for its arguments.
   final Command Function(ToolRequest request, CalendarMonth thisMonth) build;
@@ -58,6 +63,7 @@ final class WriteTool {
     arguments: arguments,
     required: required,
     writes: true,
+    destructive: destructive,
   );
 }
 
@@ -102,6 +108,10 @@ const _monthArgument = {
 const _amount = {
   'type': 'integer',
   'description': 'Whole cents. Negative for an outflow.',
+};
+const _accountType = {
+  'type': 'string',
+  'enum': ['checking', 'savings', 'cash', 'creditCard', 'tracking'],
 };
 const _interval = {
   'type': 'string',
@@ -383,10 +393,7 @@ final writeTools = <WriteTool>[
     arguments: {
       'budgetId': BudgetTools._budgetId,
       'accountId': {'type': 'string'},
-      'type': {
-        'type': 'string',
-        'enum': ['checking', 'savings', 'cash', 'creditCard', 'tracking'],
-      },
+      'type': _accountType,
     },
     required: ['budgetId', 'accountId', 'type'],
     build: _setAccountType,
@@ -402,6 +409,230 @@ final writeTools = <WriteTool>[
     },
     required: ['budgetId', 'categoryId'],
     build: _archiveCategory,
+  ),
+  WriteTool(
+    name: 'delete_transaction',
+    description:
+        'Deletes a transaction, a transfer’s both sides included. It is one '
+        'change that revert_change brings back.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'transactionId': {'type': 'string'},
+    },
+    required: ['budgetId', 'transactionId'],
+    destructive: true,
+    build: _deleteTransaction,
+  ),
+  WriteTool(
+    name: 'create_transfer',
+    description:
+        'Moves money between two accounts as a linked pair, such as paying a '
+        'card from checking. Between two budget accounts it takes no '
+        'Category; from a budget account to a tracking account it needs one; '
+        'from a tracking account into the budget it needs a Category or '
+        'readyToAssign.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'fromAccountId': _accountId,
+      'toAccountId': _accountId,
+      'amountCents': {
+        'type': 'integer',
+        'description': 'Whole cents, above 0.',
+      },
+      'date': {'type': 'string', 'description': 'YYYY-MM-DD.'},
+      'categoryId': _categoryId,
+      'memo': {'type': 'string'},
+    },
+    required: [
+      'budgetId',
+      'fromAccountId',
+      'toAccountId',
+      'amountCents',
+      'date',
+    ],
+    build: _createTransfer,
+  ),
+  WriteTool(
+    name: 'reconcile',
+    description:
+        'Reconciles an account against the balance the bank shows on a date: '
+        'when the cleared balance matches, its cleared transactions become '
+        'Reconciled. On a mismatch it is refused, unless addAdjustment is '
+        'true: then an Unreviewed adjustment to Ready to Assign makes up the '
+        'difference.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'accountId': _accountId,
+      'date': {'type': 'string', 'description': 'YYYY-MM-DD.'},
+      'bankBalanceCents': {
+        'type': 'integer',
+        'description':
+            'The bank’s balance in whole cents; negative for '
+            'money owed on a card.',
+      },
+      'addAdjustment': {'type': 'boolean'},
+    },
+    required: ['budgetId', 'accountId', 'date', 'bankBalanceCents'],
+    build: _reconcile,
+  ),
+  WriteTool(
+    name: 'add_account',
+    description:
+        'Adds an account with its starting balance. A credit card gets its '
+        'Card Payment Category. A full account or card number in the name '
+        'is refused; a last-4 suffix is fine.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'name': {'type': 'string'},
+      'type': _accountType,
+      'startingBalanceCents': {
+        'type': 'integer',
+        'description': 'Whole cents; negative for money owed on a card.',
+      },
+      'date': {
+        'type': 'string',
+        'description': 'YYYY-MM-DD the balance is as of.',
+      },
+    },
+    required: ['budgetId', 'name', 'type', 'startingBalanceCents', 'date'],
+    build: _addAccount,
+  ),
+  WriteTool(
+    name: 'archive_account',
+    description:
+        'Archives (closes) an account. Refused while its balance is not 0.00.',
+    arguments: {'budgetId': BudgetTools._budgetId, 'accountId': _accountId},
+    required: ['budgetId', 'accountId'],
+    build: _archiveAccount,
+  ),
+  WriteTool(
+    name: 'unarchive_account',
+    description: 'Reopens an archived account.',
+    arguments: {'budgetId': BudgetTools._budgetId, 'accountId': _accountId},
+    required: ['budgetId', 'accountId'],
+    build: _unarchiveAccount,
+  ),
+  WriteTool(
+    name: 'create_category_group',
+    description: 'Adds a Category group. create_category then adds to it.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'name': {'type': 'string'},
+    },
+    required: ['budgetId', 'name'],
+    build: _createCategoryGroup,
+  ),
+  WriteTool(
+    name: 'set_automation_mode',
+    description:
+        'Sets how a Category’s Target is funded each month: off, suggest (the '
+        'person accepts) or auto.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'categoryId': _categoryId,
+      'mode': {
+        'type': 'string',
+        'enum': ['off', 'suggest', 'auto'],
+      },
+    },
+    required: ['budgetId', 'categoryId', 'mode'],
+    build: _setAutomationMode,
+  ),
+  WriteTool(
+    name: 'set_priority',
+    description:
+        'Sets the order Targets are filled in by Assign all and automation. '
+        'Categories left out follow, in their order on screen.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'categoryIds': {
+        'type': 'array',
+        'items': {'type': 'string'},
+        'minItems': 1,
+      },
+    },
+    required: ['budgetId', 'categoryIds'],
+    build: _setPriority,
+  ),
+  WriteTool(
+    name: 'assign_all_underfunded',
+    description:
+        'The app’s Assign all: fills every Category with a Target that is '
+        'short in the month, in priority order, from Ready to Assign until it '
+        'reaches 0.00.',
+    arguments: {'budgetId': BudgetTools._budgetId, 'month': _monthArgument},
+    required: ['budgetId'],
+    build: _assignAllUnderfunded,
+  ),
+  WriteTool(
+    name: 'reduce_overfunding',
+    description:
+        'The app’s Reduce overfunding: takes what each Category with a Target '
+        'holds above what the Target needs in the month back to Ready to '
+        'Assign. Categories without a Target are left alone.',
+    arguments: {'budgetId': BudgetTools._budgetId, 'month': _monthArgument},
+    required: ['budgetId'],
+    build: _reduceOverfunding,
+  ),
+  WriteTool(
+    name: 'delete_schedule',
+    description:
+        'Deletes a Scheduled Transaction (list_schedules gives the ids). It '
+        'is one change that revert_change brings back.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'scheduleId': {'type': 'string'},
+    },
+    required: ['budgetId', 'scheduleId'],
+    destructive: true,
+    build: _deleteSchedule,
+  ),
+  WriteTool(
+    name: 'enter_schedule',
+    description:
+        'Enters a Scheduled Transaction now as a real, Unreviewed transaction '
+        'dated its next due date, and moves the schedule on by one interval.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'scheduleId': {'type': 'string'},
+    },
+    required: ['budgetId', 'scheduleId'],
+    build: _enterSchedule,
+  ),
+  WriteTool(
+    name: 'create_business_tag',
+    description:
+        'Adds a custom Business Tag. line is its Schedule C line '
+        '(${scheduleCLines.join(', ')}). rule is full, percent (with '
+        'percent), businessUse (set each year with set_business_use) or '
+        'perRecipientCap (with capCents).',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'name': {'type': 'string'},
+      'line': {'type': 'string', 'enum': scheduleCLines},
+      'rule': {
+        'type': 'string',
+        'enum': ['full', 'percent', 'businessUse', 'perRecipientCap'],
+      },
+      'percent': {'type': 'integer', 'minimum': 1, 'maximum': 100},
+      'capCents': {'type': 'integer', 'minimum': 1},
+    },
+    required: ['budgetId', 'name', 'line', 'rule'],
+    build: _createBusinessTag,
+  ),
+  WriteTool(
+    name: 'set_business_use',
+    description:
+        'Sets a Business Tag’s business-use % for one tax year, such as a '
+        'phone used half for work.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'tag': {'type': 'string'},
+      'year': {'type': 'integer'},
+      'percent': {'type': 'integer', 'minimum': 0, 'maximum': 100},
+    },
+    required: ['budgetId', 'tag', 'year', 'percent'],
+    build: _setBusinessUse,
   ),
   WriteTool(
     name: 'suggest_review',
@@ -508,8 +739,9 @@ final writeTools = <WriteTool>[
   WriteTool(
     name: 'revert_change',
     description:
-        'Reverts one Event group MCP wrote, by the groupId a write tool '
-        'returned. Nothing is erased, and a revert can be redone.',
+        'Reverts one change by its groupId: one a write tool returned, or any '
+        'from get_change_history, the app’s own included. Nothing is erased, '
+        'and a revert can be redone by reverting it.',
     arguments: {
       'budgetId': BudgetTools._budgetId,
       'groupId': {'type': 'string'},
@@ -662,14 +894,7 @@ Command _renameAccount(ToolRequest request, CalendarMonth thisMonth) =>
 Command _setAccountType(ToolRequest request, CalendarMonth thisMonth) =>
     SetAccountType(
       accountId: request.requireString('accountId'),
-      type:
-          AccountType.values.asNameMap()[request.requireOneOf('type', const [
-            'checking',
-            'savings',
-            'cash',
-            'creditCard',
-            'tracking',
-          ])]!,
+      type: _accountTypeOf(request),
     );
 
 Command _setLineCategory(ToolRequest request, CalendarMonth thisMonth) =>
@@ -752,6 +977,106 @@ LinePart _linePart(Map<String, Object?> part) {
     },
   );
 }
+
+Command _deleteTransaction(ToolRequest request, CalendarMonth thisMonth) =>
+    DeleteTransaction(transactionId: request.requireString('transactionId'));
+
+Command _createTransfer(ToolRequest request, CalendarMonth thisMonth) =>
+    CreateTransfer(
+      fromAccountId: request.requireString('fromAccountId'),
+      toAccountId: request.requireString('toAccountId'),
+      amount: Money(request.requireInt('amountCents')),
+      date: request.requireDate('date'),
+      category: request.string('categoryId'),
+      memo: request.text('memo') ?? '',
+    );
+
+Command _reconcile(ToolRequest request, CalendarMonth thisMonth) => Reconcile(
+  accountId: request.requireString('accountId'),
+  date: request.requireDate('date'),
+  bankBalance: Money(request.requireInt('bankBalanceCents')),
+  addAdjustment: request.boolean('addAdjustment') ?? false,
+);
+
+Command _addAccount(ToolRequest request, CalendarMonth thisMonth) => AddAccount(
+  name: request.requireString('name'),
+  type: _accountTypeOf(request),
+  startingBalance: Money(request.requireInt('startingBalanceCents')),
+  asOf: request.requireDate('date'),
+);
+
+Command _archiveAccount(ToolRequest request, CalendarMonth thisMonth) =>
+    ArchiveAccount(accountId: request.requireString('accountId'));
+
+Command _unarchiveAccount(ToolRequest request, CalendarMonth thisMonth) =>
+    UnarchiveAccount(accountId: request.requireString('accountId'));
+
+Command _createCategoryGroup(ToolRequest request, CalendarMonth thisMonth) =>
+    CreateCategoryGroup(name: request.requireString('name'));
+
+Command _setAutomationMode(ToolRequest request, CalendarMonth thisMonth) =>
+    SetAutomationMode(
+      categoryId: request.requireString('categoryId'),
+      mode:
+          AutomationMode.values.asNameMap()[request.requireOneOf('mode', const [
+            'off',
+            'suggest',
+            'auto',
+          ])]!,
+    );
+
+Command _setPriority(ToolRequest request, CalendarMonth thisMonth) =>
+    SetPriority(
+      categoryIds: switch (request.arguments['categoryIds']) {
+        final List ids when ids.isNotEmpty && ids.every((id) => id is String) =>
+          ids.cast<String>(),
+        _ => throw const _Refusal('“categoryIds” must list Category ids.'),
+      },
+    );
+
+Command _assignAllUnderfunded(ToolRequest request, CalendarMonth thisMonth) =>
+    AssignAllUnderfunded(month: request.month('month', thisMonth));
+
+Command _reduceOverfunding(ToolRequest request, CalendarMonth thisMonth) =>
+    ReduceOverfunding(month: request.month('month', thisMonth));
+
+Command _deleteSchedule(ToolRequest request, CalendarMonth thisMonth) =>
+    DeleteSchedule(scheduleId: request.requireString('scheduleId'));
+
+Command _enterSchedule(ToolRequest request, CalendarMonth thisMonth) =>
+    EnterSchedule(scheduleId: request.requireString('scheduleId'));
+
+Command _createBusinessTag(ToolRequest request, CalendarMonth thisMonth) =>
+    CreateBusinessTag(
+      name: request.requireString('name').trim(),
+      line: request.requireOneOf('line', scheduleCLines),
+      rule: switch (request.requireOneOf('rule', const [
+        'full',
+        'percent',
+        'businessUse',
+        'perRecipientCap',
+      ])) {
+        'percent' => PercentDeduction(request.requireInt('percent')),
+        'businessUse' => const BusinessUseDeduction(),
+        'perRecipientCap' => PerRecipientCapDeduction(
+          Money(request.requireInt('capCents')),
+        ),
+        _ => const FullDeduction(),
+      },
+    );
+
+Command _setBusinessUse(ToolRequest request, CalendarMonth thisMonth) =>
+    SetBusinessUse(
+      tag: request.requireString('tag'),
+      year: request.requireInt('year'),
+      percent: request.requireInt('percent'),
+    );
+
+AccountType _accountTypeOf(ToolRequest request) =>
+    AccountType.values.asNameMap()[request.requireOneOf(
+      'type',
+      AccountType.values.map((type) => type.name),
+    )]!;
 
 Command _revertChange(ToolRequest request, CalendarMonth thisMonth) =>
     RevertGroup(groupId: request.requireString('groupId'));
@@ -871,7 +1196,28 @@ String _rejection(Rejection reason) => switch (reason) {
   Rejection.reconciledNeedsConfirmation => _reconciledIsAPersons,
   Rejection.unknownGroup => 'No change with that group id.',
   Rejection.alreadyReverted => 'That change is already reverted.',
-  Rejection.hasDependents || Rejection.cannotRevert =>
+  Rejection.accountArchived => 'That account is archived.',
+  Rejection.accountHasBalance =>
+    'That account still has a balance. Move it to 0.00 before archiving it.',
+  Rejection.transferCategoryRequired =>
+    'Money leaving the budget for a tracking account needs a Category, and '
+        'money coming in needs a Category or readyToAssign.',
+  Rejection.transferHasNoCategory =>
+    'A transfer between two budget accounts takes no Category.',
+  Rejection.reconcileMismatch =>
+    'The cleared balance doesn’t match the bank’s. Pass addAdjustment true '
+        'to add an adjustment for the difference.',
+  Rejection.duplicateCategory => 'A Category is listed twice.',
+  Rejection.businessTagExists => 'A Business Tag already has that name.',
+  Rejection.businessLineRequired => 'A Schedule C line is required.',
+  Rejection.percentOutOfRange =>
+    'The percent is out of range: 1 to 100 for a rule, 0 to 100 for '
+        'business use.',
+  Rejection.capMustBePositive => 'The cap must be more than zero.',
+  Rejection.unknownBusinessTag => 'No Business Tag with that name.',
+  Rejection.hasDependents =>
+    'Later changes depend on that one. Revert them first, or do it in the app.',
+  Rejection.cannotRevert =>
     'That change can’t be reverted from here. Do it in the app.',
   _ => 'The app refused that change (${reason.name}).',
 };
