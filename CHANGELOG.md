@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.0](https://github.com/Shir0o/Budget/compare/v1.23.0...v1.24.0) (2026-12-05)
+
+
+### Features
+
+* add a Category's history across months ([#103](https://github.com/Shir0o/Budget/issues/103)) ([efda244](https://github.com/Shir0o/Budget/commit/efda2446b4fbb75c54a570376400a12798155c9a))
+
 ## [1.23.0](https://github.com/Shir0o/Budget/compare/v1.22.0...v1.23.0) (2026-12-05)
 
 
