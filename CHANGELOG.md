@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.23.0](https://github.com/Shir0o/Budget/compare/v1.22.0...v1.23.0) (2026-12-05)
+
+
+### Features
+
+* add an Average spending Target ([#101](https://github.com/Shir0o/Budget/issues/101)) ([83d817c](https://github.com/Shir0o/Budget/commit/83d817c3daceec7f1a6efb73246ffd1e0319f68c))
+
 ## [1.22.0](https://github.com/Shir0o/Budget/compare/v1.21.0...v1.22.0) (2026-12-05)
 
 
