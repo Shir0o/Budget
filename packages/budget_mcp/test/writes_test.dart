@@ -22,6 +22,28 @@ final class _Seed {
       ),
       'accountId',
     );
+    // An empty account to close, and one already closed.
+    spare = _id(
+      person,
+      AddAccount(
+        name: 'Spare',
+        type: AccountType.savings,
+        startingBalance: Money.zero,
+        asOf: CivilDate(2026, 11, 1),
+      ),
+      'accountId',
+    );
+    closed = _id(
+      person,
+      AddAccount(
+        name: 'Old savings',
+        type: AccountType.savings,
+        startingBalance: Money.zero,
+        asOf: CivilDate(2026, 11, 1),
+      ),
+      'accountId',
+    );
+    person.execute(ArchiveAccount(accountId: closed));
     group = _id(
       person,
       const CreateCategoryGroup(name: 'Everyday'),
@@ -49,11 +71,43 @@ final class _Seed {
         amount: const Money(30000),
       ),
     );
+    // Holds more than its Target needs, for reduce_overfunding.
+    final gifts = _id(
+      person,
+      CreateCategory(groupId: group, name: 'Gifts'),
+      'categoryId',
+    );
+    person.execute(
+      SetTarget(
+        categoryId: gifts,
+        target: const KeepAtLeastTarget(amount: Money(1000)),
+      ),
+    );
+    person.execute(
+      SetAssignment(
+        categoryId: gifts,
+        month: CalendarMonth(2026, 11),
+        amount: const Money(5000),
+      ),
+    );
     person.execute(
       SetTarget(
         categoryId: groceries,
         target: const KeepAtLeastTarget(amount: Money(40000)),
       ),
+    );
+    schedule = _id(
+      person,
+      CreateSchedule(
+        accountId: checking,
+        payee: 'Phone bill',
+        amount: const Money(-4500),
+        category: dining,
+        every: 1,
+        interval: TargetInterval.months,
+        nextDue: CivilDate(2026, 12, 3),
+      ),
+      'scheduleId',
     );
     // A bank line nobody has reviewed: no Category, no business status.
     unreviewed = _id(
@@ -116,7 +170,8 @@ final class _Seed {
 
   final log = InMemoryEventLog();
   late final InMemoryMcpStore store;
-  late final String checking, group, groceries, dining, unused;
+  late final String checking, spare, closed, schedule;
+  late final String group, groceries, dining, unused;
   late final String unreviewed, reviewed, imported;
 
   BudgetState get state => BudgetState.replay(log.readAll());
@@ -268,6 +323,43 @@ Map<String, Map<String, Object?>> _examples(_Seed seed) => {
     ],
   },
   'mark_imported_reviewed': <String, Object?>{},
+  'update_schedule': {'scheduleId': seed.schedule, 'amountCents': -5000},
+  'delete_transaction': {'transactionId': seed.unreviewed},
+  'create_transfer': {
+    'fromAccountId': seed.checking,
+    'toAccountId': seed.spare,
+    'amountCents': 2500,
+    'date': '2026-11-20',
+  },
+  'reconcile': {
+    'accountId': seed.spare,
+    'date': '2026-11-20',
+    'bankBalanceCents': 1000,
+    'addAdjustment': true,
+  },
+  'add_account': {
+    'name': 'Travel card 1234',
+    'type': 'creditCard',
+    'startingBalanceCents': -12000,
+    'date': '2026-11-20',
+  },
+  'archive_account': {'accountId': seed.spare},
+  'unarchive_account': {'accountId': seed.closed},
+  'create_category_group': {'name': 'Giving'},
+  'set_automation_mode': {'categoryId': seed.groceries, 'mode': 'auto'},
+  'set_priority': {
+    'categoryIds': [seed.dining, seed.groceries],
+  },
+  'assign_all_underfunded': {'month': '2026-11'},
+  'reduce_overfunding': {'month': '2026-11'},
+  'delete_schedule': {'scheduleId': seed.schedule},
+  'enter_schedule': {'scheduleId': seed.schedule},
+  'create_business_tag': {
+    'name': 'Conference fees',
+    'line': '27a (other)',
+    'rule': 'full',
+  },
+  'set_business_use': {'tag': 'Car & truck', 'year': 2026, 'percent': 40},
 };
 
 void main() {
@@ -824,7 +916,7 @@ void main() {
       expect(state.available(payment.id, CalendarMonth(2026, 11)).cents, 8820);
     });
 
-    test('revert_change undoes an MCP group only', () async {
+    test('revert_change undoes an MCP or a person’s change', () async {
       final seed = _Seed();
       final created = await _call(seed, 'create_category', {
         'groupId': seed.group,
@@ -843,19 +935,124 @@ void main() {
         isEmpty,
       );
 
-      // A person's group is not MCP's to revert.
+      // A change made in the app, as Change History lists it.
       final personGroup = seed.log
           .readAll()
-          .firstWhere((event) => event.actor.isPerson)
+          .lastWhere(
+            (event) =>
+                event.actor.isPerson && event.type == EventType.scheduleCreated,
+          )
           .groupId;
-      final refused = await _call(seed, 'revert_change', {
+      final undone = await _call(seed, 'revert_change', {
         'groupId': personGroup,
       });
-      expect(refused.isError, isTrue);
-      expect(refused.content['error'], contains('only revert changes it made'));
+      expect(undone.isError, isFalse, reason: undone.text);
+      expect(seed.state.schedule(seed.schedule), isNull);
 
       final unknown = await _call(seed, 'revert_change', {'groupId': 'nope'});
       expect(unknown.content['error'], 'No change with that group id.');
+    });
+  });
+
+  group('deletes and app tools (asked for in a chat)', () {
+    test('delete_transaction is one change that revert brings back', () async {
+      final seed = _Seed();
+      final deleted = await _call(seed, 'delete_transaction', {
+        'transactionId': seed.unreviewed,
+      });
+      expect(deleted.isError, isFalse, reason: deleted.text);
+      expect(seed.state.transaction(seed.unreviewed), isNull);
+
+      final back = await _call(seed, 'revert_change', {
+        'groupId': deleted.content['groupId'],
+      });
+      expect(back.isError, isFalse, reason: back.text);
+      expect(seed.state.transaction(seed.unreviewed)!.payee, 'Corner Bistro');
+    });
+
+    test('a revert that would mark a line Reviewed is refused', () async {
+      final seed = _Seed();
+      final line = seed.state.transaction(seed.unreviewed)!.lines.single.id;
+      // The person reviews a line in the app, an AI app undoes that, and
+      // then is asked to undo the undo.
+      BudgetEngine(
+        log: seed.log,
+        deviceId: 'test-device',
+        actor: Actor.userAndroid,
+      ).execute(
+        ReviewLine(
+          transactionId: seed.unreviewed,
+          lineId: line,
+          category: seed.groceries,
+          business: const Personal(),
+        ),
+      );
+      final review = seed.log.readAll().last.groupId;
+      final undone = await _call(seed, 'revert_change', {'groupId': review});
+      expect(undone.isError, isFalse, reason: undone.text);
+      expect(
+        seed.state.transaction(seed.unreviewed)!.lines.single.reviewed,
+        isFalse,
+      );
+
+      final redo = await _call(seed, 'revert_change', {
+        'groupId': undone.content['groupId'],
+      });
+      expect(redo.isError, isTrue);
+      expect(redo.content['error'], contains('would mark a line Reviewed'));
+      expect(
+        seed.state.transaction(seed.unreviewed)!.lines.single.reviewed,
+        isFalse,
+      );
+    });
+
+    test('archive_account refuses an account with money in it', () async {
+      final seed = _Seed();
+      final result = await _call(seed, 'archive_account', {
+        'accountId': seed.checking,
+      });
+      expect(result.isError, isTrue);
+      expect(seed.state.account(seed.checking)!.archived, isFalse);
+    });
+
+    test('list_schedules lists them, and the summary does too', () async {
+      final seed = _Seed();
+      final listed = await _call(seed, 'list_schedules', const {});
+      final schedule = (listed.content['schedules'] as List).single as Map;
+      expect(schedule['id'], seed.schedule);
+      expect(schedule['payee'], 'Phone bill');
+      expect(schedule['amountCents'], -4500);
+      expect(schedule['nextDue'], '2026-12-03');
+
+      final views = buildMcpViews(
+        budgetId: seed.budgetId,
+        events: seed.log.readAll(),
+        now: DateTime(2026, 11, 20),
+        platform: 'test',
+      );
+      final fromViews = await McpViewReads(
+        files: _ViewFiles(views),
+        mode: McpMode.readOnly,
+        now: DateTime(2026, 11, 20),
+      ).call(ToolRequest('list_schedules', seed.args()));
+      expect(fromViews.content['schedules'], listed.content['schedules']);
+
+      // The app lists its write tools, so an older cloud server can offer
+      // one added since it was built.
+      final published = [
+        for (final json in views.index['writeTools']! as List)
+          ToolSpec.fromJson(json)!,
+      ];
+      expect(
+        published.map((spec) => spec.name),
+        BudgetTools.writeSpecs.map((spec) => spec.name),
+      );
+      final delete = published.singleWhere(
+        (spec) => spec.name == 'delete_transaction',
+      );
+      expect(delete.writes, isTrue);
+      expect(delete.destructive, isTrue);
+      expect(delete.required, ['budgetId', 'transactionId']);
     });
   });
 
@@ -929,42 +1126,76 @@ void main() {
   });
 
   group('never there', () {
-    test('no tool deletes or marks a line Reviewed', () {
-      expect(
-        BudgetTools.writeToolNames.where((name) => name.startsWith('delete')),
-        isEmpty,
-      );
-      expect(BudgetTools.writeToolNames, isNot(contains('mark_reviewed')));
-      expect(
-        BudgetTools.writeSpecs.map((spec) => spec.name),
-        containsAll([
-          'create_transaction',
-          'update_transaction',
-          'split_transaction',
-          'assign',
-          'move_money',
-          'create_schedule',
-          'update_schedule',
-          'set_target',
-          'clear_target',
-          'create_category',
-          'rename_category',
-          'set_account_type',
-          'archive_category',
-          'suggest_review',
-          'retag_line',
-          'split_line',
-          'mark_imported_reviewed',
-          'revert_change',
-        ]),
-      );
-      expect(BudgetTools.writeSpecs.every((spec) => spec.writes), isTrue);
-      expect(BudgetTools.specs.every((spec) => !spec.writes), isTrue);
-    });
+    test(
+      'no tool deletes a budget, account or Category, or marks Reviewed',
+      () {
+        // Only these two delete, and both are revertable.
+        expect(
+          BudgetTools.writeToolNames.where((name) => name.startsWith('delete')),
+          {'delete_transaction', 'delete_schedule'},
+        );
+        expect(
+          {
+            for (final spec in BudgetTools.writeSpecs)
+              if (spec.destructive) spec.name,
+          },
+          {'delete_transaction', 'delete_schedule'},
+        );
+        expect(
+          BudgetTools.writeToolNames.intersection(BudgetTools.neverToolNames),
+          isEmpty,
+        );
+        expect(BudgetTools.writeToolNames, isNot(contains('mark_reviewed')));
+        expect(
+          BudgetTools.writeSpecs.map((spec) => spec.name),
+          containsAll([
+            'create_transaction',
+            'update_transaction',
+            'split_transaction',
+            'assign',
+            'move_money',
+            'create_schedule',
+            'update_schedule',
+            'set_target',
+            'clear_target',
+            'create_category',
+            'rename_category',
+            'set_account_type',
+            'archive_category',
+            'suggest_review',
+            'retag_line',
+            'split_line',
+            'mark_imported_reviewed',
+            'revert_change',
+            'delete_transaction',
+            'create_transfer',
+            'reconcile',
+            'add_account',
+            'archive_account',
+            'unarchive_account',
+            'create_category_group',
+            'set_automation_mode',
+            'set_priority',
+            'assign_all_underfunded',
+            'reduce_overfunding',
+            'delete_schedule',
+            'enter_schedule',
+            'create_business_tag',
+            'set_business_use',
+          ]),
+        );
+        expect(BudgetTools.writeSpecs.every((spec) => spec.writes), isTrue);
+        expect(BudgetTools.specs.every((spec) => !spec.writes), isTrue);
+      },
+    );
 
     test('a delete or Review tool still refuses', () async {
       final seed = _Seed();
-      for (final name in ['delete_transaction', 'mark_reviewed']) {
+      for (final name in [
+        'delete_account',
+        'delete_category',
+        'mark_reviewed',
+      ]) {
         final result = await _call(seed, name, const {});
         expect(result.isError, isTrue, reason: name);
         expect(result.content['error'], contains('Do it in the app'));
@@ -997,4 +1228,16 @@ void main() {
       expect(activity.summary, contains('Dining out'));
     });
   });
+}
+
+final class _ViewFiles implements McpViewFiles {
+  _ViewFiles(this._views);
+
+  final McpViewSet _views;
+
+  @override
+  Map<String, Object?>? get index => _views.index;
+
+  @override
+  Future<Map<String, Object?>?> open(String name) async => _views.files[name];
 }

@@ -12,9 +12,11 @@ const INSTRUCTIONS =
   "Access to one budget through its encrypted Google Drive sync, as of the " +
   "last sync from the phone or the Mac. Every string is redacted: card and " +
   "account numbers never leave, and account names carry at most a last-4 " +
-  "suffix. Nothing here deletes anything. Only a person marks a line " +
-  "Reviewed in the app, except mark_imported_reviewed, if offered, which " +
-  "does it for lines a one-time import brought in. Each write is one change with actor mcp:<client>, " +
+  "suffix. Nothing here deletes a budget, an account or a Category; " +
+  "delete_transaction and delete_schedule, if offered, can be reverted. " +
+  "Only a person marks a line Reviewed in the app, except " +
+  "mark_imported_reviewed, if offered, which does it for lines a one-time " +
+  "import brought in. Each write is one change with actor mcp:<client>, " +
   "revertable with revert_change or from Change History.";
 
 type Id = string | number | null;
@@ -72,7 +74,7 @@ async function handle(message: RpcMessage, env: Env, ctx: McpContext) {
       case "ping":
         return result(id, {});
       case "tools/list":
-        return result(id, { tools: await listTools(env) });
+        return result(id, { tools: await listTools(env, await tokenOrEmpty(env)) });
       case "tools/call":
         return result(id, await call(message.params ?? {}, env, ctx));
       default:
@@ -91,12 +93,24 @@ async function call(params: Record<string, unknown>, env: Env, ctx: McpContext) 
   const tool = tools.find((t) => t.name === name);
   // A write needs the grant's write scope too, so a connection approved
   // read-only stays read-only whatever the server allows.
-  if (tool && !tool.annotations.readOnlyHint && !(ctx.auth?.scope ?? []).includes(WRITE_SCOPE)) {
+  const canWrite = (ctx.auth?.scope ?? []).includes(WRITE_SCOPE);
+  if (tool && !tool.annotations.readOnlyHint && !canWrite) {
     return textResult(JSON.stringify({ error: "This connection was approved read-only." }), true);
   }
   const token = await driveAccessToken(env);
-  const answer = await callTool(env, token, name, args, ctx.props?.clientName ?? "");
+  // A tool the app added since this Worker was built isn't in the list
+  // above; the budget code checks canWrite for it.
+  const answer = await callTool(env, token, name, args, ctx.props?.clientName ?? "", canWrite);
   return textResult(answer.text, answer.isError);
+}
+
+// Listing still works, without the app's newer tools, when Drive can't be reached.
+async function tokenOrEmpty(env: Env): Promise<string> {
+  try {
+    return await driveAccessToken(env);
+  } catch {
+    return "";
+  }
 }
 
 function textResult(text: string, isError: boolean) {

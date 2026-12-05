@@ -86,9 +86,11 @@ final class _Token implements DriveAccess {
 
 /// One request from the Worker, as JSON:
 /// `{config: {pairingCode, mode, writeTools, deviceId}, accessToken,
-/// method: "list" | "call" | "orders", name, arguments, client, messages}`.
-/// Answers `{tools: [...]}` for list and `{text, isError}` for call and for
-/// orders, the daily check of order emails (each message one raw email).
+/// method: "list" | "call" | "orders", name, arguments, client, canWrite,
+/// messages}`. Answers `{tools: [...]}` for list (with an accessToken, also
+/// the write tools the app lists in its summary) and `{text, isError}` for
+/// call and for orders, the daily check of order emails (each message one
+/// raw email).
 Future<String> _handle(String json) async {
   try {
     final request = (jsonDecode(json) as Map).cast<String, Object?>();
@@ -116,12 +118,16 @@ Future<String> _handle(String json) async {
       codec: const _StreamCodec(),
     );
     if (request['method'] == 'list') {
-      return jsonEncode({'tools': cloud.toolList});
+      final withDrive = (request['accessToken'] as String? ?? '').isNotEmpty;
+      return jsonEncode({
+        'tools': withDrive ? await cloud.listTools() : cloud.toolList,
+      });
     }
     final result = await cloud.call(
       request['name'] as String? ?? '',
       (request['arguments'] as Map?)?.cast<String, Object?>() ?? const {},
       client: request['client'] as String? ?? '',
+      canWrite: request['canWrite'] != false,
     );
     return jsonEncode({'text': result.text, 'isError': result.isError});
   } on SyncException catch (error) {

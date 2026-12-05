@@ -93,6 +93,7 @@ void main() {
   CloudMcp cloud({
     McpMode mode = McpMode.readWrite,
     Set<String>? writeTools,
+    bool all = false,
     BudgetKey? withKey,
     DriveGateway? via,
   }) => CloudMcp(
@@ -101,6 +102,7 @@ void main() {
       pairing: PairingPayload(budgetId: phone.budgetId, key: withKey ?? key),
       mode: mode,
       writeTools: writeTools,
+      allWriteTools: all,
     ),
     codec: const GzipMcpCodec(),
     now: () => now,
@@ -518,6 +520,109 @@ void main() {
     expect(readOnly, isNot(contains('list_requests')));
   });
 
+  test('“all” offers every write tool; deletes are marked destructive', () {
+    final listed = cloud(all: true).toolList;
+    final names = {for (final tool in listed) tool['name']};
+    expect(names, containsAll(BudgetTools.writeToolNames));
+    expect(names.intersection(BudgetTools.neverToolNames), isEmpty);
+    final destructive = {
+      for (final tool in listed)
+        if ((tool['annotations'] as Map)['destructiveHint'] == true)
+          tool['name'],
+    };
+    expect(destructive, {'delete_transaction', 'delete_schedule'});
+  });
+
+  test('a delete asked for in a chat is applied and can be reverted', () async {
+    await cloud().call('list_budgets', {});
+    await phone.exchange(drive, key);
+    final transaction = phone.engine.state.transactions.singleWhere(
+      (t) => t.payee == 'Corner Market',
+    );
+    final server = cloud(all: true);
+    final asked = await server.call('delete_transaction', {
+      'budgetId': phone.budgetId,
+      'transactionId': transaction.id,
+    }, client: 'Claude');
+    expect(asked.isError, isFalse, reason: asked.text);
+    expect((await phone.exchange(drive, key)).applied, 1);
+    expect(phone.engine.state.transaction(transaction.id), isNull);
+
+    final done =
+        (body(
+                  await server.call('list_requests', {
+                    'budgetId': phone.budgetId,
+                  }),
+                )['done']
+                as List)
+            .cast<Map>()
+            .single;
+    await server.call('revert_change', {
+      'budgetId': phone.budgetId,
+      'groupId': done['groupId'],
+    });
+    expect((await phone.exchange(drive, key)).applied, 1);
+    expect(phone.engine.state.transaction(transaction.id), isNotNull);
+  });
+
+  test('“all” offers a write tool the app added after this build', () async {
+    await cloud().call('list_budgets', {});
+    await phone.exchange(drive, key);
+    // A newer app lists one more write tool in its summary.
+    final listing = (await McpFolder(
+      drive: drive,
+      budgetId: phone.budgetId,
+      key: key,
+      codec: const GzipMcpCodec(),
+    ).open())!;
+    final index = (await listing.readIndex())!;
+    const future = ToolSpec(
+      name: 'future_tool',
+      description: 'A tool from a newer app.',
+      arguments: {
+        'budgetId': {'type': 'string'},
+        'note': {'type': 'string'},
+      },
+      required: ['budgetId', 'note'],
+      writes: true,
+      destructive: true,
+    );
+    await listing.publish(
+      index: {
+        ...index,
+        'writeTools': [...index['writeTools']! as List, future.toJson()],
+      },
+      files: const {},
+      previous: index,
+      now: now.add(const Duration(minutes: 1)),
+    );
+
+    final listed = await cloud(all: true).listTools();
+    final tool = listed.singleWhere((tool) => tool['name'] == 'future_tool');
+    expect((tool['annotations'] as Map)['destructiveHint'], isTrue);
+    expect(
+      (await cloud().listTools()).map((tool) => tool['name']),
+      isNot(contains('future_tool')),
+    );
+
+    final missing = await cloud(all: true)
+        .call('future_tool', {'budgetId': phone.budgetId});
+    expect(body(missing)['error'], '“note” is required.');
+    final readOnly = await cloud(all: true).call('future_tool', {
+      'budgetId': phone.budgetId,
+      'note': 'hi',
+    }, canWrite: false);
+    expect(body(readOnly)['error'], 'This connection was approved read-only.');
+    final saved = await cloud(all: true)
+        .call('future_tool', {'budgetId': phone.budgetId, 'note': 'hi'});
+    expect(body(saved)['status'], 'pending');
+    final notOffered = await cloud().call('future_tool', {
+      'budgetId': phone.budgetId,
+      'note': 'hi',
+    });
+    expect(notOffered.isError, isTrue);
+  });
+
   test('refuses writes when read-only, and tools it doesn’t offer', () async {
     final readOnly = await cloud(mode: McpMode.readOnly)
         .call('suggest_review', {'budgetId': phone.budgetId});
@@ -559,6 +664,10 @@ void main() {
     );
     expect(config.mode, McpMode.readWrite);
     expect(config.writeTools, {'suggest_review', 'revert_change'});
+    expect(config.allWriteTools, isFalse);
+    final all = CloudConfig.parse(pairingCode: code, writeTools: 'all');
+    expect(all.allWriteTools, isTrue);
+    expect(all.offers('delete_schedule'), isTrue);
     expect(config.deviceId, 'cloud-mcp');
     expect(CloudConfig.parse(pairingCode: code).mode, McpMode.readOnly);
     expect(

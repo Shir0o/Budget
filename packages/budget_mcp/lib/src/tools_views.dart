@@ -197,6 +197,10 @@ McpViewSet buildMcpViews({
     'historyTotals': historyTotals,
     'categories': redact(tools._categories(state, budget)),
     'accounts': redact(tools._accounts(state, budget)),
+    'schedules': redact(tools._schedules(state, budget)),
+    // The write tools this app applies, so a cloud server built before one
+    // of them can still offer it (ADR 0004, amended).
+    'writeTools': [for (final spec in BudgetTools.writeSpecs) spec.toJson()],
     'requests': requests.take(mcpViewRequestCap).toList(),
   };
   return McpViewSet(index, files);
@@ -268,6 +272,13 @@ final class McpViewReads {
         'list_targets' => await _monthPart(index, request, 'targets'),
         'list_categories' => _map(index['categories']),
         'list_accounts' => _map(index['accounts']),
+        'list_schedules' => switch (index['schedules']) {
+          final Map<Object?, Object?> schedules => _map(schedules),
+          _ => throw const _Refusal(
+            'The budget’s summary has no Scheduled Transactions yet. Update '
+            'Budget on the phone or the Mac and open it, then try again.',
+          ),
+        },
         'search_transactions' => await _search(index, request),
         'get_transaction' => await _transaction(index, request),
         'list_unreviewed' => await _list(index, request, 'u', 'lines'),
@@ -612,8 +623,14 @@ const listRequestsSpec = ToolSpec(
 /// Checks a write call the cloud server is about to save as a request, as
 /// far as it can without the budget: the tool, its arguments, and that it
 /// stores no card or account number. Null when it may be saved; otherwise
-/// the refusal to answer.
-ToolResult? checkMcpRequest(ToolRequest request, {DateTime? now}) {
+/// the refusal to answer. [published] is a write tool the app listed in its
+/// summary that this build doesn't know: only its required arguments and
+/// numbers are checked here, and the app's engine checks the rest.
+ToolResult? checkMcpRequest(
+  ToolRequest request, {
+  DateTime? now,
+  ToolSpec? published,
+}) {
   final tools = BudgetTools(
     store: InMemoryMcpStore(),
     events: InMemoryEventSource(),
@@ -621,10 +638,20 @@ ToolResult? checkMcpRequest(ToolRequest request, {DateTime? now}) {
     now: now == null ? null : () => now,
   );
   final tool = tools._writeTool(request.name);
-  if (tool == null) return ToolResult.error('No tool named “${request.name}”.');
+  if (tool == null && published == null) {
+    return ToolResult.error('No tool named “${request.name}”.');
+  }
   try {
     tools._checkNumbers(request.arguments);
-    tool.build(request, tools._thisMonth());
+    if (tool != null) {
+      tool.build(request, tools._thisMonth());
+    } else {
+      for (final name in published!.required) {
+        if (request.arguments[name] == null) {
+          return ToolResult.error('“$name” is required.');
+        }
+      }
+    }
     return null;
   } on _Refusal catch (refusal) {
     return ToolResult.error(refusal.message);
