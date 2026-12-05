@@ -389,6 +389,9 @@ String _detail(BudgetState state, Suggestion line, CalendarMonth month) {
     DrivenByScheduleTarget() =>
       'Sums ${state.schedulesFor(line.categoryId).length} scheduled '
           '${state.schedulesFor(line.categoryId).length == 1 ? 'transaction' : 'transactions'}',
+    AverageSpendingTarget(:final months) =>
+      'Tops up to the $months-month average, '
+          '${state.targetHolding(line.categoryId, month)!.format()}',
   };
 }
 

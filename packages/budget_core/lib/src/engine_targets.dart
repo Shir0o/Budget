@@ -15,6 +15,12 @@ CommandResult _setTarget(SetTarget command, BudgetState state, _Stamp stamp) {
       if (!amount.isPositive) {
         return const Rejected(Rejection.targetAmountMustBePositive);
       }
+    // An Average-spending Target's amount comes from the Category's
+    // spending; it needs at least one month to average.
+    case AverageSpendingTarget(:final months):
+      if (months < 1) {
+        return const Rejected(Rejection.averageMonthsMustBePositive);
+      }
     case DrivenByScheduleTarget():
   }
   if (target is RepeatingTarget && target.every < 1) {

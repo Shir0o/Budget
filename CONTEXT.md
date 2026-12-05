@@ -54,7 +54,7 @@ _Avoid_: Flag, label
 ### Automation
 
 **Target**:
-The amount a category should reach. Its kinds are Repeating (X every interval), One-time by date, Keep at least, or Driven by schedule.
+The amount a category should reach. Its kinds are Repeating (X every interval), One-time by date, Keep at least, Driven by schedule, or Average spending (what it spent on average over the last few complete months).
 _Avoid_: Goal (UI may say "goal"; the domain says Target)
 
 **Automation Mode**:

@@ -182,7 +182,8 @@ extension ScheduleQueries on BudgetState {
 
   /// What [target] needs in [month] for [categoryId]. A Driven-by-schedule
   /// Target sums the implied Repeating target of each of the Category's
-  /// Scheduled Transactions (ticket 08); every other kind answers for
+  /// Scheduled Transactions (ticket 08), and an Average-spending Target fills
+  /// up to the Category's [averageSpending]; every other kind answers for
   /// itself.
   ///
   /// The Category's Carry counts once across its schedules: it is money
@@ -191,6 +192,10 @@ extension ScheduleQueries on BudgetState {
   /// as a Repeating Target does.
   Money neededFor(String categoryId, Target target, CalendarMonth month) {
     final before = availableBeforeAssigning(categoryId, month, target);
+    if (target is AverageSpendingTarget) {
+      final average = averageSpending(categoryId, month, target.months);
+      return target.neededFrom(average, before);
+    }
     if (target is! DrivenByScheduleTarget) return target.needed(month, before);
     final implied = [for (final s in schedulesFor(categoryId)) s.implied];
     final long = implied.where((t) => !t.isShort).toList()

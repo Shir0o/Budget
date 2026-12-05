@@ -1125,6 +1125,7 @@ final class ChangeHistory {
           KeepAtLeastTarget(:final amount) =>
             '${amount.format()} kept at least',
           DrivenByScheduleTarget() => 'driven by schedule',
+          AverageSpendingTarget(:final months) => '$months-month average',
         };
       }(),
       automationModeField => switch (value) {

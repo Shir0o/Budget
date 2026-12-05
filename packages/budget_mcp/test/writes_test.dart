@@ -290,6 +290,7 @@ Map<String, Map<String, Object?>> _examples(_Seed seed) => {
     'kind': 'keepAtLeast',
     'amountCents': 40000,
   },
+  'set_average_target': {'categoryId': seed.dining, 'months': 6},
   'clear_target': {'categoryId': seed.groceries},
   'create_category': {'groupId': seed.group, 'name': 'Coffee'},
   'rename_category': {'categoryId': seed.dining, 'name': 'Restaurants'},
@@ -414,6 +415,33 @@ void main() {
       expect(line.business, const Business('Meals'));
       // A person's tap is still the only thing that marks it Reviewed.
       expect(line.reviewed, isFalse);
+    });
+
+    test('set_average_target averages the 3 months before, and list_targets '
+        'shows it', () async {
+      final seed = _Seed();
+      final result = await _call(seed, 'set_average_target', {
+        'categoryId': seed.groceries,
+      });
+      expect(result.isError, isFalse, reason: result.text);
+      expect(seed.state.target(seed.groceries), isA<AverageSpendingTarget>());
+
+      final listed = await _call(seed, 'list_targets', {'month': '2026-11'});
+      final target = (listed.content['targets'] as List).cast<Map>().firstWhere(
+        (target) => target['categoryId'] == seed.groceries,
+      );
+      expect(target['kind'], 'average');
+      expect(target['months'], 3);
+      // October's 25.99 over Aug–Oct, rounded up to the cent.
+      expect(target['amountCents'], 867);
+      expect(target['neededCents'], 867);
+
+      final refused = await _call(seed, 'set_average_target', {
+        'categoryId': seed.groceries,
+        'months': 0,
+      });
+      expect(refused.isError, isTrue);
+      expect(refused.content['error'], '“months” must be 1 or more.');
     });
 
     test(
@@ -1167,6 +1195,7 @@ void main() {
             'create_schedule',
             'update_schedule',
             'set_target',
+            'set_average_target',
             'clear_target',
             'create_category',
             'rename_category',

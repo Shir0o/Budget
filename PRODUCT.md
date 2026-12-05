@@ -30,7 +30,7 @@ The mechanism a neighboring budget app could not truthfully copy: **nothing is c
 
 ## Capabilities and Constraints
 
-Confirmed capabilities: zero-based budgeting with rollover and YNAB-style credit card handling; four Target kinds (Repeating, One-time by date, Keep at least, Driven by schedule); per-Category Automation Mode (off, suggest, auto); a 12-month Forecast; manual Review with Business Tags; Change History and revert; bank sync and transaction matching; encrypted multi-device sync with QR pairing and a 24-word recovery phrase; MCP read/read-write; Actual import and YNAB comparison; CSV/JSON export.
+Confirmed capabilities: zero-based budgeting with rollover and YNAB-style credit card handling; five Target kinds (Repeating, One-time by date, Keep at least, Driven by schedule, Average spending); per-Category Automation Mode (off, suggest, auto); a 12-month Forecast; manual Review with Business Tags; Change History and revert; bank sync and transaction matching; encrypted multi-device sync with QR pairing and a 24-word recovery phrase; MCP read/read-write; Actual import and YNAB comparison; CSV/JSON export.
 
 Hard constraints future work must preserve:
 

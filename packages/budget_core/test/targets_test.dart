@@ -246,6 +246,136 @@ void main() {
     });
   });
 
+  group('Average spending Target', () {
+    const average = AverageSpendingTarget();
+
+    test('needs the average spent in the 3 months before, not this one', () {
+      final budget = _Budget();
+      final groceries = budget.category('Groceries', target: average);
+      budget.spend(groceries, CivilDate(2026, 8, 10), 30000);
+      budget.spend(groceries, CivilDate(2026, 9, 10), 20000);
+      budget.spend(groceries, CivilDate(2026, 10, 5), 25000);
+      budget.spend(groceries, CivilDate(2026, 10, 20), 5000);
+      budget.spend(groceries, CivilDate(2026, 11, 3), 99900);
+
+      // (300 + 200 + 300) ÷ 3, rounded up to the cent.
+      expect(
+        budget.state.averageSpending(groceries, _nov, 3),
+        const Money(26667),
+      );
+      expect(budget.state.needed(groceries, _nov), const Money(26667));
+      // December averages Sep–Nov, so it moves with the spending.
+      expect(budget.state.needed(groceries, _dec), const Money(49967));
+    });
+
+    test('counts a month with no spending as zero', () {
+      final budget = _Budget();
+      final gas = budget.category('Gas', target: average);
+      budget.spend(gas, CivilDate(2026, 10, 12), 9000);
+
+      expect(budget.state.needed(gas, _nov), const Money(3000));
+      expect(budget.state.needed(gas, _feb), Money.zero);
+    });
+
+    test('tops up from the carry, like the other spending kinds', () {
+      final budget = _Budget();
+      final gas = budget.category('Gas', target: average);
+      budget.spend(gas, CivilDate(2026, 9, 12), 9000);
+      budget.spend(gas, CivilDate(2026, 10, 12), 9000);
+      budget.assign(gas, _oct, 12000);
+
+      expect(budget.state.carry(gas, _nov), const Money(3000));
+      // (0 + 90 + 90) ÷ 3 = 60, less the 30 carried.
+      expect(budget.state.needed(gas, _nov), const Money(3000));
+      expect(budget.state.targetHolding(gas, _nov), const Money(6000));
+
+      budget.assign(gas, _oct, 20000);
+      expect(budget.state.needed(gas, _nov), Money.zero);
+    });
+
+    test('takes refunds off, and is zero when they outweigh spending', () {
+      final budget = _Budget();
+      final shopping = budget.category('Shopping', target: average);
+      void refund(CivilDate date, int cents) => budget.run(
+        CreateTransaction(
+          accountId: budget.checking,
+          date: date,
+          amount: Money(cents),
+          lines: [LineInput(amount: Money(cents), category: shopping)],
+        ),
+      );
+      budget.spend(shopping, CivilDate(2026, 10, 2), 6000);
+      refund(CivilDate(2026, 10, 9), 1500);
+      expect(budget.state.needed(shopping, _nov), const Money(1500));
+
+      refund(CivilDate(2026, 9, 9), 8000);
+      expect(budget.state.averageSpending(shopping, _nov, 3), Money.zero);
+      expect(budget.state.needed(shopping, _nov), Money.zero);
+    });
+
+    test('averages over the months it is set to', () {
+      final budget = _Budget();
+      final gas = budget.category(
+        'Gas',
+        target: const AverageSpendingTarget(months: 1),
+      );
+      budget.spend(gas, CivilDate(2026, 9, 12), 9000);
+      budget.spend(gas, CivilDate(2026, 10, 12), 4000);
+
+      expect(budget.state.needed(gas, _nov), const Money(4000));
+      budget.run(
+        SetTarget(
+          categoryId: gas,
+          target: const AverageSpendingTarget(months: 2),
+        ),
+      );
+      expect(budget.state.needed(gas, _nov), const Money(6500));
+    });
+
+    test('is stored with its months, and needs at least one', () {
+      final budget = _Budget();
+      final gas = budget.category('Gas');
+
+      final set = budget.run(SetTarget(categoryId: gas, target: average));
+      expect(set.single.payload['target'], {'kind': 'average', 'months': 3});
+      expect(
+        Target.fromJson({'kind': 'average', 'months': 6}),
+        isA<AverageSpendingTarget>().having((t) => t.months, 'months', 6),
+      );
+      expect(
+        _rejected(
+          budget.engine.execute(SetTarget(categoryId: gas, target: average)),
+        ),
+        Rejection.noChange,
+      );
+      expect(
+        _rejected(
+          budget.engine.execute(
+            SetTarget(
+              categoryId: gas,
+              target: const AverageSpendingTarget(months: 0),
+            ),
+          ),
+        ),
+        Rejection.averageMonthsMustBePositive,
+      );
+    });
+
+    test('is filled by an automation run', () {
+      final budget = _Budget();
+      final gas = budget.category(
+        'Gas',
+        target: average,
+        mode: AutomationMode.auto,
+      );
+      budget.spend(gas, CivilDate(2026, 10, 12), 9000);
+
+      budget.run(RunAutomation(month: _nov));
+      expect(budget.state.assigned(gas, _nov), const Money(3000));
+      expect(budget.state.underfunded(gas, _nov), Money.zero);
+    });
+  });
+
   group('Underfunded', () {
     test('is max(0, Needed − Assigned)', () {
       final budget = _Budget();

@@ -5,11 +5,12 @@ import '../theme.dart';
 import '../widgets.dart';
 import 'target_parts.dart';
 
-enum _Kind { repeating, byDate, keepAtLeast, schedule }
+enum _Kind { repeating, byDate, keepAtLeast, schedule, average }
 
 /// Sets or changes a Category's Target (canvas: SetTarget), showing what it
 /// needs in [month] as you type. Driven by schedule sums the Category's
-/// Scheduled Transactions, so it has no amount of its own.
+/// Scheduled Transactions and Average spending averages what it spent, so
+/// neither has an amount of its own.
 class SetTargetScreen extends StatefulWidget {
   const SetTargetScreen({
     super.key,
@@ -32,6 +33,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
     ByDateTarget() => _Kind.byDate,
     KeepAtLeastTarget() => _Kind.keepAtLeast,
     DrivenByScheduleTarget() => _Kind.schedule,
+    AverageSpendingTarget() => _Kind.average,
     _ => _Kind.repeating,
   };
   late final _amount = TextEditingController(
@@ -49,6 +51,13 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
           _ => 1,
         }}',
   );
+  late final _months = TextEditingController(
+    text:
+        '${switch (_existing) {
+          AverageSpendingTarget(:final months) => months,
+          _ => 3,
+        }}',
+  );
   late var _interval = switch (_existing) {
     RepeatingTarget(:final interval) => interval,
     _ => TargetInterval.months,
@@ -60,6 +69,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
   };
   String? _amountError;
   String? _everyError;
+  String? _monthsError;
 
   static CivilDate _firstOfNextMonth() {
     final next = thisMonth().next;
@@ -70,14 +80,23 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
   void dispose() {
     _amount.dispose();
     _every.dispose();
+    _months.dispose();
     super.dispose();
   }
 
   int? get _everyValue => int.tryParse(_every.text.trim());
 
+  int? get _monthsValue => int.tryParse(_months.text.trim());
+
   /// The Target as entered, or null while a field isn't valid yet.
   Target? get _draft {
     if (_kind == _Kind.schedule) return const DrivenByScheduleTarget();
+    if (_kind == _Kind.average) {
+      return switch (_monthsValue) {
+        final months? when months >= 1 => AverageSpendingTarget(months: months),
+        _ => null,
+      };
+    }
     final amount = Money.tryParse(_amount.text);
     if (amount == null || !amount.isPositive) return null;
     return switch (_kind) {
@@ -92,7 +111,8 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
       },
       _Kind.byDate => ByDateTarget(amount: amount, date: _date),
       _Kind.keepAtLeast => KeepAtLeastTarget(amount: amount),
-      _Kind.schedule => const DrivenByScheduleTarget(),
+      // Neither has an amount; both are handled above.
+      _Kind.schedule || _Kind.average => null,
     };
   }
 
@@ -100,11 +120,15 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
     final draft = _draft;
     if (draft == null) {
       final amount = Money.tryParse(_amount.text);
+      final badAmount = amount == null || !amount.isPositive;
       setState(() {
-        _amountError = amount == null || !amount.isPositive
+        _amountError = _kind != _Kind.average && badAmount
             ? 'Enter an amount like 600.00'
             : null;
         _everyError = _kind == _Kind.repeating && (_everyValue ?? 0) < 1
+            ? 'At least 1'
+            : null;
+        _monthsError = _kind == _Kind.average && (_monthsValue ?? 0) < 1
             ? 'At least 1'
             : null;
       });
@@ -130,6 +154,14 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
     final name = state.category(widget.categoryId)!.name;
     final draft = _draft;
     final scheduled = state.schedulesFor(widget.categoryId).length;
+    final average = switch (draft) {
+      AverageSpendingTarget(:final months) => state.averageSpending(
+        widget.categoryId,
+        widget.month,
+        months,
+      ),
+      _ => Money.zero,
+    };
 
     return Scaffold(
       body: SafeArea(
@@ -202,6 +234,11 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                             'Driven by schedule',
                             'Sum this Category’s scheduled transactions',
                           ),
+                          (
+                            _Kind.average,
+                            'Average spending',
+                            'What it spent on average in the last few months',
+                          ),
                         ].indexed)
                           _KindRow(
                             title: title,
@@ -224,6 +261,20 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                             'A Driven-by-schedule Target has no amount of '
                             'its own: it needs whatever the scheduled '
                             'transactions in this Category add up to.',
+                          )
+                        else if (_kind == _Kind.average)
+                          LabeledField(
+                            label: 'Months to average',
+                            child: TextField(
+                              key: const ValueKey('target-months'),
+                              controller: _months,
+                              keyboardType: TextInputType.number,
+                              style: amountStyle(),
+                              decoration: InputDecoration(
+                                errorText: _monthsError,
+                              ),
+                              onChanged: (_) => setState(() {}),
+                            ),
                           )
                         else
                           Row(
@@ -286,8 +337,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                                 ),
                             ],
                           ),
-                        if (_kind != _Kind.keepAtLeast &&
-                            _kind != _Kind.schedule)
+                        if (_kind == _Kind.repeating || _kind == _Kind.byDate)
                           LabeledField(
                             label: _kind == _Kind.repeating ? 'Next due' : 'By',
                             child: DateField(
@@ -331,6 +381,7 @@ class _SetTargetScreenState extends State<SetTargetScreen> {
                                       draft,
                                     ),
                                     scheduled: scheduled,
+                                    average: average,
                                   ),
                                   style: TextStyle(
                                     fontSize: 12,

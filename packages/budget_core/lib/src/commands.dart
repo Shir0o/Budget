@@ -916,6 +916,9 @@ enum Rejection {
   /// weeks, months or years.
   intervalMustBePositive,
 
+  /// An Average-spending Target over 0 or fewer months.
+  averageMonthsMustBePositive,
+
   /// [SetPriority] listing a Category twice.
   duplicateCategory,
 

@@ -323,6 +323,21 @@ final writeTools = <WriteTool>[
     build: _setTarget,
   ),
   WriteTool(
+    name: 'set_average_target',
+    description:
+        'Gives a Category an Average-spending Target, replacing the one it '
+        'had: each month it needs what the Category spent on average over the '
+        'months complete months before, less what it carried over. months is '
+        '3 unless given.',
+    arguments: {
+      'budgetId': BudgetTools._budgetId,
+      'categoryId': _categoryId,
+      'months': {'type': 'integer', 'minimum': 1},
+    },
+    required: ['budgetId', 'categoryId'],
+    build: _setAverageTarget,
+  ),
+  WriteTool(
     name: 'clear_target',
     description: 'Removes a Category’s Target.',
     arguments: {'budgetId': BudgetTools._budgetId, 'categoryId': _categoryId},
@@ -864,6 +879,12 @@ Command _setTarget(ToolRequest request, CalendarMonth thisMonth) {
   );
 }
 
+Command _setAverageTarget(ToolRequest request, CalendarMonth thisMonth) =>
+    SetTarget(
+      categoryId: request.requireString('categoryId'),
+      target: AverageSpendingTarget(months: request.integer('months') ?? 3),
+    );
+
 Command _clearTarget(ToolRequest request, CalendarMonth thisMonth) =>
     ClearTarget(categoryId: request.requireString('categoryId'));
 
@@ -1193,6 +1214,7 @@ String _rejection(Rejection reason) => switch (reason) {
     'Income needs readyToAssign as its Category, and an outflow a Category.',
   Rejection.targetAmountMustBePositive => 'The Target must be more than zero.',
   Rejection.intervalMustBePositive => '“every” must be 1 or more.',
+  Rejection.averageMonthsMustBePositive => '“months” must be 1 or more.',
   Rejection.reconciledNeedsConfirmation => _reconciledIsAPersons,
   Rejection.unknownGroup => 'No change with that group id.',
   Rejection.alreadyReverted => 'That change is already reverted.',
