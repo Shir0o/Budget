@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.20.0](https://github.com/Shir0o/Budget/compare/v1.19.0...v1.20.0) (2026-12-05)
+
+
+### Features
+
+* show Covered next to Assigned ([#88](https://github.com/Shir0o/Budget/issues/88)) ([0339e23](https://github.com/Shir0o/Budget/commit/0339e239782c2f25d24d1bb1970bf30d8d4f89fa))
+
 ## [1.19.0](https://github.com/Shir0o/Budget/compare/v1.18.0...v1.19.0) (2026-12-04)
 
 
