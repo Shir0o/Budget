@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.22.0](https://github.com/Shir0o/Budget/compare/v1.21.0...v1.22.0) (2026-12-05)
+
+
+### Features
+
+* **mcp:** every edit the app makes, and new tools without a redeploy ([#98](https://github.com/Shir0o/Budget/issues/98)) ([d2efb36](https://github.com/Shir0o/Budget/commit/d2efb36a61e322cc7d2b1273e087b7ec611a93c0))
+
+
+### Bug Fixes
+
+* **math:** settle card funding at month end and take card refunds back in full ([#99](https://github.com/Shir0o/Budget/issues/99)) ([776ac74](https://github.com/Shir0o/Budget/commit/776ac747a2867e95c881730fc9e398abac79d4a4))
+
 ## [1.21.0](https://github.com/Shir0o/Budget/compare/v1.20.0...v1.21.0) (2026-12-05)
 
 
