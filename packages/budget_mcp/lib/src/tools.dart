@@ -1025,7 +1025,10 @@ final class BudgetTools {
       redactJson(content, skipKey: _isId)! as Map<String, Object?>;
 
   static bool _isId(String key) =>
-      key == 'id' || key == 'groupId' || key.endsWith('Id');
+      key == 'id' ||
+      key == 'groupId' ||
+      key.endsWith('Id') ||
+      key.endsWith('Ids');
 }
 
 /// A refusal with a message the client sees: a bad argument, an unknown
