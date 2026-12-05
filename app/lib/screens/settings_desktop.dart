@@ -488,8 +488,8 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       ),
     ),
     const Hint(
-      'AI apps never delete anything, never mark a line Reviewed, and see '
-      'card numbers redacted.',
+      'AI apps never delete a budget, account or Category, never mark a line '
+      'Reviewed, and see card numbers redacted.',
     ),
   ];
 

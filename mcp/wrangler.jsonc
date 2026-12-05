@@ -12,8 +12,10 @@
     // to a custom domain, add "PUBLIC_URL": "https://<your address>" here.
     // read-only or read-write.
     "MCP_MODE": "read-write",
-    // In read-write mode, which write tools to offer.
-    "MCP_WRITE_TOOLS": "create_transaction,suggest_review,retag_line,split_line,set_line_category,update_transaction,revert_change,mark_imported_reviewed,rename_account,set_account_type,rename_category,rename_category_group,assign"
+    // In read-write mode, which write tools to offer: a comma-separated
+    // list, or "all" for every one, including any the app adds later (it
+    // lists them in its summary, so they need no redeploy here).
+    "MCP_WRITE_TOOLS": "all"
   },
   // Once a day at 15:00 UTC: read new order emails (only once GMAIL_REFRESH_TOKEN is set).
   "triggers": { "crons": ["0 15 * * *"] },

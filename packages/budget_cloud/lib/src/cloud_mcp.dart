@@ -11,12 +11,14 @@ final class CloudConfig {
     required this.pairing,
     this.mode = McpMode.readOnly,
     Set<String>? writeTools,
+    this.allWriteTools = false,
     this.deviceId = 'cloud-mcp',
   }) : writeTools = writeTools ?? defaultWriteTools;
 
   /// Reads the Worker's settings. [pairingCode] is the code the app shows
   /// under Encrypted sync › Pair a device; [mode] is `read-only` (the
-  /// default) or `read-write`; [writeTools] is a comma-separated list.
+  /// default) or `read-write`; [writeTools] is a comma-separated list, or
+  /// `all`.
   factory CloudConfig.parse({
     required String pairingCode,
     String? mode,
@@ -24,6 +26,7 @@ final class CloudConfig {
     String? deviceId,
   }) {
     final tools = writeTools?.trim();
+    final all = tools?.toLowerCase() == 'all';
     return CloudConfig(
       pairing: PairingPayload.parse(pairingCode),
       mode: switch (mode?.trim().toLowerCase()) {
@@ -36,7 +39,8 @@ final class CloudConfig {
           'Use read-only or read-write',
         ),
       },
-      writeTools: tools == null || tools.isEmpty
+      allWriteTools: all,
+      writeTools: tools == null || tools.isEmpty || all
           ? null
           : {
               for (final name in tools.split(','))
@@ -62,12 +66,19 @@ final class CloudConfig {
   final PairingPayload pairing;
   final McpMode mode;
 
-  /// Write tools offered in Read-write mode. A name that isn't one of
-  /// ticket 13's write tools does nothing; nothing can add a tool that
-  /// deletes, because none exists. `mark_imported_reviewed`, the one tool
-  /// that marks lines Reviewed (only lines an import brought in), is
-  /// offered only when named here.
+  /// Write tools offered in Read-write mode, unless [allWriteTools]. A name
+  /// that isn't a write tool does nothing; no tool marks lines Reviewed
+  /// (but `mark_imported_reviewed`, only for lines an import brought in) or
+  /// deletes a budget, an account or a Category, because none exists.
   final Set<String> writeTools;
+
+  /// `MCP_WRITE_TOOLS` is `all`: every write tool, this build's and those
+  /// the app lists in its summary, so a tool added to the app is offered
+  /// once the app has synced, without redeploying the server.
+  final bool allWriteTools;
+
+  /// Whether Read-write mode offers [name], one of this build's write tools.
+  bool offers(String name) => allWriteTools || writeTools.contains(name);
 
   /// The Drive folder this server writes its own segments to.
   final String deviceId;
@@ -95,20 +106,55 @@ final class CloudMcp {
   final McpCodec? codec;
   final DateTime Function() _now;
 
-  /// The tools this server lists: every read tool, and in Read-write mode
-  /// the allowed write tools and `list_requests`.
+  /// The tools this server lists without opening Drive: every read tool,
+  /// and in Read-write mode the allowed write tools and `list_requests`.
   List<ToolSpec> get tools => [
     if (config.mode.allowsRead) ...BudgetTools.specs,
     if (config.mode.allowsWrite) ...[
       for (final spec in BudgetTools.writeSpecs)
-        if (config.writeTools.contains(spec.name)) spec,
+        if (config.offers(spec.name)) spec,
       listRequestsSpec,
     ],
   ];
 
   /// [tools] as MCP's `tools/list` lists them.
-  List<Map<String, Object?>> get toolList => [
-    for (final spec in tools)
+  List<Map<String, Object?>> get toolList => _listed(tools);
+
+  /// [tools], and with `MCP_WRITE_TOOLS` set to `all` the write tools the
+  /// app lists in its summary that this build doesn't know. Without a
+  /// summary, or when Drive can't be read, just [tools].
+  Future<List<Map<String, Object?>>> listTools() async =>
+      _listed([...tools, ...(await _published()).values]);
+
+  /// Write tools the app lists in its summary that this build doesn't know.
+  Future<Map<String, ToolSpec>> _published() async {
+    if (!config.mode.allowsWrite || !config.allWriteTools) return const {};
+    try {
+      final listing = await McpFolder(
+        drive: drive,
+        budgetId: config.pairing.budgetId,
+        key: config.pairing.key,
+        codec: codec,
+      ).open();
+      final index = await listing?.readIndex();
+      return {
+        for (final json in index?['writeTools'] as List? ?? const [])
+          if (ToolSpec.fromJson(json) case final spec?)
+            if (spec.writes &&
+                !BudgetTools.writeToolNames.contains(spec.name) &&
+                !BudgetTools.neverToolNames.contains(spec.name) &&
+                spec.name != listRequestsSpec.name)
+              spec.name: spec,
+      };
+    } on SyncException {
+      return const {};
+    } on DriveException {
+      return const {};
+    }
+  }
+
+  static List<Map<String, Object?>> _listed(List<ToolSpec> specs) => [
+    for (final spec in specs)
       {
         'name': spec.name,
         'description': spec.writes
@@ -119,8 +165,9 @@ final class CloudMcp {
         'inputSchema': spec.inputSchema,
         'annotations': {
           'readOnlyHint': !spec.writes,
-          // A write tool only adds or edits; nothing is deleted.
-          'destructiveHint': false,
+          // Only delete_transaction and delete_schedule remove anything,
+          // and both are revertable.
+          'destructiveHint': spec.destructive,
           'idempotentHint': !spec.writes,
           'openWorldHint': false,
         },
@@ -128,12 +175,26 @@ final class CloudMcp {
   ];
 
   /// Runs one tool call for [client], the MCP client's announced name.
+  /// [canWrite] is false for a connection approved read-only, which the
+  /// Worker checks itself for the tools it lists without Drive.
   Future<ToolResult> call(
     String name,
     Map<String, Object?> arguments, {
     String client = '',
+    bool canWrite = true,
   }) async {
-    final offered = tools.any((spec) => spec.name == name);
+    if (BudgetTools.neverToolNames.contains(name)) {
+      return ToolResult.error(BudgetTools.neverMessage);
+    }
+    var offered = tools.any((spec) => spec.name == name);
+    ToolSpec? published;
+    if (!offered && !BudgetTools.specs.any((spec) => spec.name == name)) {
+      published = (await _published())[name];
+      if (published != null && !canWrite) {
+        return ToolResult.error('This connection was approved read-only.');
+      }
+      offered = published != null;
+    }
     if (!offered) {
       if (BudgetTools.writeToolNames.contains(name) ||
           name == listRequestsSpec.name) {
@@ -143,19 +204,16 @@ final class CloudMcp {
               : 'This server is read-only.',
         );
       }
-      if (BudgetTools.neverToolNames.contains(name)) {
-        return ToolResult.error(
-          'MCP can’t mark lines Reviewed or delete anything. Do it in the app.',
-        );
-      }
       return ToolResult.error('No tool named “$name”.');
     }
 
     final pairing = config.pairing;
     final request = ToolRequest(name, arguments);
-    final writes = BudgetTools.writeToolNames.contains(name);
+    final writes =
+        published != null || BudgetTools.writeToolNames.contains(name);
     if (writes) {
-      if (checkMcpRequest(request, now: _now()) case final refusal?) {
+      final check = checkMcpRequest(request, now: _now(), published: published);
+      if (check case final refusal?) {
         return refusal;
       }
     }
@@ -167,7 +225,7 @@ final class CloudMcp {
       );
     }
     try {
-      return await _run(name, request, arguments, client);
+      return await _run(name, request, arguments, client, writes: writes);
     } on SyncException catch (error) {
       return ToolResult.error(error.message);
     } on DriveException catch (error) {
@@ -179,10 +237,10 @@ final class CloudMcp {
     String name,
     ToolRequest request,
     Map<String, Object?> arguments,
-    String client,
-  ) async {
+    String client, {
+    required bool writes,
+  }) async {
     final pairing = config.pairing;
-    final writes = BudgetTools.writeToolNames.contains(name);
     final listing = await McpFolder(
       drive: drive,
       budgetId: pairing.budgetId,

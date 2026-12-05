@@ -127,10 +127,15 @@ final class ToolSpec {
     this.arguments = const {},
     this.required = const [],
     this.writes = false,
+    this.destructive = false,
   });
 
   final String name;
   final String description;
+
+  /// Whether a call removes something. Each removal is still one change
+  /// that `revert_change` brings back.
+  final bool destructive;
 
   /// The JSON Schema properties of its arguments.
   final Map<String, Object?> arguments;
@@ -139,6 +144,45 @@ final class ToolSpec {
   /// Whether the call changes the budget. The server marks the rest
   /// read-only (ticket 13).
   final bool writes;
+
+  /// The spec as a cloud server lists it, and as the app publishes its
+  /// write tools for one (ADR 0004, amended).
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'description': description,
+    'inputSchema': inputSchema,
+    if (writes) 'writes': true,
+    if (destructive) 'destructive': true,
+  };
+
+  /// The spec [json] describes, as [toJson] wrote it, or null when it isn't
+  /// one.
+  static ToolSpec? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final name = json['name'];
+    final description = json['description'];
+    final schema = json['inputSchema'];
+    if (name is! String || description is! String || schema is! Map) {
+      return null;
+    }
+    return ToolSpec(
+      name: name,
+      description: description,
+      arguments: switch (schema['properties']) {
+        final Map properties => properties.cast<String, Object?>(),
+        _ => const {},
+      },
+      required: switch (schema['required']) {
+        final List names => [
+          for (final n in names)
+            if (n is String) n,
+        ],
+        _ => const [],
+      },
+      writes: json['writes'] == true,
+      destructive: json['destructive'] == true,
+    );
+  }
 
   Map<String, Object?> get inputSchema => {
     'type': 'object',
@@ -149,7 +193,9 @@ final class ToolSpec {
 }
 
 /// The read tools ticket 13 lists, and the write tools Read-write mode adds.
-/// Nothing here deletes anything, and only `mark_imported_reviewed` marks
+/// Nothing here deletes a budget, an account or a Category; a deleted
+/// transaction or schedule is one revertable change. Only
+/// `mark_imported_reviewed` marks
 /// lines Reviewed: those a one-time import brought in (ADR 0003, amended).
 final class BudgetTools {
   BudgetTools({
@@ -275,6 +321,14 @@ final class BudgetTools {
       required: ['budgetId'],
     ),
     ToolSpec(
+      name: 'list_schedules',
+      description:
+          'Every Scheduled Transaction with its id, account, payee, amount, '
+          'Category, how often it repeats and when it is next due.',
+      arguments: {'budgetId': _budgetId},
+      required: ['budgetId'],
+    ),
+    ToolSpec(
       name: 'get_forecast',
       description:
           'Scheduled Transactions expanded over the next months (at most 12).',
@@ -329,17 +383,23 @@ final class BudgetTools {
   /// The write tools' specs, beside [specs] in the server's list.
   static final writeSpecs = [for (final tool in writeTools) tool.spec];
 
-  /// Tools that never exist here (ticket 13): a line is Reviewed in the app,
-  /// and nothing is deleted through MCP.
+  /// Tools that never exist here (ticket 13): a line is Reviewed in the
+  /// app, and a budget, account or Category is never deleted through MCP.
+  /// The deletes MCP has, of a transaction or a Scheduled Transaction, are
+  /// each one change that `revert_change` brings back.
   static const neverToolNames = {
     'mark_reviewed',
     'set_reviewed',
     'review_transaction',
-    'delete_transaction',
     'delete_account',
     'delete_budget',
     'delete_category',
   };
+
+  /// The answer to a [neverToolNames] call.
+  static const neverMessage =
+      'MCP can’t mark lines Reviewed or delete a budget, account or Category. '
+      'Do it in the app.';
 
   /// Runs [request], [client] being the MCP client that sent it: its name
   /// becomes the Actor on every write, and the last-used line in Settings.
@@ -355,9 +415,7 @@ final class BudgetTools {
         return await _write(tool, request, client);
       }
       if (neverToolNames.contains(request.name)) {
-        return ToolResult.error(
-          'MCP can’t mark lines Reviewed or delete anything. Do it in the app.',
-        );
+        return ToolResult.error(neverMessage);
       }
       return ToolResult.error('No tool named “${request.name}”.');
     } on _Refusal catch (refusal) {
@@ -403,6 +461,7 @@ final class BudgetTools {
       ),
       'list_unreviewed' => _unreviewed(state, budget, request),
       'list_targets' => _targets(state, budget, request),
+      'list_schedules' => _schedules(state, budget),
       'get_forecast' => _forecast(state, budget, request),
       'get_business_report' => _business(state, budget, request),
       'get_change_history' => _history(log, budget, request),
@@ -425,6 +484,30 @@ final class BudgetTools {
     return null;
   }
 
+  /// Whether reverting [command]'s group would turn a line that is
+  /// Unreviewed now into a Reviewed one, which only a person may do (ADR
+  /// 0003). Lines a revert brings back, such as a deleted transaction's,
+  /// come back as they were.
+  static bool _revertMarksReviewed(
+    List<Event> all,
+    RevertGroup command,
+    Actor actor,
+  ) {
+    final log = InMemoryEventLog()..append(all);
+    final engine = BudgetEngine(log: log, deviceId: 'mcp-check', actor: actor);
+    final unreviewed = {
+      for (final transaction in engine.state.transactions)
+        for (final line in transaction.lines)
+          if (!line.reviewed) line.id,
+    };
+    if (engine.execute(command) is! Accepted) return false;
+    return engine.state.transactions.any(
+      (transaction) => transaction.lines.any(
+        (line) => line.reviewed && unreviewed.contains(line.id),
+      ),
+    );
+  }
+
   /// Runs one write tool: Read-write only, one Event group, actor
   /// `mcp:<client>` (ticket 13).
   Future<ToolResult> _write(
@@ -441,11 +524,14 @@ final class BudgetTools {
     _checkNumbers(request.arguments);
     final command = tool.build(request, _thisMonth());
     if (command is RevertGroup) {
-      final entry = ChangeHistory.of(await events.events(budget))
-          .entry(command.groupId);
+      final all = await events.events(budget);
+      final entry = ChangeHistory.of(all).entry(command.groupId);
       if (entry == null) throw const _Refusal('No change with that group id.');
-      if (entry.actor.kind != ActorKind.mcp) {
-        throw const _Refusal('MCP can only revert changes it made.');
+      if (_revertMarksReviewed(all, command, client.actor)) {
+        throw const _Refusal(
+          'Reverting that change would mark a line Reviewed. Revert it in '
+          'the app’s Change History.',
+        );
       }
     }
     final result = await writes.write(budget, command, client.actor);
@@ -743,6 +829,26 @@ final class BudgetTools {
       ],
     };
   }
+
+  Map<String, Object?> _schedules(BudgetState state, McpBudget budget) => {
+    'budgetId': budget.id,
+    'schedules': [
+      for (final schedule in state.schedules)
+        {
+          'id': schedule.id,
+          'accountId': schedule.accountId,
+          'account': _accountName(state, schedule.accountId),
+          'payee': schedule.payee,
+          'amountCents': schedule.amount.cents,
+          'categoryId': schedule.category,
+          'category': _categoryName(state, schedule.category),
+          'every': schedule.every,
+          'interval': schedule.interval.name,
+          'nextDue': schedule.nextDue.toIso(),
+          'memo': schedule.memo,
+        },
+    ],
+  };
 
   Map<String, Object?> _forecast(
     BudgetState state,
