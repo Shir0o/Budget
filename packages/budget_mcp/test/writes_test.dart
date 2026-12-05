@@ -1095,6 +1095,16 @@ void main() {
       });
       expect(account.content['error'], contains("can't be stored"));
     });
+
+    test('an id list is never read as a card number', () async {
+      // A v7 id can hold all-digit groups, like this one, so a list of ids
+      // is left out of the check, as a single id is.
+      final seed = _Seed();
+      final result = await _call(seed, 'set_priority', {
+        'categoryIds': ['01937123-4567-7890-8123-456789012345'],
+      });
+      expect(result.content['error'], 'No Category with that id.');
+    });
   });
 
   group('the mode gate on writes', () {
