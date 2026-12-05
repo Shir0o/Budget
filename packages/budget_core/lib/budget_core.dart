@@ -6,6 +6,7 @@ export 'src/backup.dart';
 export 'src/bank_sync.dart';
 export 'src/budget_key.dart';
 export 'src/budget_state.dart';
+export 'src/category_history.dart';
 export 'src/civil_date.dart';
 export 'src/commands.dart';
 export 'src/engine.dart' show BudgetEngine, newId;

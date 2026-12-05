@@ -47,7 +47,7 @@ final class _Seed {
       CreateCategory(groupId: group, name: 'Groceries'),
       'categoryId',
     );
-    final dining = _id(
+    dining = _id(
       person,
       CreateCategory(groupId: group, name: 'Dining out'),
       'categoryId',
@@ -177,7 +177,7 @@ final class _Seed {
   }
 
   final log = InMemoryEventLog();
-  late final String checking, groceries, bistro, leaked;
+  late final String checking, groceries, dining, bistro, leaked;
 
   BudgetState get state => BudgetState.replay(log.readAll());
 
@@ -544,6 +544,82 @@ void main() {
       expect(entries, hasLength(1));
       expect(entries.single['actor'], 'bank-sync');
       expect(entries.single['summary'], contains('Paper & Co.'));
+    });
+
+    test('get_category_history runs a balance across months', () async {
+      final seed = _Seed();
+      final result = await _call(_tools(seed), 'get_category_history', {
+        ..._arguments(seed),
+        'categoryId': seed.dining,
+      });
+      expect(result.isError, isFalse, reason: result.text);
+      expect(result.content['category'], 'Dining out');
+      expect(result.content['from'], '2026-06');
+      expect(result.content['through'], '2026-11');
+      final months = (result.content['months'] as List).cast<Map>();
+      final november = months.singleWhere(
+        (month) => month['month'] == '2026-11',
+      );
+      expect(november['availableCents'], -4820);
+      final meal = (november['items'] as List).cast<Map>().singleWhere(
+        (item) => item['kind'] == 'transaction',
+      );
+      expect(meal['title'], 'Corner Bistro');
+      expect(meal['amountCents'], -4820);
+      expect(meal['availableCents'], -4820);
+      expect(meal['account'], 'Checking');
+      expect(meal['memo'], 'lunch');
+      expect(meal['transactionId'], seed.bistro);
+
+      final groceries = await _call(_tools(seed), 'get_category_history', {
+        ..._arguments(seed),
+        'categoryId': seed.groceries,
+        'months': 1,
+      });
+      expect(groceries.content['hasOlder'], isFalse);
+      final month = (groceries.content['months'] as List).single as Map;
+      final assigned = (month['items'] as List).cast<Map>().singleWhere(
+        (item) => item['kind'] == 'assignment',
+      );
+      expect(assigned['title'], 'Assigned');
+      expect(assigned['amountCents'], 30000);
+      expect(assigned['availableCents'], 30000);
+      expect(assigned['actor'], 'user@android');
+
+      final missing = await _call(_tools(seed), 'get_category_history', {
+        ..._arguments(seed),
+        'categoryId': 'no-such-category',
+      });
+      expect(missing.isError, isTrue);
+    });
+
+    test('get_category_history answers the same from the summaries', () async {
+      final seed = _Seed();
+      final now = DateTime(2026, 11, 20, 10, 30);
+      final views = buildMcpViews(
+        budgetId: seed.budgetId,
+        events: seed.log.readAll(),
+        now: now,
+        platform: 'test',
+      );
+      final reads = McpViewReads(
+        files: _MemoryViewFiles(views),
+        mode: McpMode.readOnly,
+        now: now,
+      );
+      for (final categoryId in [seed.dining, seed.groceries]) {
+        final request = {..._arguments(seed), 'categoryId': categoryId};
+        final local = await _call(
+          _tools(seed),
+          'get_category_history',
+          request,
+        );
+        final cloud = await reads.call(
+          ToolRequest('get_category_history', request),
+        );
+        expect(cloud.isError, isFalse, reason: cloud.text);
+        expect({...cloud.content}..remove('asOf'), local.content);
+      }
     });
   });
 

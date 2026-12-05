@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../flows.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'category_history_screen.dart';
 import 'history_screen.dart';
 import 'move_money_screen.dart';
 import 'set_target_screen.dart';
@@ -86,6 +87,19 @@ class _CategoryScreenState extends State<CategoryScreen> {
     } else {
       setState(() {});
     }
+  }
+
+  Future<void> _allMonths() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CategoryHistoryScreen(
+          engine: widget.engine,
+          categoryId: widget.categoryId,
+          through: widget.month,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _archive() async {
@@ -312,14 +326,30 @@ class _CategoryScreenState extends State<CategoryScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(18, 14, 18, 8),
-                          child: Text(
-                            'Activity',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 6, 8, 2),
+                          child: Row(
+                            children: [
+                              const Expanded(
+                                child: Text(
+                                  'Activity',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: _allMonths,
+                                style: TextButton.styleFrom(
+                                  minimumSize: const Size(0, 44),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                ),
+                                child: const Text('All months'),
+                              ),
+                            ],
                           ),
                         ),
                         for (final (transaction, line) in lines)
