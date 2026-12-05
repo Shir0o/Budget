@@ -34,7 +34,7 @@ What are the exact formulas for category balances, Ready to Assign, overspending
 
 ### Card Payment Category
 
-One per credit card account, created automatically. When a card transaction line in category c is spent with Available(c) ≥ that amount, the same amount moves from c into the card's Card Payment Category. Inflows and refunds move it back.
+One per credit card account, created automatically. When a card transaction line in category c is spent with Available(c) ≥ that amount, the same amount moves from c into the card's Card Payment Category. Inflows and refunds move it back. A payment from a budget account spends the Card Payment Category by its full amount, even below zero: the part beyond what the category held paid unfunded debt with cash, so it is cash overspending and comes out of the next month's Ready to Assign.
 
 Every card behavior (the ledger's payment lookup, cardPaymentCategory, unfundedDebt, cash advances) is judged by the account's **current** type. Changing an account's type with SetAccountType recomputes history against the new type at once: a checking account corrected to creditCard starts behaving as a card (and gets its Card Payment Category, or reuses the dormant one from an earlier card period), and a card corrected back to checking stops. A Card Payment Category is never deleted or detached by a type change; it stays dormant until the account is a card again.
 
@@ -50,3 +50,4 @@ Every card behavior (the ledger's payment lookup, cardPaymentCategory, unfundedD
 8. **Archiving a category that has a balance:** you must first move its Available to another category or back to Ready to Assign. Archiving with a non-zero balance is blocked.
 9. **Income.** A $3,000 paycheck categorized to Ready to Assign: Ready to Assign +$3,000. Income can never be categorized directly into a spending category; refunds can.
 10. **Account type correction.** Savings was really a credit card: SetAccountType(savings → creditCard) creates its Card Payment Category in one group, and last month's $150 card spend from it re-appears as $100 funded in the payment category plus $50 of credit overspending. Changing it back leaves the payment category dormant and the spend is cash overspending again.
+11. **Paying unfunded debt.** Visa owes $50 and Visa Payment holds $30. Paying $50 from checking leaves Visa Payment at **−$20** (cash overspending). Next month Visa Payment carries 0 and Ready to Assign drops by **$20**, so the cash that left checking is accounted for.
