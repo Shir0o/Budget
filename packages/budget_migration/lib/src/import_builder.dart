@@ -692,9 +692,8 @@ Target? _parseTemplate(String line, CivilDate today) {
         : KeepAtLeastTarget(amount: amount);
   }
 
-  final amountMatch = RegExp(
-    r'^(\$?[\d,]+(?:\.\d{1,2})?)(.*)$',
-  ).firstMatch(text);
+  final amountMatch = RegExp(r'^(\$?[\d,]+(?:\.\d{1,2})?)(.*)$')
+      .firstMatch(text);
   if (amountMatch == null) return null;
   final rest = amountMatch[2]!;
   if (rest.isNotEmpty && !RegExp(r'^\s').hasMatch(rest)) return null;

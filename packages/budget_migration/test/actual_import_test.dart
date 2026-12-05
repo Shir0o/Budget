@@ -365,11 +365,13 @@ void main() {
       expect(plan.warnings.any((w) => w.contains('#template')), isTrue);
     });
 
-    test('parses recurring #template, #template-N, schedule, and #goal notes', () {
-      final export = ActualExport.read(
-        ActualZip.decode(
-          syntheticActualZip(
-            extraRows: '''
+    test(
+      'parses recurring #template, #template-N, schedule, and #goal notes',
+      () {
+        final export = ActualExport.read(
+          ActualZip.decode(
+            syntheticActualZip(
+              extraRows: '''
               INSERT INTO categories VALUES
                 ('cat-annual', 'Insurance', 'grp-bills', 0, 0, 0),
                 ('cat-semiannual', 'Taxes', 'grp-bills', 0, 0, 0),
@@ -387,68 +389,66 @@ void main() {
                 ('cat-goal', '#goal 300', 0),
                 ('cat-pct', '#template 10% of Income', 0);
             ''',
+            ),
           ),
-        ),
-      );
-      final plan = buildImportPlan(
-        export: export,
-        tagMappings: defaultTagMappings(export),
-        today: _today,
-      );
-      final byCategory = {
-        for (final target in plan.targets) target.categoryId: target.target,
-      };
+        );
+        final plan = buildImportPlan(
+          export: export,
+          tagMappings: defaultTagMappings(export),
+          today: _today,
+        );
+        final byCategory = {
+          for (final target in plan.targets) target.categoryId: target.target,
+        };
 
-      expect(
-        byCategory['actual-category-cat-annual']?.toJson(),
-        RepeatingTarget(
-          amount: Money(150000),
-          every: 1,
-          interval: TargetInterval.years,
-          nextDue: CivilDate(2026, 12, 31),
-        ).toJson(),
-      );
-      expect(
-        byCategory['actual-category-cat-semiannual']?.toJson(),
-        RepeatingTarget(
-          amount: Money(60000),
-          every: 6,
-          interval: TargetInterval.months,
-          nextDue: CivilDate(2026, 9, 30),
-        ).toJson(),
-      );
-      expect(
-        byCategory['actual-category-cat-priority']?.toJson(),
-        RepeatingTarget(
-          amount: Money(25000),
-          every: 1,
-          interval: TargetInterval.months,
-          nextDue: CivilDate(2026, 10, 1),
-        ).toJson(),
-      );
-      expect(
-        byCategory['actual-category-cat-biweekly']?.toJson(),
-        RepeatingTarget(
-          amount: Money(5000),
-          every: 2,
-          interval: TargetInterval.weeks,
-          nextDue: CivilDate(2026, 10, 5),
-        ).toJson(),
-      );
-      expect(
-        byCategory['actual-category-cat-sched']?.toJson(),
-        const DrivenByScheduleTarget().toJson(),
-      );
-      expect(
-        byCategory['actual-category-cat-goal']?.toJson(),
-        KeepAtLeastTarget(amount: Money(30000)).toJson(),
-      );
-      expect(byCategory.containsKey('actual-category-cat-pct'), isFalse);
-      expect(
-        plan.warnings.any((w) => w.contains('Giving')),
-        isTrue,
-      );
-    });
+        expect(
+          byCategory['actual-category-cat-annual']?.toJson(),
+          RepeatingTarget(
+            amount: Money(150000),
+            every: 1,
+            interval: TargetInterval.years,
+            nextDue: CivilDate(2026, 12, 31),
+          ).toJson(),
+        );
+        expect(
+          byCategory['actual-category-cat-semiannual']?.toJson(),
+          RepeatingTarget(
+            amount: Money(60000),
+            every: 6,
+            interval: TargetInterval.months,
+            nextDue: CivilDate(2026, 9, 30),
+          ).toJson(),
+        );
+        expect(
+          byCategory['actual-category-cat-priority']?.toJson(),
+          RepeatingTarget(
+            amount: Money(25000),
+            every: 1,
+            interval: TargetInterval.months,
+            nextDue: CivilDate(2026, 10, 1),
+          ).toJson(),
+        );
+        expect(
+          byCategory['actual-category-cat-biweekly']?.toJson(),
+          RepeatingTarget(
+            amount: Money(5000),
+            every: 2,
+            interval: TargetInterval.weeks,
+            nextDue: CivilDate(2026, 10, 5),
+          ).toJson(),
+        );
+        expect(
+          byCategory['actual-category-cat-sched']?.toJson(),
+          const DrivenByScheduleTarget().toJson(),
+        );
+        expect(
+          byCategory['actual-category-cat-goal']?.toJson(),
+          KeepAtLeastTarget(amount: Money(30000)).toJson(),
+        );
+        expect(byCategory.containsKey('actual-category-cat-pct'), isFalse);
+        expect(plan.warnings.any((w) => w.contains('Giving')), isTrue);
+      },
+    );
 
     test('parses categories.goal_def JSON into Targets', () {
       final export = ActualExport.read(
