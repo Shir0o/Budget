@@ -31,8 +31,11 @@ typedef _Change = ({
 /// Within a month, each Category starts at Carry + Assigned, and the lines
 /// in budget accounts apply in date order. A card line spent in a Category
 /// moves as much of it as the Category's Available covers into the card's
-/// Card Payment Category; the rest is credit overspending. A card refund
-/// moves back in full. Tracking accounts never count.
+/// Card Payment Category; the rest is credit overspending for now. At the
+/// end of the month, card spending that is no longer overspent, because
+/// money came back into the Category later in the month, moves too. A card
+/// refund moves back in full, even below zero. Tracking accounts never
+/// count.
 final class _Ledger {
   _Ledger(BudgetState state) {
     final transactions = [
@@ -78,7 +81,9 @@ final class _Ledger {
         for (final c in ids) c: _carry(previous[c]) + state.assigned(c, month),
       };
       final activity = {for (final c in ids) c: Money.zero};
-      final unfunded = <String, Money>{};
+      // Card spending each Category didn't cover, by Card Payment Category,
+      // in the order spent.
+      final unfunded = <String, Map<String, Money>>{};
       void add(String c, Money amount) {
         balance[c] = balance[c]! + amount;
         activity[c] = activity[c]! + amount;
@@ -125,13 +130,6 @@ final class _Ledger {
         }
       }
 
-      void payFromPayment(String c, Money payment) {
-        final held = balance[c]!;
-        if (!held.isPositive) return;
-        final applied = payment.compareTo(held) < 0 ? payment : held;
-        add(c, -applied);
-      }
-
       for (; next < transactions.length; next++) {
         final t = transactions[next];
         if (CalendarMonth.of(t.date) != month) break;
@@ -174,19 +172,53 @@ final class _Ledger {
                 ? before
                 : spent;
             add(payment, funded);
-            unfunded[category] =
-                (unfunded[category] ?? Money.zero) + spent - funded;
+            if (funded != spent) {
+              final byPayment = unfunded.putIfAbsent(category, () => {});
+              byPayment[payment] =
+                  (byPayment[payment] ?? Money.zero) + spent - funded;
+            }
           } else {
-            payFromPayment(payment, line.amount);
+            // A refund takes its full amount back, even below zero, as in
+            // YNAB: the part beyond what the Card Payment Category held is
+            // cash overspending.
+            add(payment, -line.amount);
           }
         }
       }
 
       assignBefore(null);
 
+      // Settle card funding at the end of the month. Only what is still
+      // overspent stays credit overspending; the rest of the Category's
+      // unfunded card spending was covered by money that came in later in
+      // the month, so it moves into the Card Payment Categories, the
+      // earliest spending first.
+      final credit = <String, Money>{};
+      final release = <(String, Money)>[];
+      for (final MapEntry(key: c, value: byPayment) in unfunded.entries) {
+        final total = byPayment.values.fold(Money.zero, (a, b) => a + b);
+        final available = balance[c]!;
+        final stays = !available.isNegative
+            ? Money.zero
+            : (-available).compareTo(total) < 0
+            ? -available
+            : total;
+        credit[c] = stays;
+        var left = total - stays;
+        for (final MapEntry(key: p, value: amount) in byPayment.entries) {
+          if (!left.isPositive) break;
+          final moved = amount.compareTo(left) < 0 ? amount : left;
+          release.add((p, moved));
+          left -= moved;
+        }
+      }
+      for (final (payment, moved) in release) {
+        add(payment, moved);
+      }
+
       for (final c in ids) {
         final available = balance[c]!;
-        final credit = unfunded[c] ?? Money.zero;
+        final unfundedLeft = credit[c] ?? Money.zero;
         final assigned = state.assigned(c, month);
         final cover = covered[c] ?? Money.zero;
         _months.putIfAbsent(c, () => {})[month] = _CategoryMonth(
@@ -194,9 +226,9 @@ final class _Ledger {
           available: available,
           creditOverspent: !available.isNegative
               ? Money.zero
-              : (-available).compareTo(credit) < 0
+              : (-available).compareTo(unfundedLeft) < 0
               ? -available
-              : credit,
+              : unfundedLeft,
           covered: !assigned.isPositive
               ? Money.zero
               : cover.compareTo(assigned) > 0

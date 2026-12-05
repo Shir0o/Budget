@@ -297,6 +297,95 @@ void main() {
       expect(budget.available(budget.payment(visa)), const Money(4000));
     });
 
+    test('ticket 07 example 12: money back later funds card spending', () {
+      final budget = _Budget();
+      final visa = budget.account('Visa', AccountType.creditCard, 0);
+
+      // Groceries holds nothing when the card is used, then a 50.00
+      // reimbursement lands in it later in the month.
+      budget.spend(visa, budget.groceries, 3000, day: 5);
+      _accepted(
+        budget.engine.execute(
+          CreateTransaction(
+            accountId: budget.checking,
+            date: CivilDate(2026, 11, 10),
+            amount: const Money(5000),
+            lines: [
+              LineInput(amount: const Money(5000), category: budget.groceries),
+            ],
+          ),
+        ),
+      );
+      final state = budget.state;
+      expect(budget.available(budget.groceries), const Money(2000));
+      expect(state.creditOverspending(budget.groceries, _nov), Money.zero);
+      // The whole 30.00 is funded by the end of the month.
+      expect(budget.available(budget.payment(visa)), const Money(3000));
+      expect(state.activity(budget.payment(visa), _nov), const Money(3000));
+      expect(state.unfundedDebt(visa, _nov), Money.zero);
+      expect(state.readyToAssign(_dec), const Money(100000));
+    });
+
+    test('card spending refilled only in part stays overspent by the rest', () {
+      final budget = _Budget();
+      final visa = budget.account('Visa', AccountType.creditCard, 0);
+
+      budget.spend(visa, budget.groceries, 3000, day: 5);
+      _accepted(
+        budget.engine.execute(
+          CreateTransaction(
+            accountId: budget.checking,
+            date: CivilDate(2026, 11, 10),
+            amount: const Money(1000),
+            lines: [
+              LineInput(amount: const Money(1000), category: budget.groceries),
+            ],
+          ),
+        ),
+      );
+      final state = budget.state;
+      expect(budget.available(budget.groceries), const Money(-2000));
+      expect(
+        state.creditOverspending(budget.groceries, _nov),
+        const Money(2000),
+      );
+      expect(budget.available(budget.payment(visa)), const Money(1000));
+      expect(state.unfundedDebt(visa, _nov), const Money(2000));
+      expect(state.readyToAssign(_dec), const Money(100000));
+    });
+
+    test('a card refund beyond the payment is cash overspending', () {
+      final budget = _Budget();
+      final visa = budget.account('Visa', AccountType.creditCard, 0);
+      budget.assign(budget.groceries, 10000);
+      budget.spend(visa, budget.groceries, 6000, day: 5);
+      budget.transfer(budget.checking, visa, 6000, day: 6);
+
+      _accepted(
+        budget.engine.execute(
+          CreateTransaction(
+            accountId: visa,
+            date: CivilDate(2026, 11, 9),
+            amount: const Money(2000),
+            lines: [
+              LineInput(amount: const Money(2000), category: budget.groceries),
+            ],
+          ),
+        ),
+      );
+      final state = budget.state;
+      expect(budget.available(budget.groceries), const Money(6000));
+      expect(budget.available(budget.payment(visa)), const Money(-2000));
+      expect(
+        state.cashOverspending(budget.payment(visa), _nov),
+        const Money(2000),
+      );
+      // The 20.00 back in Groceries is credit on the card, not cash, so it
+      // comes out of next month's Ready to Assign.
+      expect(state.readyToAssign(_nov), const Money(90000));
+      expect(state.readyToAssign(_dec), const Money(88000));
+    });
+
     test('uncategorized card spending is funded from Ready to Assign', () {
       final budget = _Budget();
       final visa = budget.account('Visa', AccountType.creditCard, 0);
