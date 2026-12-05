@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.21.0](https://github.com/Shir0o/Budget/compare/v1.20.0...v1.21.0) (2026-12-05)
+
+
+### Features
+
+* **mcp:** offer the assign write tool ([#94](https://github.com/Shir0o/Budget/issues/94)) ([3fcc5a7](https://github.com/Shir0o/Budget/commit/3fcc5a76fe7f443c2dc3fac66ffc22c0e718f413))
+* **migration:** import Targets from Actual goal_def column ([#96](https://github.com/Shir0o/Budget/issues/96)) ([9249b0c](https://github.com/Shir0o/Budget/commit/9249b0c4785e80e712342e950ae907d4d2e43b15))
+
+
+### Bug Fixes
+
+* **budget:** charge card payments beyond the Card Payment Category to Ready to Assign ([#97](https://github.com/Shir0o/Budget/issues/97)) ([fae1abb](https://github.com/Shir0o/Budget/commit/fae1abb1ac7162142a474e7aee2fd962c544456d))
+
 ## [1.20.0](https://github.com/Shir0o/Budget/compare/v1.19.0...v1.20.0) (2026-12-05)
 
 
