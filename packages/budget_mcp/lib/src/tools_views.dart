@@ -27,6 +27,41 @@ const mcpViewHistoryCap = 500;
 /// How many applied requests the index remembers for `list_requests`.
 const mcpViewRequestCap = 100;
 
+/// The most months one `get_category_history` call returns.
+const categoryHistoryMaxMonths = 24;
+
+/// [months], one Category's history newest first, cut to [request]'s
+/// window: `months` months back from `month`, which defaults to
+/// [thisMonth].
+Map<String, Object?> categoryHistoryWindow(
+  List<Map<String, Object?>> months,
+  ToolRequest request,
+  CalendarMonth thisMonth,
+) {
+  final through = request.month('month', thisMonth);
+  final count = request.intIn(
+    'months',
+    min: 1,
+    max: categoryHistoryMaxMonths,
+    fallback: 6,
+  );
+  final from = _shiftMonth(through, 1 - count);
+  CalendarMonth monthOf(Map<String, Object?> month) =>
+      CalendarMonth.parse(month['month'] as String);
+  bool shows(CalendarMonth at) =>
+      at.compareTo(from) >= 0 && at.compareTo(through) <= 0;
+
+  return {
+    'from': from.toIso(),
+    'through': through.toIso(),
+    'months': [
+      for (final month in months)
+        if (shows(monthOf(month))) month,
+    ],
+    'hasOlder': months.any((month) => monthOf(month).compareTo(from) < 0),
+  };
+}
+
 /// What the app leaves in Drive for the cloud server: a small [index] and
 /// [files], each named by what it holds (`m/2026-11` is November's month
 /// view, `t/2026-11/1` the first 100 of its transactions).
@@ -181,6 +216,24 @@ McpViewSet buildMcpViews({
     ]);
   }
 
+  // Each Category's history from two years back on, for
+  // get_category_history.
+  final historyFrom = _shiftMonth(thisMonth, -mcpViewMonthsBack);
+  final ids = [for (final category in state.categories) category.id];
+  final histories = CategoryHistory.all(state, history, ids);
+  for (final category in state.categories) {
+    final months = histories[category.id]!.months;
+    files['c/${category.id}'] = redact({
+      'category': category.name,
+      'months': [
+        for (final month in months)
+          if (month.month.compareTo(historyFrom) >= 0)
+            tools._categoryMonthJson(state, month),
+      ],
+      'hasOlder': months.any((month) => month.month.compareTo(historyFrom) < 0),
+    });
+  }
+
   final index = <String, Object?>{
     'version': mcpViewVersion,
     'budgetId': budgetId,
@@ -195,6 +248,8 @@ McpViewSet buildMcpViews({
     'years': (years.toList()..sort()),
     'lists': lists,
     'historyTotals': historyTotals,
+    // Each Category's history is in `c/<categoryId>`.
+    'categoryHistory': true,
     'categories': redact(tools._categories(state, budget)),
     'accounts': redact(tools._accounts(state, budget)),
     'schedules': redact(tools._schedules(state, budget)),
@@ -285,6 +340,7 @@ final class McpViewReads {
         'get_forecast' => await _forecast(index, request),
         'get_business_report' => await _business(index, request),
         'get_change_history' => await _history(index, request),
+        'get_category_history' => await _categoryHistory(index, request),
         _ => throw _Refusal('No tool named “${request.name}”.'),
       };
       return ToolResult({
@@ -428,6 +484,45 @@ final class McpViewReads {
       'entries',
       total: totals[name] as int? ?? 0,
     );
+  }
+
+  Future<Map<String, Object?>> _categoryHistory(
+    Map<String, Object?> index,
+    ToolRequest request,
+  ) async {
+    final categoryId = request.requireString('categoryId');
+    final body = await files.open('c/$categoryId');
+    if (body == null) {
+      if (index['categoryHistory'] != true) {
+        throw const _Refusal(
+          'The budget’s summary has no Category history yet. Update Budget '
+          'on the phone or the Mac and open it, then try again.',
+        );
+      }
+      throw const _Refusal('No Category with that id.');
+    }
+    final months = [
+      for (final month in body['months'] as List)
+        (month as Map).cast<String, Object?>(),
+    ];
+    final window = categoryHistoryWindow(months, request, _thisMonth);
+    final kept = _shiftMonth(
+      CalendarMonth.parse(index['thisMonth'] as String),
+      -mcpViewMonthsBack,
+    );
+    final cut =
+        body['hasOlder'] == true &&
+        CalendarMonth.parse(window['from'] as String).compareTo(kept) < 0;
+    return {
+      'categoryId': categoryId,
+      'category': body['category'],
+      ...window,
+      'hasOlder': window['hasOlder'] == true || body['hasOlder'] == true,
+      if (cut)
+        'note':
+            'The summary keeps months from ${kept.toIso()} on. The app has '
+            'the rest.',
+    };
   }
 
   Future<Map<String, Object?>> _transaction(

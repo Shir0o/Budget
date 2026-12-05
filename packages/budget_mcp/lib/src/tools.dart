@@ -375,6 +375,35 @@ final class BudgetTools {
       },
       required: ['budgetId'],
     ),
+    ToolSpec(
+      name: 'get_category_history',
+      description:
+          'One Category across months, newest first: each month’s Carry, '
+          'Assigned, Activity and Available, and every transaction, '
+          'Assignment (who made it, and from or to which Category money '
+          'moved) and change in order, each with the Available it left. '
+          'A Card Payment Category’s card spending is one row a month.',
+      arguments: {
+        'budgetId': _budgetId,
+        'categoryId': {
+          'type': 'string',
+          'description': 'The Category id from list_categories.',
+        },
+        'month': {
+          'type': 'string',
+          'description': 'YYYY-MM, the newest month. Defaults to this month.',
+        },
+        'months': {
+          'type': 'integer',
+          'minimum': 1,
+          'maximum': categoryHistoryMaxMonths,
+          'description':
+              'How many months back from month, at most '
+              '$categoryHistoryMaxMonths. Defaults to 6.',
+        },
+      },
+      required: ['budgetId', 'categoryId'],
+    ),
   ];
 
   /// The write tools ticket 13 gives Read-write mode, as here they are.
@@ -465,6 +494,7 @@ final class BudgetTools {
       'get_forecast' => _forecast(state, budget, request),
       'get_business_report' => _business(state, budget, request),
       'get_change_history' => _history(log, budget, request),
+      'get_category_history' => _categoryHistory(state, log, budget, request),
       _ => throw _Refusal('No tool named “${spec.name}”.'),
     };
     return ToolResult(_redact(content));
@@ -1007,6 +1037,61 @@ final class BudgetTools {
           'before': change.before,
           'after': change.after,
           'note': change.note,
+        },
+    ],
+  };
+
+  Map<String, Object?> _categoryHistory(
+    BudgetState state,
+    List<Event> events,
+    McpBudget budget,
+    ToolRequest request,
+  ) {
+    final categoryId = request.requireString('categoryId');
+    final category = state.category(categoryId);
+    if (category == null) throw const _Refusal('No Category with that id.');
+    final history = CategoryHistory.of(
+      state,
+      ChangeHistory.of(events),
+      categoryId,
+    );
+    return {
+      'budgetId': budget.id,
+      'categoryId': categoryId,
+      'category': category.name,
+      ...categoryHistoryWindow(
+        [for (final month in history.months) _categoryMonthJson(state, month)],
+        request,
+        _thisMonth(),
+      ),
+    };
+  }
+
+  Map<String, Object?> _categoryMonthJson(
+    BudgetState state,
+    CategoryHistoryMonth month,
+  ) => {
+    'month': month.month.toIso(),
+    'carryCents': month.carry.cents,
+    'assignedCents': month.assigned.cents,
+    'activityCents': month.activity.cents,
+    'availableCents': month.available.cents,
+    'items': [
+      for (final item in month.items)
+        {
+          'kind': item.kind.name,
+          'date': item.date.toIso(),
+          'title': item.title,
+          'amountCents': item.amount?.cents,
+          'availableCents': item.balance?.cents,
+          'actor': item.actor?.value,
+          'transactionId': item.transactionId,
+          'account': switch (item.accountId) {
+            final String id => _accountName(state, id),
+            null => null,
+          },
+          'groupId': item.groupId,
+          'memo': item.memo,
         },
     ],
   };

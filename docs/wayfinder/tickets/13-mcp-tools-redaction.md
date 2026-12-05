@@ -18,7 +18,7 @@ Which MCP tools does the local server expose, what are its write limits, and how
 
 ### Read tools
 
-`list_budgets`, `get_month(month)`, `list_categories`, `list_accounts`, `search_transactions(filters, page)` (≤ 200 results per page), `get_transaction`, `list_unreviewed`, `list_targets`, `get_forecast(months)`, `get_business_report(year)`, `get_change_history(filters)`.
+`list_budgets`, `get_month(month)`, `list_categories`, `list_accounts`, `search_transactions(filters, page)` (≤ 200 results per page), `get_transaction`, `list_unreviewed`, `list_targets`, `get_forecast(months)`, `get_business_report(year)`, `get_change_history(filters)`, `get_category_history(categoryId, month, months)` (one Category across up to 24 months: each month's Carry, Assigned, Activity and Available, and every transaction, Assignment and change with the Available it left).
 
 ### Write tools (Read-write mode only)
 

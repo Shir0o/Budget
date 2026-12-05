@@ -194,6 +194,7 @@ void main() {
         writes: InMemoryBudgetWrites(),
         now: () => now,
       );
+      final groceries = phone.engine.state.categories.single.id;
       for (final (name, arguments) in [
         ('get_month', {'month': '2026-11'}),
         ('list_categories', <String, Object?>{}),
@@ -205,6 +206,7 @@ void main() {
         ('get_forecast', {'months': 3}),
         ('get_business_report', {'year': 2026}),
         ('get_change_history', {'limit': 5}),
+        ('get_category_history', {'categoryId': groceries, 'months': 3}),
       ]) {
         final request = {'budgetId': phone.budgetId, ...arguments};
         final expected = body(await local.call(ToolRequest(name, request)));

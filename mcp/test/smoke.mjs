@@ -46,6 +46,11 @@ const unreviewed = await call("list_unreviewed", {});
 assert.equal(unreviewed.body.lines.length, 1, "the line stays Unreviewed");
 assert.equal(unreviewed.body.lines[0].needs, "category", "nothing changes until the app applies it");
 
+assert.ok(names.includes("get_category_history"));
+const history = await call("get_category_history", { categoryId: fixture.categoryId, months: 24 });
+assert.equal(history.isError, false, history.text);
+assert.ok(Array.isArray(history.body.months), "one Category's months, newest first");
+
 const refused = await call("assign", { categoryId: fixture.categoryId, amountCents: 100 });
 assert.equal(refused.isError, true);
 

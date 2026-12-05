@@ -5,6 +5,7 @@ import '../flows.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'add_category_screen.dart';
+import 'category_history_screen.dart';
 import 'move_money_screen.dart';
 import 'set_target_screen.dart';
 import 'target_parts.dart';
@@ -767,6 +768,19 @@ class _CategoryPanel extends StatelessWidget {
     onChanged();
   }
 
+  Future<void> _allMonths(BuildContext context) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CategoryHistoryScreen(
+          engine: engine,
+          categoryId: category.id,
+          through: month,
+        ),
+      ),
+    );
+    onChanged();
+  }
+
   @override
   Widget build(BuildContext context) {
     final available = state.available(category.id, month);
@@ -850,11 +864,28 @@ class _CategoryPanel extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(18, 14, 18, 8),
-                child: Text(
-                  'Recent activity',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 6, 8, 2),
+                child: Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Recent activity',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => _allMonths(context),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                      ),
+                      child: const Text('All months'),
+                    ),
+                  ],
                 ),
               ),
               for (final (transaction, line) in lines)
