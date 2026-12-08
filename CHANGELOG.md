@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.24.1](https://github.com/Shir0o/Budget/compare/v1.24.0...v1.24.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ui:** stack budget phone header to prevent name truncation ([#105](https://github.com/Shir0o/Budget/issues/105)) ([a9c587a](https://github.com/Shir0o/Budget/commit/a9c587a279f36a08c679dd8fcf6f6b51f5640615))
+
 ## [1.24.0](https://github.com/Shir0o/Budget/compare/v1.23.0...v1.24.0) (2026-12-05)
 
 
