@@ -10,6 +10,7 @@ import 'package:budget/screens/settings_screen.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -264,6 +265,31 @@ void _expectNavLabelsSeparated(WidgetTester tester, String view) {
   }
 }
 
+/// Fails if the budget name is ellipsized on the Budget header. The rendered
+/// text box must be at least as wide as the type it holds; a box cut short of
+/// that is the header giving the name less room than its label needs.
+void _expectBudgetNameFits(WidgetTester tester, String view) {
+  final name = find.descendant(
+    of: find.byType(BudgetScreen),
+    matching: find.text('Home'),
+  );
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: name, matching: find.byType(RichText)),
+  );
+  expect(
+    paragraph.didExceedMaxLines,
+    isFalse,
+    reason: 'The budget name on $view needs more than one line',
+  );
+  expect(
+    paragraph.size.width,
+    greaterThanOrEqualTo(
+      paragraph.getMaxIntrinsicWidth(double.infinity) - 0.01,
+    ),
+    reason: 'The budget name on $view is ellipsized',
+  );
+}
+
 /// Opens the budget switcher sheet by tapping the budget's name, checks it,
 /// then taps the open budget's row, which closes the sheet without switching
 /// or creating anything.
@@ -378,6 +404,7 @@ Future<void> _capturePrimaryViews(
   _expectNavLabelsSeparated(tester, view);
   expect(find.byType(BudgetScreen), findsOneWidget);
   expect(find.text('READY TO ASSIGN'), findsOneWidget);
+  _expectBudgetNameFits(tester, view);
   await _capture(tester, home);
 
   // The budget switcher, opened from the header and closed on its own row.

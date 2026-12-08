@@ -220,12 +220,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           height: 44,
                         ),
                       );
-                      // A narrow phone, or large text, gives the month its
-                      // own line so nothing is clipped.
-                      final compact = _isCompact(
-                        constraints.maxWidth,
-                        MediaQuery.textScalerOf(context).scale(1),
-                      );
+                      // A narrow phone, a crowded row, or large text gives
+                      // the month its own line so nothing is clipped.
+                      final compact =
+                          _isCompact(
+                            constraints.maxWidth,
+                            MediaQuery.textScalerOf(context).scale(1),
+                          ) ||
+                          constraints.maxWidth < _headerSingleRowWidth;
                       if (!compact) {
                         return Row(
                           children: [
@@ -354,6 +356,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
 /// clipped.
 bool _isCompact(double width, double textScale) =>
     width < 340 || textScale > _largeText;
+
+/// The width the header needs for one row: the month switcher's two 48 px
+/// targets around a 96 px month, Search and Settings at 48 px each, and room
+/// for a short or medium budget name beside its chevron.
+///
+/// A 390 px phone leaves 350 px inside the header's padding, which would cut
+/// "Home" down to "Ho...". Below this width the month takes its own line.
+const _headerSingleRowWidth = 404.0;
 
 /// Above this scale a Category row puts its money on its own line under the
 /// name, so the figures grow with the text instead of being shrunk to fit a
