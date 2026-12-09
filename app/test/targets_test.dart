@@ -96,7 +96,7 @@ void main() {
 
     expect(find.text('Repeating · \$600.00 every 6 months'), findsOneWidget);
     expect(
-      find.text('300.00 more needed in ${monthName(month)}'),
+      find.text('Month goal not met · 300.00 short this month'),
       findsOneWidget,
     );
     final target = seed.state.target(car) as RepeatingTarget;
@@ -106,6 +106,30 @@ void main() {
     await _tap(tester, find.text('Auto'));
     expect(seed.state.automationMode(car), AutomationMode.auto);
     expect(find.textContaining('Assigns to its Target'), findsOneWidget);
+  });
+
+  testWidgets('a by-date Target funded for the month shows on track', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final trip = seed.category(
+      'Trip',
+      target: ByDateTarget(
+        amount: const Money(60000),
+        date: CivilDate(seed.month.year, seed.month.month, 1).addMonths(6),
+      ),
+    );
+    seed.engine.execute(
+      SetAssignment(
+        categoryId: trip,
+        month: seed.month,
+        amount: const Money(10000),
+      ),
+    );
+    await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('On track to goal · 100.00 of 600.00'), findsOneWidget);
   });
 
   testWidgets('Assign accepts the checked lines of the Suggestion Batch as '

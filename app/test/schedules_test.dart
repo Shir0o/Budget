@@ -222,7 +222,7 @@ void main() {
     await _tap(tester, find.text('Save'));
     expect(find.text('Driven by schedule · 1 transaction'), findsOneWidget);
     expect(
-      find.text('1,000.00 more needed in ${monthName(seed.month)}'),
+      find.text('Month goal not met · 1,000.00 short this month'),
       findsOneWidget,
     );
 

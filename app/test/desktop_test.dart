@@ -1036,7 +1036,7 @@ void main() {
       tester
           .widget<Text>(find.byKey(ValueKey('status-${seed.groceries}')))
           .data,
-      'Target · 40.00 more needed in ${monthName(seed.month)}',
+      'Month goal not met · 40.00 short this month',
     );
   });
 

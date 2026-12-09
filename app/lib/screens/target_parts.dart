@@ -76,6 +76,49 @@ String describeTarget(Target target, {int scheduled = 0}) => switch (target) {
 /// `Nov`
 String shortMonth(CalendarMonth month) => formatMonth(month).substring(0, 3);
 
+/// What a Target's goal looks like in [month], so the app can say whether the
+/// month's goal is still short or the Category is already on track to a
+/// longer goal.
+enum TargetGoalState { none, monthShort, onTrack, met }
+
+class TargetOutlook {
+  const TargetOutlook(this.state, this.label);
+
+  final TargetGoalState state;
+  final String label;
+
+  bool get isProblem => state == TargetGoalState.monthShort;
+}
+
+/// The label for one Target in one month. The month's amount comes first: an
+/// underfunded Target is never described as "on track". A By-date Target that
+/// has this month's pace but has not reached its total is on track; once it
+/// holds the total, or its date has passed, it is met.
+TargetOutlook targetOutlook({
+  required Target target,
+  required CalendarMonth month,
+  required Money available,
+  required Money underfunded,
+}) {
+  if (underfunded.isPositive) {
+    return TargetOutlook(
+      TargetGoalState.monthShort,
+      'Month goal not met · ${underfunded.format()} short this month',
+    );
+  }
+  if (target is ByDateTarget) {
+    final held = available.isPositive ? available : Money.zero;
+    if (target.isCompleteIn(month) || held.compareTo(target.amount) >= 0) {
+      return const TargetOutlook(TargetGoalState.met, 'Goal met');
+    }
+    return TargetOutlook(
+      TargetGoalState.onTrack,
+      'On track to goal · ${held.format()} of ${target.amount.format()}',
+    );
+  }
+  return const TargetOutlook(TargetGoalState.met, 'Goal met');
+}
+
 /// How [target]'s Needed in [month] is worked out, given what the Category
 /// holds before assigning: `600.00 over 6 months, Nov–Apr`. [scheduled] is
 /// how many Scheduled Transactions a Driven-by-schedule Target sums, and
@@ -238,7 +281,12 @@ class _Progress extends StatelessWidget {
     final fraction = !needed.isPositive || !underfunded.isPositive
         ? 1.0
         : (assigned <= 0 ? 0.0 : assigned / needed.cents);
-    final complete = target is ByDateTarget && target.isCompleteIn(month);
+    final outlook = targetOutlook(
+      target: target,
+      month: month,
+      available: state.available(categoryId, month),
+      underfunded: underfunded,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
@@ -260,16 +308,14 @@ class _Progress extends StatelessWidget {
           ),
         ),
         Text(
-          complete
-              ? 'Complete'
-              : underfunded.isPositive
-              ? '${underfunded.format()} more needed in ${monthName(month)}'
-              : 'Funded for ${monthName(month)}',
+          outlook.label,
           style: TextStyle(
             fontSize: 12,
-            color: underfunded.isPositive
-                ? context.palette.problemText
-                : context.palette.positiveText,
+            color: switch (outlook.state) {
+              TargetGoalState.monthShort => context.palette.problemText,
+              TargetGoalState.met => context.palette.positiveText,
+              _ => context.palette.muted,
+            },
           ),
         ),
       ],
