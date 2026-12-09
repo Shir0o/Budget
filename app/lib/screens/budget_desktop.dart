@@ -394,13 +394,13 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
   }
   final target = state.target(category.id);
   if (target == null) return ('No Target', false);
-  final underfunded = state.underfunded(category.id, month);
-  return underfunded.isPositive
-      ? (
-          'Target · ${underfunded.format()} more needed in ${monthName(month)}',
-          false,
-        )
-      : ('Target funded', false);
+  final outlook = targetOutlook(
+    target: target,
+    month: month,
+    available: state.available(category.id, month),
+    underfunded: state.underfunded(category.id, month),
+  );
+  return (outlook.label, outlook.isProblem);
 }
 
 class _CategoryTable extends StatelessWidget {

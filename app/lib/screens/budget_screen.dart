@@ -14,6 +14,7 @@ import 'category_screen.dart';
 import 'new_transaction_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
+import 'target_parts.dart';
 
 /// The Budget month (canvas: Main): Ready to Assign with the Assign
 /// button, then each category group's Categories with their Assigned and
@@ -541,6 +542,15 @@ class _CategoryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final amount = state.available(category.id, month);
+    final target = state.target(category.id);
+    final outlook = target == null
+        ? null
+        : targetOutlook(
+            target: target,
+            month: month,
+            available: amount,
+            underfunded: state.underfunded(category.id, month),
+          );
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     return InkWell(
       onTap: onTap,
@@ -637,6 +647,17 @@ class _CategoryRow extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       color: context.palette.problemText,
+                    ),
+                  ),
+                if (outlook != null && outlook.state != TargetGoalState.met)
+                  Text(
+                    outlook.label,
+                    key: ValueKey('target-${category.id}'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: outlook.isProblem
+                          ? context.palette.problemText
+                          : context.palette.muted,
                     ),
                   ),
               ],
