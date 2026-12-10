@@ -295,10 +295,16 @@ void main() {
     expect(painter.didExceedMaxLines, isFalse);
 
     // The month is the phone's only indicator, so the header hands it a line
-    // of its own instead of squeezing it beside the budget name.
+    // of its own instead of squeezing it beside the budget name. It starts on
+    // the header's left edge, under the name, rather than floating at the
+    // right edge on its own.
     expect(
       tester.getTopLeft(label).dy,
       greaterThanOrEqualTo(tester.getBottomLeft(find.text('Home')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.byTooltip('Previous month')).dx,
+      closeTo(tester.getTopLeft(find.text('Home')).dx, 3),
     );
     expect(
       tester.getBottomRight(find.byTooltip('Next month')).dx,

@@ -251,7 +251,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             ],
                           ),
                           Align(
-                            alignment: Alignment.centerRight,
+                            alignment: Alignment.centerLeft,
                             child: switcher,
                           ),
                         ],
