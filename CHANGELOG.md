@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.25.0](https://github.com/Shir0o/Budget/compare/v1.24.1...v1.25.0) (2026-12-09)
+
+
+### Features
+
+* **budget:** show month goal and goal progress on Categories ([#107](https://github.com/Shir0o/Budget/issues/107)) ([cb2ece4](https://github.com/Shir0o/Budget/commit/cb2ece4f8c96016ca99d7a5841f0972c9cf72bc5))
+
 ## [1.24.1](https://github.com/Shir0o/Budget/compare/v1.24.0...v1.24.1) (2026-12-08)
 
 
