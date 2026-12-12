@@ -8,6 +8,7 @@ import '../services.dart';
 import '../settings_widgets.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'restore_backup_screen.dart';
 
 /// Export & backup (canvas: Export). Files are built on the phone and saved
 /// where the person chooses.
@@ -121,6 +122,19 @@ class _ExportScreenState extends State<ExportScreen> {
                           first: true,
                           chipKey: const ValueKey('export-backup'),
                           onTap: _backup,
+                        ),
+                        _ExportRow(
+                          title: 'Restore from backup',
+                          hint: 'Open a .budgetbackup with its recovery phrase',
+                          action: 'Restore',
+                          chipKey: const ValueKey('restore-backup'),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => RestoreBackupScreen(
+                                services: widget.services,
+                              ),
+                            ),
+                          ),
                         ),
                         _ExportRow(
                           title: 'Transactions (CSV)',
