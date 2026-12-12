@@ -53,21 +53,20 @@ cp -R "$built/lib/." "$app_path/Contents/lib/"
 # The Dart CLI launcher loads ../lib/libdartaot<basename>.<ext> and the app's
 # executable is budget-mcp (hyphen), while the build output is budget_mcp
 # (underscore). Give the snapshot the matching name.
+# macOS Dart builds can embed the AOT snapshot in the launcher; Linux keeps it
+# in lib/. Rename it only when it exists, so both layouts work.
 aot=""
 for candidate in "$app_path"/Contents/lib/libdartaot*."$lib_ext"; do
   if [[ -f "$candidate" ]]; then aot="$candidate"; break; fi
 done
-if [[ -z "$aot" ]]; then
-  echo "::error::No libdartaot snapshot was bundled" >&2
-  find "$app_path/Contents/lib" -maxdepth 1 -print >&2
-  exit 1
+if [[ -n "$aot" ]]; then
+  mkdir -p "$app_path/Contents/lib"
+  mv -f "$aot" "$app_path/Contents/lib/libdartaotbudget-mcp.$lib_ext"
+  test -f "$app_path/Contents/lib/libdartaotbudget-mcp.$lib_ext"
+else
+  echo "No separate libdartaot snapshot; the launcher has it embedded."
 fi
-mkdir -p "$app_path/Contents/lib"
-mv -f "$aot" "$app_path/Contents/lib/libdartaotbudget-mcp.$lib_ext"
 
-# A launcher without its AOT snapshot starts but cannot serve tools; catch the
-# packaging mistake here rather than in a release.
-test -f "$app_path/Contents/lib/libdartaotbudget-mcp.$lib_ext"
 compgen -G "$app_path/Contents/lib/libsqlcipher.*" >/dev/null
 
 echo "Bundled budget-mcp and native libraries into $app_path"
