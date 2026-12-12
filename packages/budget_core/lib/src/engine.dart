@@ -57,6 +57,17 @@ final class BudgetEngine {
   late final HlcClock _clock;
   late BudgetState _state;
 
+  /// Counts accepted local Commands and edits. It deliberately ignores
+  /// [merge] and [reloadFromLog]: the app uses this to sync after a person's
+  /// change, not after the sync itself replays another device's Events.
+  int _localMutationSeq = 0;
+  int get localMutationSeq => _localMutationSeq;
+
+  /// Called after an accepted local Command or import writes to the log.
+  /// [merge] and [reloadFromLog] intentionally do not call it: syncing after
+  /// another device's Events would loop.
+  void Function()? onLocalChange;
+
   /// The budget as of the latest Event.
   BudgetState get state => _state;
 
@@ -208,6 +219,8 @@ final class BudgetEngine {
       }
     }
     if (added.isEmpty) return results;
+    _localMutationSeq++;
+    onLocalChange?.call();
     _events.addAll(added);
     _state = BudgetState.replay(_events);
     _history = null;
@@ -229,6 +242,8 @@ final class BudgetEngine {
     }, groupId: groupId);
     final result = _decide(command, _state, stamp);
     if (result is Accepted) {
+      _localMutationSeq++;
+      onLocalChange?.call();
       _log.append(result.events);
       _events.addAll(result.events);
       _state = BudgetState.replay(_events);

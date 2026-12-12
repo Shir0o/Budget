@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:budget_core/budget_core.dart';
 import 'package:budget_simplefin/budget_simplefin.dart';
 import 'package:budget_sync/budget_sync.dart';
@@ -70,6 +72,14 @@ class _DesktopShellState extends State<DesktopShell>
   BudgetState? _state;
   var _booksRead = false;
 
+  /// A local command changed the budget. The debounce coalesces a form save
+  /// or a quick series of edits into one Drive run, instead of a run per tap.
+  var _lastLocalMutationSeq = 0;
+  Timer? _autoSyncTimer;
+  var _autoSyncing = false;
+  var _autoSyncPending = false;
+  String? _syncError;
+
   @override
   void initState() {
     super.initState();
@@ -101,7 +111,10 @@ class _DesktopShellState extends State<DesktopShell>
       engine: engine,
       services: AppServicesScope.of(context),
     );
-    if (run != null && mounted) await _readBooks();
+    if (run != null && mounted) {
+      _syncError = run.sync.error;
+      await _readBooks();
+    }
   }
 
   void _watchNextFrame() {
@@ -114,6 +127,7 @@ class _DesktopShellState extends State<DesktopShell>
 
   @override
   void dispose() {
+    _autoSyncTimer?.cancel();
     HardwareKeyboard.instance.removeHandler(_onKey);
     WidgetsBinding.instance.removeObserver(this);
     // A window that another one replaced leaves the menu bar to it.
@@ -142,12 +156,66 @@ class _DesktopShellState extends State<DesktopShell>
     final engine = _library?.current;
     if (engine == null || identical(engine.state, _state)) return;
     final switched = !identical(engine, _engine);
+    if (switched) {
+      engine.onLocalChange = _scheduleAutoSync;
+      _lastLocalMutationSeq = engine.localMutationSeq;
+    } else if (engine.localMutationSeq != _lastLocalMutationSeq) {
+      _lastLocalMutationSeq = engine.localMutationSeq;
+      _scheduleAutoSync();
+    }
     _engine = engine;
     _state = engine.state;
     setState(() {
       // Another budget opens on its Budget month.
       if (switched) _section = Section.budget;
     });
+  }
+
+  void _scheduleAutoSync() {
+    _autoSyncTimer?.cancel();
+    _autoSyncTimer = Timer(const Duration(seconds: 2), _syncAfterMutation);
+  }
+
+  /// Uploads a local change without making the person visit Settings. Launch
+  /// and resume still use the longer [syncIfDue] window; this path is only for
+  /// a command that just changed the budget.
+  Future<void> _syncAfterMutation() async {
+    if (!mounted) return;
+    if (_autoSyncing) {
+      // A second edit landed while the first upload was running. Run once more
+      // after it finishes, rather than losing the newer change.
+      _autoSyncPending = true;
+      return;
+    }
+    final engine = _library?.current;
+    final budget = engine?.state.budget;
+    if (engine == null || budget == null) return;
+    final services = AppServicesScope.of(context);
+    if (!services.driveSignIn.available) return;
+    final book = await services.prefs.readSyncBook(budget.id);
+    if (!book.enabled) return;
+    try {
+      if (await services.driveSignIn.account() == null) return;
+    } on Object {
+      if (mounted) setState(() => _syncError = 'Sync needs attention');
+      return;
+    }
+    if (!mounted) return;
+    _autoSyncing = true;
+    try {
+      final run = await syncNow(engine: engine, services: services);
+      if (!mounted) return;
+      setState(() => _syncError = run.sync.error);
+      await _readBooks();
+    } on Object {
+      if (mounted) setState(() => _syncError = 'Sync needs attention');
+    } finally {
+      _autoSyncing = false;
+      if (_autoSyncPending) {
+        _autoSyncPending = false;
+        _scheduleAutoSync();
+      }
+    }
   }
 
   /// The device's last sync and last bank fetch, which are not Events.
@@ -281,6 +349,7 @@ class _DesktopShellState extends State<DesktopShell>
 
   /// `Synced 4:12 PM · Bank Oct 30`, or what is still off.
   String get _syncText {
+    if (_syncError != null) return 'Sync needs attention';
     final last = _syncBook.lastSync;
     // The phone's fetch counts too: its balances reach the Mac on each sync.
     final fetched = latestBankFetch(_bankBook, _sharedBank);
