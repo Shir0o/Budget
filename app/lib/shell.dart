@@ -415,6 +415,7 @@ class _DesktopShellState extends State<DesktopShell>
       case DesktopAction.sectionBudget ||
           DesktopAction.sectionReview ||
           DesktopAction.sectionAccounts ||
+          DesktopAction.sectionAssets ||
           DesktopAction.sectionHistory ||
           DesktopAction.sectionForecast ||
           DesktopAction.sectionBusinessReport:

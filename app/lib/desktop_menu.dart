@@ -56,6 +56,7 @@ enum DesktopAction {
     shortcut: SingleActivator(LogicalKeyboardKey.digit2, meta: true),
   ),
   sectionAccounts(DesktopMenu.view, section: Section.accounts),
+  sectionAssets(DesktopMenu.view, section: Section.assets),
   sectionHistory(
     DesktopMenu.view,
     section: Section.history,
