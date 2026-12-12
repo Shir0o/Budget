@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.0](https://github.com/Shir0o/Budget/compare/v1.26.0...v1.27.0) (2026-12-12)
+
+
+### Features
+
+* **assets:** track cost of ownership and use ([#115](https://github.com/Shir0o/Budget/issues/115)) ([f273cc1](https://github.com/Shir0o/Budget/commit/f273cc1a14cb8245298ba6845a1f5e264b98b315))
+
 ## [1.26.0](https://github.com/Shir0o/Budget/compare/v1.25.0...v1.26.0) (2026-12-12)
 
 
