@@ -57,6 +57,7 @@ void main() {
         'Review',
         'Accounts',
         'History',
+        'Assets',
         'Forecast',
         'Business report',
       ],

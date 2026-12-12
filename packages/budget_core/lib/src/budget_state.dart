@@ -1,4 +1,5 @@
 import 'actor.dart';
+import 'asset.dart';
 import 'civil_date.dart';
 import 'event.dart';
 import 'money.dart';
@@ -399,7 +400,59 @@ final class BudgetState {
   final _customBusinessTags = <String, BusinessTag>{};
   final _businessUse = <String, Map<int, int>>{};
 
+  /// Assets and their logged uses (ticket 19).
+  final _assets = <String, Asset>{};
+  final _removedAssets = <String, Asset>{};
+  final _assetUses = <String, AssetUse>{};
+  final _removedAssetUses = <String, AssetUse>{};
+
   late final _Ledger _ledger;
+
+  /// Assets, live and in the order they were added.
+  List<Asset> get assets => List.unmodifiable(_assets.values);
+
+  Asset? asset(String id) => _assets[id];
+
+  /// The transaction line [lineId], with its transaction, or null.
+  ({Transaction transaction, TransactionLine line})? transactionLine(
+    String lineId,
+  ) {
+    for (final transaction in _transactions.values) {
+      for (final line in transaction.lines) {
+        if (line.id == lineId) return (transaction: transaction, line: line);
+      }
+    }
+    return null;
+  }
+
+  /// The Asset's linked upgrade/repair lines, summed as costs. A refund line
+  /// linked to the Asset reduces the total.
+  Money linkedCost(String assetId) {
+    final asset = _assets[assetId];
+    if (asset == null) return Money.zero;
+    var total = Money.zero;
+    for (final lineId in asset.linkedTransactionLineIds) {
+      final found = transactionLine(lineId);
+      if (found != null) total -= found.line.amount;
+    }
+    return total;
+  }
+
+  /// Uses of [assetId], newest first.
+  List<AssetUse> usesForAsset(String assetId) => [
+    for (final use in _assetUses.values)
+      if (use.assetId == assetId) use,
+  ]..sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+
+  AssetUse? assetUse(String id) => _assetUses[id];
+
+  /// Cost-of-ownership numbers for [asset], as of [today].
+  AssetMetrics metricsFor(Asset asset, {CivilDate? today}) => assetMetrics(
+    asset,
+    linkedCost: linkedCost(asset.id),
+    totalUses: usesForAsset(asset.id).length,
+    today: today ?? CivilDate.fromDateTime(DateTime.now()),
+  );
 
   /// Null until the budget is created.
   Budget? get budget => _budget;
@@ -936,8 +989,102 @@ final class BudgetState {
             // A revert writes null to unset a percentage it added.
             byYear.remove(year);
         }
+      case EventType.assetCreated:
+        final asset = Asset.fromJson(p);
+        _assets[asset.id] = asset;
+      case EventType.assetFieldsSet:
+        final id = p['assetId'] as String;
+        final asset = _assets[id];
+        if (asset == null) return;
+        final fields = (p['fields'] as Map).cast<String, Object?>();
+        _assets[id] = _assetWithFields(asset, fields);
+      case EventType.assetTransactionLinked ||
+          EventType.assetTransactionUnlinked:
+        final id = p['assetId'] as String;
+        final asset = _assets[id];
+        if (asset == null) return;
+        final linked = (p['linkedTransactionLineIds'] as List?)
+            ?.cast<String>()
+            .toSet();
+        if (linked != null) {
+          _assets[id] = asset.copyWith(linkedTransactionLineIds: linked);
+        }
+      case EventType.assetUseLogged:
+        final id = p['assetUseId'] as String;
+        if (_removedAssetUses.containsKey(id)) return;
+        _assetUses[id] = AssetUse(
+          id: id,
+          assetId: p['assetId'] as String,
+          loggedAt: DateTime.fromMillisecondsSinceEpoch(event.hlc.wallMs),
+          note: p['note'] as String? ?? '',
+        );
+      case EventType.assetUseDeleted:
+        _move(_assetUses, _removedAssetUses, p['assetUseId'] as String);
+      case EventType.assetUseRestored:
+        _move(_removedAssetUses, _assetUses, p['assetUseId'] as String);
+      case EventType.assetSold:
+        final id = p['assetId'] as String;
+        final asset = _assets[id];
+        if (asset == null) return;
+        _assets[id] = asset.copyWith(
+          status: AssetStatus.sold,
+          resaleProceeds: Money(p['resaleProceedsCents'] as int),
+          retiredDate: CivilDate.parse(p['soldDate'] as String),
+        );
+      case EventType.assetRetired:
+        final id = p['assetId'] as String;
+        final asset = _assets[id];
+        if (asset == null) return;
+        _assets[id] = asset.copyWith(
+          status: AssetStatus.retired,
+          retiredDate: CivilDate.parse(p['retiredDate'] as String),
+        );
+      case EventType.assetDeleted:
+        _move(_assets, _removedAssets, p['assetId'] as String);
+      case EventType.assetRestored:
+        _move(_removedAssets, _assets, p['assetId'] as String);
     }
   }
+
+  static Asset _assetWithFields(Asset asset, Map<String, Object?> fields) =>
+      asset.copyWith(
+        name: fields['name'] as String?,
+        status: switch (fields['status']) {
+          final String name => AssetStatus.values.byName(name),
+          _ => null,
+        },
+        acquiredDate: switch (fields['acquiredDate']) {
+          final String iso => CivilDate.parse(iso),
+          _ => null,
+        },
+        initialCost: switch (fields['initialCostCents']) {
+          final int cents => Money(cents),
+          _ => null,
+        },
+        resaleProceeds: switch (fields['resaleProceedsCents']) {
+          final int cents => Money(cents),
+          _ => null,
+        },
+        expectedLifespanDays: fields['expectedLifespanDays'] as int?,
+        clearExpectedLifespan:
+            fields.containsKey('expectedLifespanDays') &&
+            fields['expectedLifespanDays'] == null,
+        retiredDate: switch (fields['retiredDate']) {
+          final String iso => CivilDate.parse(iso),
+          _ => null,
+        },
+        clearRetiredDate:
+            fields.containsKey('retiredDate') && fields['retiredDate'] == null,
+        memo: fields['memo'] as String?,
+        linkedTransactionLineIds: (fields['linkedTransactionLineIds'] as List?)
+            ?.cast<String>()
+            .toSet(),
+        replacementTargetCategoryId:
+            fields['replacementTargetCategoryId'] as String?,
+        clearReplacementTarget:
+            fields.containsKey('replacementTargetCategoryId') &&
+            fields['replacementTargetCategoryId'] == null,
+      );
 
   static void _move<T>(Map<String, T> from, Map<String, T> to, String id) {
     final value = from.remove(id);

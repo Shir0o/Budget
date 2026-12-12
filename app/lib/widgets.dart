@@ -2,6 +2,7 @@ import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
 
 import 'screens/accounts_screen.dart';
+import 'screens/assets_screen.dart';
 import 'screens/budget_screen.dart';
 import 'screens/business_report_screen.dart';
 import 'screens/forecast_screen.dart';
@@ -130,6 +131,7 @@ enum Section {
   review('Review', Icons.check, inBottomNav: true),
   accounts('Accounts', Icons.account_balance_outlined, inBottomNav: true),
   history('History', Icons.schedule, inBottomNav: true),
+  assets('Assets', Icons.inventory_2_outlined),
   forecast('Forecast', Icons.show_chart),
   businessReport('Business report', Icons.receipt_long_outlined);
 
@@ -153,6 +155,7 @@ enum Section {
     Section.review => ReviewScreen(engine: engine),
     Section.accounts => AccountsScreen(engine: engine),
     Section.history => HistoryScreen(engine: engine),
+    Section.assets => AssetsScreen(engine: engine),
     Section.forecast => ForecastScreen(engine: engine),
     Section.businessReport => BusinessReportScreen(
       engine: engine,

@@ -9,6 +9,8 @@ enum EntityKind {
   transaction,
   schedule,
   businessTag,
+  asset,
+  assetUse,
 }
 
 /// One budget, account, category group, Category, transaction or Scheduled
@@ -20,6 +22,8 @@ final class EntityRef {
   const EntityRef.category(this.id) : kind = EntityKind.category;
   const EntityRef.transaction(this.id) : kind = EntityKind.transaction;
   const EntityRef.schedule(this.id) : kind = EntityKind.schedule;
+  const EntityRef.asset(this.id) : kind = EntityKind.asset;
+  const EntityRef.assetUse(this.id) : kind = EntityKind.assetUse;
 
   final EntityKind kind;
   final String id;
@@ -120,6 +124,18 @@ List<EntityRef> _lineCategories(Map<String, Object?> p) => [
         when category != readyToAssignCategory)
       EntityRef.category(category),
 ];
+
+final EventSpec _assetLinkSpec = EventSpec(
+  (p) => [
+    SetsFields(EntityRef.asset(_id(p, 'assetId')), {
+      'linkedTransactionLineIds': p['linkedTransactionLineIds'],
+    }),
+  ],
+  references: (p) => [
+    if (p['transactionId'] case final String transaction)
+      EntityRef.transaction(transaction),
+  ],
+);
 
 EventSpec _lifecycle(EntityKind kind, String key, String field, bool value) =>
     EventSpec(
@@ -398,6 +414,83 @@ final Map<String, EventSpec> eventSpecs = {
       }),
     ],
   ),
+  EventType.assetCreated: EventSpec(
+    (p) => [
+      Creates(EntityRef.asset(_id(p, 'assetId')), {
+        'name': p['name'],
+        'acquiredDate': p['acquiredDate'],
+        'initialCostCents': p['initialCostCents'],
+        if (p.containsKey('expectedLifespanDays'))
+          'expectedLifespanDays': p['expectedLifespanDays'],
+        'memo': p['memo'] ?? '',
+      }),
+    ],
+  ),
+  EventType.assetFieldsSet: EventSpec(
+    (p) => [
+      SetsFields(
+        EntityRef.asset(_id(p, 'assetId')),
+        (p['fields'] as Map).cast<String, Object?>(),
+      ),
+    ],
+    references: (p) =>
+        switch ((p['fields'] as Map)['replacementTargetCategoryId']) {
+          final String category => [EntityRef.category(category)],
+          _ => const [],
+        },
+  ),
+  EventType.assetTransactionLinked: _assetLinkSpec,
+  EventType.assetTransactionUnlinked: _assetLinkSpec,
+  EventType.assetUseLogged: EventSpec(
+    (p) => [
+      Creates(EntityRef.assetUse(_id(p, 'assetUseId')), {
+        'assetId': p['assetId'],
+        'note': p['note'] ?? '',
+      }),
+    ],
+    references: (p) => [EntityRef.asset(_id(p, 'assetId'))],
+  ),
+  EventType.assetUseDeleted: _lifecycle(
+    EntityKind.assetUse,
+    'assetUseId',
+    deletedField,
+    true,
+  ),
+  EventType.assetUseRestored: _lifecycle(
+    EntityKind.assetUse,
+    'assetUseId',
+    deletedField,
+    false,
+  ),
+  EventType.assetSold: EventSpec(
+    (p) => [
+      SetsFields(EntityRef.asset(_id(p, 'assetId')), {
+        'status': 'sold',
+        'retiredDate': p['soldDate'],
+        'resaleProceedsCents': p['resaleProceedsCents'],
+      }),
+    ],
+  ),
+  EventType.assetRetired: EventSpec(
+    (p) => [
+      SetsFields(EntityRef.asset(_id(p, 'assetId')), {
+        'status': 'retired',
+        'retiredDate': p['retiredDate'],
+      }),
+    ],
+  ),
+  EventType.assetDeleted: _lifecycle(
+    EntityKind.asset,
+    'assetId',
+    deletedField,
+    true,
+  ),
+  EventType.assetRestored: _lifecycle(
+    EntityKind.asset,
+    'assetId',
+    deletedField,
+    false,
+  ),
 };
 
 /// The Events that set [fields] on [entity], or null when one of them
@@ -541,6 +634,42 @@ List<PlannedEvent>? writeFields(EntityRef entity, Map<String, Object?> fields) {
       );
       deleted ? events.add(event) : events.insert(0, event);
       return events;
+    case EntityKind.asset:
+      const writable = {
+        'name',
+        'acquiredDate',
+        'initialCostCents',
+        'expectedLifespanDays',
+        'memo',
+        'replacementTargetCategoryId',
+        'status',
+        'resaleProceedsCents',
+        'retiredDate',
+        'linkedTransactionLineIds',
+      };
+      if (!rest.keys.every(writable.contains)) return null;
+      if (rest.isNotEmpty) {
+        events.add((
+          EventType.assetFieldsSet,
+          {'assetId': entity.id, 'fields': rest},
+        ));
+      }
+      if (deleted != null) {
+        final event = lifecycle(
+          EventType.assetDeleted,
+          EventType.assetRestored,
+          'assetId',
+        );
+        deleted ? events.add(event) : events.insert(0, event);
+      }
+      return events;
+    case EntityKind.assetUse:
+      if (rest.isNotEmpty || deleted == null) return null;
+      return [
+        deleted
+            ? (EventType.assetUseDeleted, {'assetUseId': entity.id})
+            : (EventType.assetUseRestored, {'assetUseId': entity.id}),
+      ];
     case EntityKind.businessTag:
       // A custom tag has no delete, so creating one can't be undone. Its
       // business-use % can.

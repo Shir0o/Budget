@@ -799,6 +799,8 @@ final class ChangeHistory {
           EntityKind.transaction => null,
           EntityKind.schedule => 'scheduled transaction',
           EntityKind.businessTag => 'business tag',
+          EntityKind.asset => 'asset',
+          EntityKind.assetUse => 'asset use',
         };
         final created = _label(entity, (a.effect as Creates).fields);
         return _Described(
@@ -825,6 +827,8 @@ final class ChangeHistory {
           final what = switch (entity.kind) {
             EntityKind.account => 'account ',
             EntityKind.categoryGroup => 'category group ',
+            EntityKind.asset => 'asset ',
+            EntityKind.assetUse => 'asset use ',
             _ => '',
           };
           return _Described('$verb $what$label', const []);
@@ -1056,6 +1060,13 @@ final class ChangeHistory {
           _values[entity]?['name'] as String? ??
           entity.id;
     }
+    if (entity.kind == EntityKind.assetUse) {
+      final note =
+          values['note'] as String? ??
+          _values[entity]?['note'] as String? ??
+          '';
+      return note.isEmpty ? 'Asset use' : note;
+    }
     if (entity.kind != EntityKind.transaction) {
       return values['name'] as String? ??
           _values[entity]?['name'] as String? ??
@@ -1102,6 +1113,18 @@ final class ChangeHistory {
       'accountId' =>
         _values[EntityRef.account(value as String)]?['name'] as String? ??
             'Unknown account',
+      'acquiredDate' || 'retiredDate' || 'soldDate' => _date(value as String),
+      'initialCostCents' ||
+      'resaleProceedsCents' => Money(value as int).format(),
+      'status' => switch (value) {
+        'active' => 'Active',
+        'retired' => 'Retired',
+        'sold' => 'Sold',
+        _ => '$value',
+      },
+      'expectedLifespanDays' => '$value days',
+      'linkedTransactionLineIds' => '${(value as List).length} linked costs',
+      'replacementTargetCategoryId' => _categoryName(value),
       'cleared' => switch (value) {
         'cleared' => 'Cleared',
         'reconciled' => 'Reconciled',
@@ -1242,6 +1265,13 @@ String _fieldName(String field) => switch (field) {
   'accountType' => 'Account type',
   'nextDue' => 'Next due',
   'accountId' => 'Account',
+  'initialCostCents' => 'Initial cost',
+  'resaleProceedsCents' => 'Resale proceeds',
+  'acquiredDate' => 'Acquired',
+  'retiredDate' => 'Retired',
+  'expectedLifespanDays' => 'Expected lifespan',
+  'replacementTargetCategoryId' => 'Replacement target',
+  'linkedTransactionLineIds' => 'Linked costs',
   'bankId' => 'Bank link',
   'pendingMatch' => 'Possible bank match',
   _ => '${field[0].toUpperCase()}${field.substring(1)}',

@@ -252,6 +252,47 @@ abstract final class EventType {
   /// year, 0 to 100. Last writer wins. A null percent, as a revert writes,
   /// unsets it.
   static const businessUseSet = 'BusinessUseSet';
+
+  // Asset tracking (ticket 19). Assets are an analytical overlay: none of
+  // these Events changes cash, an envelope or Ready to Assign.
+
+  /// `{assetId, name, acquiredDate, initialCostCents, expectedLifespanDays?,
+  /// memo?}`
+  static const assetCreated = 'AssetCreated';
+
+  /// `{assetId, fields}`. Asset fields set one at a time, last writer wins:
+  /// `name`, `acquiredDate`, `initialCostCents`, `expectedLifespanDays`,
+  /// `memo`, `replacementTargetCategoryId`, `status`, `resaleProceedsCents`,
+  /// `retiredDate` or `linkedTransactionLineIds`.
+  static const assetFieldsSet = 'AssetFieldsSet';
+
+  /// `{assetId, transactionId, transactionLineId, linkedTransactionLineIds}`.
+  /// The whole linked set is stored so a revert can put it back.
+  static const assetTransactionLinked = 'AssetTransactionLinked';
+
+  /// `{assetId, transactionId, transactionLineId, linkedTransactionLineIds}`.
+  static const assetTransactionUnlinked = 'AssetTransactionUnlinked';
+
+  /// `{assetUseId, assetId, note?}`. The use date is the Event's HLC time.
+  static const assetUseLogged = 'AssetUseLogged';
+
+  /// `{assetUseId}`
+  static const assetUseDeleted = 'AssetUseDeleted';
+
+  /// `{assetUseId}`, written by a revert.
+  static const assetUseRestored = 'AssetUseRestored';
+
+  /// `{assetId, soldDate, resaleProceedsCents}`. Sets status to sold.
+  static const assetSold = 'AssetSold';
+
+  /// `{assetId, retiredDate}`. Sets status to retired.
+  static const assetRetired = 'AssetRetired';
+
+  /// `{assetId}`
+  static const assetDeleted = 'AssetDeleted';
+
+  /// `{assetId}`, written by a revert.
+  static const assetRestored = 'AssetRestored';
 }
 
 /// The `category` value of a transaction line whose money goes to
