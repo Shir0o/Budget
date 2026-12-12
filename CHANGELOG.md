@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.26.0](https://github.com/Shir0o/Budget/compare/v1.25.0...v1.26.0) (2026-12-12)
+
+
+### Features
+
+* **restore:** import an encrypted budget backup ([#113](https://github.com/Shir0o/Budget/issues/113)) ([ae58309](https://github.com/Shir0o/Budget/commit/ae583093aae31442cca7a7ee69b26ac31a59b40d))
+* **sync:** upload local edits automatically ([#112](https://github.com/Shir0o/Budget/issues/112)) ([69e29fd](https://github.com/Shir0o/Budget/commit/69e29fd0acdd48992f9960890b6e7d6f9d4f96dc))
+
 ## [1.25.0](https://github.com/Shir0o/Budget/compare/v1.24.1...v1.25.0) (2026-12-09)
 
 
