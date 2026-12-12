@@ -297,6 +297,22 @@ jobs:
           --dart-define=GOOGLE_DESKTOP_CLIENT_ID="$GOOGLE_DESKTOP_CLIENT_ID"
           --dart-define=GOOGLE_DESKTOP_CLIENT_SECRET="$GOOGLE_DESKTOP_CLIENT_SECRET"
 
+      - name: Bundle budget-mcp into the app
+        run: tool/bundle_macos_mcp.sh app/build/macos/Build/Products/Release/Budget.app
+
+      - name: Smoke-test the bundled budget-mcp
+        run: |
+          set -euo pipefail
+          bin="app/build/macos/Build/Products/Release/Budget.app/Contents/MacOS/budget-mcp"
+          test -x "$bin"
+          mkdir -p "$RUNNER_TEMP/budget-mcp-smoke"
+          response=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"release-smoke","version":"1"}}}' \
+            | "$bin" --data-dir "$RUNNER_TEMP/budget-mcp-smoke" 2>/dev/null)
+          case "$response" in
+            *'"name":"budget-mcp"'*) echo "budget-mcp initialized from the app bundle." ;;
+            *) echo "::error::budget-mcp did not initialize: $response"; exit 1 ;;
+          esac
+
       - name: Verify macOS signing secrets
         if: env.HAS_SIGNING_CERT == 'true'
         env:
@@ -389,6 +405,13 @@ jobs:
             rm -rf "$sparkle/Versions/Current/XPCServices"
             rm -f "$sparkle/XPCServices"
           fi
+          # budget-mcp is a launcher plus dylibs in Contents/lib. Sign both
+          # explicitly before the outer bundle; --deep then preserves them.
+          test -x "$app_path/Contents/MacOS/budget-mcp"
+          find "$app_path/Contents/lib" -type f -name '*.dylib' -exec \
+            codesign --force --options runtime --timestamp --sign "$MACOS_IDENTITY" {} \;
+          codesign --force --options runtime --timestamp \
+            --sign "$MACOS_IDENTITY" "$app_path/Contents/MacOS/budget-mcp"
           codesign --force --deep --options runtime --timestamp \
             --entitlements app/macos/Runner/Release.entitlements \
             --sign "$MACOS_IDENTITY" "$app_path"
