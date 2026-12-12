@@ -9,6 +9,10 @@ on:
   pull_request:
     paths:
       - 'app/macos/**'
+      - 'packages/budget_mcp/**'
+      - 'tool/bundle_macos_mcp.sh'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
       - '.github/workflows/macos.yml'
       - '.github/workflows/release.yml'
   workflow_dispatch:
@@ -50,6 +54,22 @@ jobs:
         working-directory: app
         run: flutter build macos --release --no-tree-shake-icons
 
+      - name: Bundle budget-mcp into the app
+        run: tool/bundle_macos_mcp.sh app/build/macos/Build/Products/Release/Budget.app
+
+      - name: Smoke-test the bundled budget-mcp
+        run: |
+          set -euo pipefail
+          bin="app/build/macos/Build/Products/Release/Budget.app/Contents/MacOS/budget-mcp"
+          test -x "$bin"
+          mkdir -p "$RUNNER_TEMP/budget-mcp-smoke"
+          response=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"release-smoke","version":"1"}}}' \
+            | "$bin" --data-dir "$RUNNER_TEMP/budget-mcp-smoke" 2>/dev/null)
+          case "$response" in
+            *'"name":"budget-mcp"'*) echo "budget-mcp initialized from the app bundle." ;;
+            *) echo "::error::budget-mcp did not initialize: $response"; exit 1 ;;
+          esac
+
       - name: Check the updater is in the bundle
         run: |
           set -euo pipefail
@@ -71,6 +91,10 @@ jobs:
           sparkle="$app_path/Contents/Frameworks/Sparkle.framework"
           rm -rf "$sparkle/Versions/Current/XPCServices"
           rm -f "$sparkle/XPCServices"
+          test -x "$app_path/Contents/MacOS/budget-mcp"
+          find "$app_path/Contents/lib" -type f -name '*.dylib' -exec \
+            codesign --force --options runtime --sign - {} \;
+          codesign --force --options runtime --sign - "$app_path/Contents/MacOS/budget-mcp"
           codesign --force --deep --options runtime \
             --entitlements app/macos/Runner/Release.entitlements \
             --sign - "$app_path"
