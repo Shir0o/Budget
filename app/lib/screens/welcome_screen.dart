@@ -8,6 +8,7 @@ import '../widgets.dart';
 import 'add_account_screen.dart';
 import 'import_screen.dart';
 import 'join_screen.dart';
+import 'restore_backup_screen.dart';
 
 /// First run (canvas: FirstRun). Nothing is written until the first account
 /// is saved.
@@ -132,6 +133,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     onPressed: _join,
                     child: const Text('Join a budget from another device'),
                   ),
+                  TextButton(
+                    key: const ValueKey('restore-from-welcome'),
+                    onPressed: _restoreBackup,
+                    child: const Text('Restore from a backup'),
+                  ),
                 ],
               ),
             ),
@@ -167,6 +173,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         engine: widget.engine,
         services: AppServicesScope.of(context),
         newBudgetName: _name.text,
+      ),
+    );
+  }
+
+  /// A device with no budget yet can bring one in from a .budgetbackup.
+  void _restoreBackup() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            RestoreBackupScreen(services: AppServicesScope.of(context)),
       ),
     );
   }
