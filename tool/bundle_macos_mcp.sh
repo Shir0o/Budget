@@ -31,8 +31,14 @@ if [[ ! -x "$launcher" ]]; then
   echo "::error::budget-mcp launcher was not built in $built/bin" >&2
   exit 1
 fi
-if ! compgen -G "$built/lib/*" >/dev/null; then
-  echo "::error::budget-mcp native libraries were not built in $built/lib" >&2
+if [[ ! -d "$built/lib" ]]; then
+  echo "::error::budget-mcp native library folder is missing at $built/lib" >&2
+  find "$built" -maxdepth 2 -print >&2
+  exit 1
+fi
+if ! ls -A "$built/lib" | read -r _; then
+  echo "::error::budget-mcp native library folder is empty at $built/lib" >&2
+  find "$built" -maxdepth 2 -print >&2
   exit 1
 fi
 
@@ -47,9 +53,13 @@ cp -R "$built/lib/." "$app_path/Contents/lib/"
 # The Dart CLI launcher loads ../lib/libdartaot<basename>.<ext> and the app's
 # executable is budget-mcp (hyphen), while the build output is budget_mcp
 # (underscore). Give the snapshot the matching name.
-aot=$(compgen -G "$app_path/Contents/lib/libdartaot*.$lib_ext" | head -n1)
+aot=""
+for candidate in "$app_path"/Contents/lib/libdartaot*."$lib_ext"; do
+  if [[ -f "$candidate" ]]; then aot="$candidate"; break; fi
+done
 if [[ -z "$aot" ]]; then
   echo "::error::No libdartaot snapshot was bundled" >&2
+  find "$app_path/Contents/lib" -maxdepth 1 -print >&2
   exit 1
 fi
 mkdir -p "$app_path/Contents/lib"
