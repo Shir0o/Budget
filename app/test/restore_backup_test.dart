@@ -40,17 +40,15 @@ Future<BudgetLibrary> _emptyLibrary() async {
   return BudgetLibrary.single(engine, prefs: services.prefs);
 }
 
-Widget _app({
-  required BudgetLibrary library,
-  required AppServices services,
-}) => MaterialApp(
-  theme: buildTheme(Palette.light, Brightness.light),
-  builder: (context, child) => BudgetLibraryScope(
-    library: library,
-    child: AppServicesScope(services: services, child: child!),
-  ),
-  home: RestoreBackupScreen(services: services),
-);
+Widget _app({required BudgetLibrary library, required AppServices services}) =>
+    MaterialApp(
+      theme: buildTheme(Palette.light, Brightness.light),
+      builder: (context, child) => BudgetLibraryScope(
+        library: library,
+        child: AppServicesScope(services: services, child: child!),
+      ),
+      home: RestoreBackupScreen(services: services),
+    );
 
 void main() {
   testWidgets('restores a sealed backup into an empty library', (tester) async {
@@ -87,8 +85,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const ValueKey('restore-phrase')),
-      [for (final word in phrase.words) word == 'abandon' ? 'ability' : 'abandon']
-          .join(' '),
+      [
+        for (final word in phrase.words)
+          word == 'abandon' ? 'ability' : 'abandon',
+      ].join(' '),
     );
     await tester.tap(find.byKey(const ValueKey('restore-submit')));
     await tester.pumpAndSettle();
