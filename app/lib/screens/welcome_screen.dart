@@ -104,6 +104,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     'Bank connection and sync between devices are off until '
                     'you turn them on.',
                   ),
+                  TextButton(
+                    key: const ValueKey('restore-from-welcome'),
+                    onPressed: _restoreBackup,
+                    child: const Text('Restore from a backup'),
+                  ),
                 ],
               ),
             ),
@@ -132,11 +137,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     key: const ValueKey('join-from-welcome'),
                     onPressed: _join,
                     child: const Text('Join a budget from another device'),
-                  ),
-                  TextButton(
-                    key: const ValueKey('restore-from-welcome'),
-                    onPressed: _restoreBackup,
-                    child: const Text('Restore from a backup'),
                   ),
                 ],
               ),
