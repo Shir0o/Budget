@@ -2,6 +2,7 @@
 library;
 
 export 'src/actor.dart';
+export 'src/asset.dart';
 export 'src/backup.dart';
 export 'src/bank_sync.dart';
 export 'src/budget_key.dart';

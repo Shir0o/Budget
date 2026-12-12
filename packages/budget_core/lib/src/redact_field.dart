@@ -61,7 +61,9 @@ bool canRedact(RedactTarget target) => switch (target.entity.kind) {
   EntityKind.schedule => target.field == 'payee' || target.field == 'memo',
   EntityKind.account ||
   EntityKind.category ||
-  EntityKind.categoryGroup => target.field == 'name',
+  EntityKind.categoryGroup ||
+  EntityKind.asset => target.field == 'name',
+  EntityKind.assetUse => target.field == 'note',
   EntityKind.budget || EntityKind.businessTag => false,
 };
 
@@ -136,6 +138,19 @@ List<RedactCandidate> redactCandidates(BudgetState state, EntityRef entity) {
         if (name != null && _holdsValue(name))
           RedactCandidate(RedactTarget(entity, 'name'), 'Name', name),
       ];
+    case EntityKind.asset:
+      final asset = state.asset(entity.id);
+      if (asset == null) return const [];
+      return [
+        if (_holdsValue(asset.name))
+          RedactCandidate(RedactTarget(entity, 'name'), 'Name', asset.name),
+        if (_holdsValue(asset.memo))
+          RedactCandidate(RedactTarget(entity, 'memo'), 'Memo', asset.memo),
+      ];
+    case EntityKind.assetUse:
+      final use = state.assetUse(entity.id);
+      if (use == null || !_holdsValue(use.note)) return const [];
+      return [RedactCandidate(RedactTarget(entity, 'note'), 'Note', use.note)];
     case EntityKind.budget || EntityKind.businessTag:
       return const [];
   }
@@ -226,6 +241,40 @@ Event? redactedEvent(Event event, Iterable<RedactTarget> targets) {
             };
             changed = true;
           }
+        }
+      case EventType.assetCreated:
+        if (target.entity !=
+            EntityRef.asset(event.payload['assetId'] as String)) {
+          continue;
+        }
+        if ((target.field == 'name' || target.field == 'memo') &&
+            _holdsValue(payload[target.field])) {
+          payload = {...payload, target.field: redactedValue};
+          changed = true;
+        }
+      case EventType.assetFieldsSet:
+        if (target.entity !=
+            EntityRef.asset(event.payload['assetId'] as String)) {
+          continue;
+        }
+        if (target.field == 'name' || target.field == 'memo') {
+          final fields = (payload['fields'] as Map).cast<String, Object?>();
+          if (_holdsValue(fields[target.field])) {
+            payload = {
+              ...payload,
+              'fields': {...fields, target.field: redactedValue},
+            };
+            changed = true;
+          }
+        }
+      case EventType.assetUseLogged:
+        if (target.entity !=
+            EntityRef.assetUse(event.payload['assetUseId'] as String)) {
+          continue;
+        }
+        if (target.field == 'note' && _holdsValue(payload['note'])) {
+          payload = {...payload, 'note': redactedValue};
+          changed = true;
         }
       case EventType.accountCreated ||
           EventType.accountRenamed ||

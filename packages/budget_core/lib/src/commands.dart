@@ -751,6 +751,106 @@ final class SetBusinessUse extends Command {
 }
 
 /// Why a command was refused.
+/// Creates an Asset, an analytical overlay that never changes cash or an
+/// envelope (ticket 19).
+final class CreateAsset extends Command {
+  const CreateAsset({
+    required this.name,
+    required this.acquiredDate,
+    required this.initialCost,
+    this.expectedLifespanDays,
+    this.memo = '',
+  });
+
+  final String name;
+  final CivilDate acquiredDate;
+  final Money initialCost;
+  final int? expectedLifespanDays;
+  final String memo;
+}
+
+/// Replaces an Asset's editable fields. Null optional values clear them.
+final class SetAssetFields extends Command {
+  const SetAssetFields({
+    required this.assetId,
+    required this.name,
+    required this.acquiredDate,
+    required this.initialCost,
+    this.expectedLifespanDays,
+    this.memo = '',
+    this.replacementTargetCategoryId,
+  });
+
+  final String assetId;
+  final String name;
+  final CivilDate acquiredDate;
+  final Money initialCost;
+  final int? expectedLifespanDays;
+  final String memo;
+  final String? replacementTargetCategoryId;
+}
+
+/// Links one transaction line as an upgrade or repair cost of an Asset. The
+/// initial purchase is represented by [CreateAsset.initialCost], not a link.
+final class LinkAssetCost extends Command {
+  const LinkAssetCost({required this.assetId, required this.transactionLineId});
+
+  final String assetId;
+  final String transactionLineId;
+}
+
+final class UnlinkAssetCost extends Command {
+  const UnlinkAssetCost({
+    required this.assetId,
+    required this.transactionLineId,
+  });
+
+  final String assetId;
+  final String transactionLineId;
+}
+
+/// Logs one use of an Asset, for cost-per-use.
+final class LogAssetUse extends Command {
+  const LogAssetUse({required this.assetId, this.note = ''});
+
+  final String assetId;
+  final String note;
+}
+
+final class DeleteAssetUse extends Command {
+  const DeleteAssetUse({required this.assetUseId});
+
+  final String assetUseId;
+}
+
+/// Marks an Asset retired or discarded on [date].
+final class RetireAsset extends Command {
+  const RetireAsset({required this.assetId, required this.date});
+
+  final String assetId;
+  final CivilDate date;
+}
+
+/// Marks an Asset sold on [date] for [proceeds].
+final class SellAsset extends Command {
+  const SellAsset({
+    required this.assetId,
+    required this.date,
+    required this.proceeds,
+  });
+
+  final String assetId;
+  final CivilDate date;
+  final Money proceeds;
+}
+
+/// Hides an Asset; its uses and history stay for a revert.
+final class DeleteAsset extends Command {
+  const DeleteAsset({required this.assetId});
+
+  final String assetId;
+}
+
 enum Rejection {
   /// [CreateBudget] when the log already holds a budget.
   budgetAlreadyExists,
@@ -956,6 +1056,25 @@ enum Rejection {
   /// Actual's balance for it, to the cent (ticket 14). A parser bug, never a
   /// user problem.
   importBalanceMismatch,
+
+  /// An Asset id that doesn't exist or was deleted.
+  unknownAsset,
+
+  /// An Asset use id that doesn't exist or was deleted.
+  unknownAssetUse,
+
+  /// A negative initial cost or resale proceeds.
+  assetAmountMustBeNonNegative,
+
+  /// A lifespan of zero or fewer days, or a retirement before acquisition.
+  assetDateOrLifespanInvalid,
+
+  /// Linking a line that is already linked, unlinking one that is not, or
+  /// retiring/selling an Asset already in that state.
+  assetNoChange,
+
+  /// Logging a use on an Asset that is retired or sold.
+  assetNotActive,
 }
 
 /// What a command produced.

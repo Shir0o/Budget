@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import 'actor.dart';
+import 'asset.dart';
 import 'bank_sync.dart';
 import 'budget_state.dart';
 import 'civil_date.dart';
@@ -690,6 +691,184 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
           'year': year,
           'percent': percent,
         }),
+      ]);
+
+    case CreateAsset(
+      :final name,
+      :final acquiredDate,
+      :final initialCost,
+      :final expectedLifespanDays,
+      :final memo,
+    ):
+      if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
+      if (_checkText([name, memo]) case final rejected?) return rejected;
+      if (initialCost.isNegative) {
+        return const Rejected(Rejection.assetAmountMustBeNonNegative);
+      }
+      if (expectedLifespanDays != null && expectedLifespanDays <= 0) {
+        return const Rejected(Rejection.assetDateOrLifespanInvalid);
+      }
+      return Accepted([
+        stamp.event(EventType.assetCreated, {
+          'assetId': newId(),
+          'name': name.trim(),
+          'acquiredDate': acquiredDate.toIso(),
+          'initialCostCents': initialCost.cents,
+          if (expectedLifespanDays case final int days)
+            'expectedLifespanDays': days,
+          'memo': memo.trim(),
+        }),
+      ]);
+
+    case SetAssetFields(
+      :final assetId,
+      :final name,
+      :final acquiredDate,
+      :final initialCost,
+      :final expectedLifespanDays,
+      :final memo,
+      :final replacementTargetCategoryId,
+    ):
+      final asset = state.asset(assetId);
+      if (asset == null) return const Rejected(Rejection.unknownAsset);
+      if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
+      if (_checkText([name, memo]) case final rejected?) return rejected;
+      if (initialCost.isNegative) {
+        return const Rejected(Rejection.assetAmountMustBeNonNegative);
+      }
+      if (expectedLifespanDays != null && expectedLifespanDays <= 0) {
+        return const Rejected(Rejection.assetDateOrLifespanInvalid);
+      }
+      if (asset.retiredDate case final date?
+          when date.compareTo(acquiredDate) < 0) {
+        return const Rejected(Rejection.assetDateOrLifespanInvalid);
+      }
+      if (replacementTargetCategoryId != null &&
+          state.category(replacementTargetCategoryId) == null) {
+        return const Rejected(Rejection.unknownCategory);
+      }
+      return Accepted([
+        stamp.event(EventType.assetFieldsSet, {
+          'assetId': assetId,
+          'fields': {
+            'name': name.trim(),
+            'acquiredDate': acquiredDate.toIso(),
+            'initialCostCents': initialCost.cents,
+            'expectedLifespanDays': expectedLifespanDays,
+            'memo': memo.trim(),
+            'replacementTargetCategoryId': replacementTargetCategoryId,
+          },
+        }),
+      ]);
+
+    case LinkAssetCost(:final assetId, :final transactionLineId):
+      final asset = state.asset(assetId);
+      if (asset == null) return const Rejected(Rejection.unknownAsset);
+      final found = state.transactionLine(transactionLineId);
+      if (found == null) return const Rejected(Rejection.unknownLine);
+      if (found.transaction.transferAccountId != null) {
+        return const Rejected(Rejection.notATransferPair);
+      }
+      if (asset.linkedTransactionLineIds.contains(transactionLineId)) {
+        return const Rejected(Rejection.assetNoChange);
+      }
+      final linked = {
+        ...asset.linkedTransactionLineIds,
+        transactionLineId,
+      }.toList();
+      return Accepted([
+        stamp.event(EventType.assetTransactionLinked, {
+          'assetId': assetId,
+          'transactionId': found.transaction.id,
+          'transactionLineId': transactionLineId,
+          'linkedTransactionLineIds': linked,
+        }),
+      ]);
+
+    case UnlinkAssetCost(:final assetId, :final transactionLineId):
+      final asset = state.asset(assetId);
+      if (asset == null) return const Rejected(Rejection.unknownAsset);
+      if (!asset.linkedTransactionLineIds.contains(transactionLineId)) {
+        return const Rejected(Rejection.assetNoChange);
+      }
+      final found = state.transactionLine(transactionLineId);
+      return Accepted([
+        stamp.event(EventType.assetTransactionUnlinked, {
+          'assetId': assetId,
+          if (found != null) 'transactionId': found.transaction.id,
+          'transactionLineId': transactionLineId,
+          'linkedTransactionLineIds': [
+            for (final id in asset.linkedTransactionLineIds)
+              if (id != transactionLineId) id,
+          ],
+        }),
+      ]);
+
+    case LogAssetUse(:final assetId, :final note):
+      final asset = state.asset(assetId);
+      if (asset == null) return const Rejected(Rejection.unknownAsset);
+      if (asset.status != AssetStatus.active) {
+        return const Rejected(Rejection.assetNotActive);
+      }
+      if (_checkText([note]) case final rejected?) return rejected;
+      return Accepted([
+        stamp.event(EventType.assetUseLogged, {
+          'assetUseId': newId(),
+          'assetId': assetId,
+          'note': note.trim(),
+        }),
+      ]);
+
+    case DeleteAssetUse(:final assetUseId):
+      if (state.assetUse(assetUseId) == null) {
+        return const Rejected(Rejection.unknownAssetUse);
+      }
+      return Accepted([
+        stamp.event(EventType.assetUseDeleted, {'assetUseId': assetUseId}),
+      ]);
+
+    case RetireAsset(:final assetId, :final date):
+      final asset = state.asset(assetId);
+      if (asset == null) return const Rejected(Rejection.unknownAsset);
+      if (asset.status == AssetStatus.retired) {
+        return const Rejected(Rejection.assetNoChange);
+      }
+      if (date.compareTo(asset.acquiredDate) < 0) {
+        return const Rejected(Rejection.assetDateOrLifespanInvalid);
+      }
+      return Accepted([
+        stamp.event(EventType.assetRetired, {
+          'assetId': assetId,
+          'retiredDate': date.toIso(),
+        }),
+      ]);
+
+    case SellAsset(:final assetId, :final date, :final proceeds):
+      final asset = state.asset(assetId);
+      if (asset == null) return const Rejected(Rejection.unknownAsset);
+      if (asset.status == AssetStatus.sold) {
+        return const Rejected(Rejection.assetNoChange);
+      }
+      if (proceeds.isNegative) {
+        return const Rejected(Rejection.assetAmountMustBeNonNegative);
+      }
+      if (date.compareTo(asset.acquiredDate) < 0) {
+        return const Rejected(Rejection.assetDateOrLifespanInvalid);
+      }
+      return Accepted([
+        stamp.event(EventType.assetSold, {
+          'assetId': assetId,
+          'soldDate': date.toIso(),
+          'resaleProceedsCents': proceeds.cents,
+        }),
+      ]);
+
+    case DeleteAsset(:final assetId):
+      if (state.asset(assetId) == null) {
+        return const Rejected(Rejection.unknownAsset);
+      }
+      return Accepted([
+        stamp.event(EventType.assetDeleted, {'assetId': assetId}),
       ]);
   }
 }
