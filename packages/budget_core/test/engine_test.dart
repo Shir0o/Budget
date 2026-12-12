@@ -333,6 +333,33 @@ void main() {
       expect(app.state.readyToAssign(_nov), const Money(8500));
     });
   });
+  group('localMutationSeq', () {
+    test('advances on a local command, not on reload or merge', () {
+      final log = InMemoryEventLog();
+      final engine = _engine(log: log);
+      expect(engine.localMutationSeq, 0);
+
+      _accepted(engine.execute(const CreateBudget(name: 'Home')));
+      final afterCreate = engine.localMutationSeq;
+      expect(afterCreate, greaterThan(0));
+
+      expect(engine.reloadFromLog(), isFalse);
+      expect(engine.localMutationSeq, afterCreate);
+
+      var callbacks = 0;
+      engine.onLocalChange = () => callbacks++;
+      expect(
+        engine.execute(RenameAccount(accountId: 'missing', name: 'Nope')),
+        isA<Rejected>(),
+      );
+      expect(engine.localMutationSeq, afterCreate);
+      expect(callbacks, 0);
+
+      engine.merge(const []);
+      expect(engine.localMutationSeq, afterCreate);
+      expect(callbacks, 0);
+    });
+  });
 }
 
 String _withCheckingAfterBudget(BudgetEngine engine) {
