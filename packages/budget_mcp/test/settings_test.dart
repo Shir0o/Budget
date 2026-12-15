@@ -99,6 +99,19 @@ void main() {
         containsAll(['id', 'name', 'store', 'book']),
       );
     });
+
+    test(
+      'mcp.json and its new folder are readable only by the owner',
+      () async {
+        await store.register([
+          (id: 'one', name: 'Home', store: 'budget-one.db'),
+        ]);
+
+        expect((await store.file.stat()).mode & 0x1FF, 0x180); // 0600
+        expect((await directory.stat()).mode & 0x1FF, 0x1C0); // 0700
+      },
+      skip: Platform.isWindows ? 'POSIX file permissions' : false,
+    );
   });
 
   test('clientConfig is a paste-ready block for the bundled binary', () {

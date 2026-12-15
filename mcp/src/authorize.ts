@@ -72,8 +72,10 @@ function page(details: ConsentDescription, handle: string, env: Env): string {
     : "This app registered itself; its name is not verified.";
   const write = writesAllowed(env)
     ? `<p><label><input type="checkbox" name="write"${details.scope.includes(WRITE_SCOPE) ? " checked" : ""}>
-       Also let it make changes: fill a line's Category and Personal/Business, fix a payee, date or memo,
-       and undo its own changes. Lines stay Unreviewed until you review them in the app.</label></p>`
+       Also let it make changes: create, edit or delete transactions and schedules; split lines;
+       assign Categories and budgets; rename accounts, Categories and groups; change account types;
+       reconcile accounts; retag lines; mark old imported lines Reviewed; and revert history changes.
+       Lines stay Unreviewed until you review them in the app.</label></p>`
     : "<p>It can read the budget. This server makes no changes.</p>";
   return `<!doctype html>
 <meta charset="utf-8">

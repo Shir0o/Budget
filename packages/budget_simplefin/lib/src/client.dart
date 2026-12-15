@@ -76,7 +76,7 @@ final class SimpleFinClient {
         'That setup token doesn’t look right. Copy it again from SimpleFIN.',
       );
     }
-    if (!claimUrl.isScheme('https') && !claimUrl.isScheme('http')) {
+    if (!claimUrl.isScheme('https')) {
       throw const SimpleFinException(
         'That setup token doesn’t hold a SimpleFIN claim link.',
       );
