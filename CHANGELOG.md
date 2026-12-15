@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.2](https://github.com/Shir0o/Budget/compare/v1.27.1...v1.27.2) (2026-12-15)
+
+
+### Bug Fixes
+
+* **privacy:** require HTTPS SimpleFIN URLs, clarify consent, tighten mcp.json ([#118](https://github.com/Shir0o/Budget/issues/118)) ([0e49df0](https://github.com/Shir0o/Budget/commit/0e49df09c7a99b68d5edf48e8d9bfabdcaa59b76))
+
 ## [1.27.1](https://github.com/Shir0o/Budget/compare/v1.27.0...v1.27.1) (2026-12-15)
 
 
