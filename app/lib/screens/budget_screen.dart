@@ -265,13 +265,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 ],
               ),
             ),
-            _ColumnLabels(compact: compact),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
                     child: Wrap(
                       spacing: 4,
                       runSpacing: 4,
@@ -291,6 +290,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ],
                     ),
                   ),
+                  _ColumnLabels(compact: compact),
                   for (final (group, categories) in groups) ...[
                     _GroupCard(
                       name: group.name,
@@ -447,7 +447,7 @@ class _ColumnLabels extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 6, 24, 6),
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columns = _moneyColumns(

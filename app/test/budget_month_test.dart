@@ -337,6 +337,22 @@ void main() {
     expect(seed.state.category(seed.dining)?.archived, isTrue);
   });
 
+  testWidgets('column labels sit below the actions and above the Categories', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
+
+    final assignAll = tester.getRect(find.byKey(const ValueKey('assign-all')));
+    final categoryRow = tester.getRect(find.text('Groceries'));
+    for (final label in ['ASSIGNED', 'AVAILABLE']) {
+      final heading = tester.getRect(find.text(label));
+      expect(heading.top, greaterThanOrEqualTo(assignAll.bottom));
+      expect(heading.bottom, lessThanOrEqualTo(categoryRow.top));
+    }
+  });
+
   testWidgets('Assign all fills Targets, and Reduce overfunding returns the '
       'extra', (tester) async {
     final seed = _Seed();
