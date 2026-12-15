@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.1](https://github.com/Shir0o/Budget/compare/v1.27.0...v1.27.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **ui:** place budget column labels directly above category groups ([#117](https://github.com/Shir0o/Budget/issues/117)) ([980f6d6](https://github.com/Shir0o/Budget/commit/980f6d60a5ad010e1a2ac578df450b01a2079994))
+
 ## [1.27.0](https://github.com/Shir0o/Budget/compare/v1.26.0...v1.27.0) (2026-12-12)
 
 
