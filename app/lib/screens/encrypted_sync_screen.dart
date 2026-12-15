@@ -249,8 +249,10 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
                       const InfoNote(
                         'Google sees random file names, sizes and timing, '
                         'never a payee, an amount or a Category. The Budget '
-                        'Key stays on your devices; no server of ours is '
-                        'involved.',
+                        'Key stays on your devices unless you configure Cloud '
+                        'MCP: then the pairing code containing the Budget Key '
+                        'is stored in your Cloudflare Worker secrets so the '
+                        'MCP server can read and write synced snapshots.',
                       ),
                     ],
                   ),

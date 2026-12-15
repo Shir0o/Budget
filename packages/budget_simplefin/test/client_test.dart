@@ -75,6 +75,42 @@ void main() {
         throwsA(isA<SimpleFinException>()),
       );
     });
+
+    test('rejects an http claim link', () async {
+      final transport = FakeSimpleFinTransport();
+      final client = SimpleFinClient(transport);
+
+      await expectLater(
+        client.claim(_setupToken('http://bridge.example/simplefin/claim/abc')),
+        throwsA(isA<SimpleFinException>()),
+      );
+      expect(transport.requests, isEmpty);
+    });
+
+    test('rejects an http access URL from the bridge', () async {
+      final client = SimpleFinClient(
+        FakeSimpleFinTransport(
+          replies: {
+            'POST /simplefin/claim/abc123': _reply(
+              'http://user:pass@bridge.example/simplefin/access/xyz\n',
+            ),
+          },
+        ),
+      );
+
+      await expectLater(
+        client.claim(
+          _setupToken('https://bridge.example/simplefin/claim/abc123'),
+        ),
+        throwsA(isA<SimpleFinException>()),
+      );
+      expect(
+        SimpleFinAccess.isAccessUrl(
+          'http://user:pass@bridge.example/simplefin/access/xyz',
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('fetch', () {

@@ -15,11 +15,11 @@ final class SimpleFinAccess {
   /// The URL as stored, credentials included. Never log or show it.
   String get value => uri.toString();
 
-  /// Whether [value] reads as an http(s) URL with credentials in it.
+  /// Whether [value] reads as an https URL with credentials in it.
   static bool isAccessUrl(String value) {
     final uri = Uri.tryParse(value.trim());
     return uri != null &&
-        (uri.isScheme('https') || uri.isScheme('http')) &&
+        uri.isScheme('https') &&
         uri.host.isNotEmpty &&
         uri.userInfo.isNotEmpty;
   }
