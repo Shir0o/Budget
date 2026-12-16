@@ -704,6 +704,62 @@ void main() {
       );
     });
 
+    test('deletes the cloud server’s order offers file too', () async {
+      await client.writeOrderOffers(
+        budgetId: budgetId,
+        deviceId: 'cloud-mcp',
+        key: key,
+        body: {
+          'version': 1,
+          'deviceId': 'cloud-mcp',
+          'checkedAt': DateTime.utc(2026, 11, 12).toIso8601String(),
+          'charges': const <Object?>[],
+        },
+      );
+      expect(drive.filesAt([budgetId, 'cloud-mcp']), [
+        SyncClient.orderOffersFile,
+      ]);
+      final filesBefore = [
+        for (final folder in ['device-a', 'device-b', 'cloud-mcp'])
+          ...drive.filesAt([budgetId, folder]),
+      ].length;
+
+      final newKey = BudgetKey.generate();
+      final rotation = await client.rotate(
+        engine: a.engine,
+        oldKey: key,
+        newKey: newKey,
+        book: a.book,
+      );
+
+      expect(rotation.error, isNull);
+      expect(rotation.deletedFiles, filesBefore);
+      expect(drive.filesAt([budgetId, 'cloud-mcp']), isEmpty);
+
+      final names = drive.filesAt([budgetId, 'device-a']);
+      final snapshotName = names.singleWhere(
+        (name) => name.startsWith('snap-'),
+      );
+      final bytes = drive.readBytes(
+        path: [budgetId, 'device-a'],
+        name: snapshotName,
+      )!;
+      final body = await SealedFile.open(
+        name: '$budgetId/device-a/$snapshotName',
+        file: bytes,
+        key: newKey,
+      );
+      expect(readEvents(body), isNotEmpty);
+      await expectLater(
+        SealedFile.open(
+          name: '$budgetId/device-a/$snapshotName',
+          file: bytes,
+          key: key,
+        ),
+        throwsA(isA<SyncException>()),
+      );
+    });
+
     test('a rotation with the wrong old key deletes nothing', () async {
       final before = [
         ...drive.filesAt([budgetId, 'device-a']),
