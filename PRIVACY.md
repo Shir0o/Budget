@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-10-29_
+_Last updated: 2026-12-16_
 
 Budget is built so that we never receive your data.
 
@@ -8,9 +8,11 @@ Budget is built so that we never receive your data.
 
 **Nothing.** The app has no analytics, crash reporting, advertising, or account system, and there is no server operated by the developer.
 
+The optional features below send data only to services that you set up and control (your own Google account, your own SimpleFIN account and, if you choose to run it, your own Cloudflare account). The developer never receives it.
+
 ## Where your data lives
 
-- **On your device**, in an encrypted database.
+- **On your device**, in an encrypted database. The keys that open it are kept in the system's secure storage (Keychain on macOS, Keystore on Android).
 - **In your Google Drive**, only if you turn on device sync. The files are end-to-end encrypted with a key that only your devices hold. The app uses the hidden app-data folder and cannot see your other Drive files.
 
 ## Third parties you may choose to connect
@@ -20,6 +22,30 @@ Budget is built so that we never receive your data.
 | SimpleFIN Bridge | You turn on bank sync | Requests made with your SimpleFIN access token, sent from your device. Governed by SimpleFIN's own privacy policy and fees. |
 | Google Drive | You turn on device sync | Encrypted files only |
 | MCP clients (e.g. AI assistants) | You turn on the MCP server on macOS | Budget data you allow, with card and account numbers redacted. What the client does with it is governed by that client's policy. |
+| Cloud MCP Worker (your own Cloudflare account) | You deploy it and connect an AI assistant | See "Cloud MCP Worker" below. |
+| Gmail (read-only order check) | You add a Gmail token to your own Worker | See "Order emails" below. |
+
+## Cloud MCP Worker (optional)
+
+This is off unless you deploy it. It is a Cloudflare Worker that runs in **your own Cloudflare account**, not one operated by the developer, so that an AI assistant on your phone or the web can reach your budget.
+
+- **Key custody.** To open your encrypted Drive files the Worker holds a copy of your Budget Key (inside the pairing code) as a Worker secret in your Cloudflare account, along with a Google refresh token limited to the hidden Drive app-data folder (`drive.appdata`) and the password that approves AI assistants. While it runs, the Worker sees your budget as plain text. Anyone with access to that Cloudflare account can read your budget, and Cloudflare processes the requests as your hosting provider.
+- **What it reads and writes.** It reads compact, encrypted summaries that your phone or Mac leave in Drive after each sync, with card and account numbers redacted. It keeps no copy of your budget between calls. In read-write mode it saves each requested change as an encrypted request that the app applies on its next sync; each change shows in Change History and can be reverted. It never deletes a budget, account or Category.
+- **AI assistants.** Whatever an assistant you connect receives is governed by that assistant's own privacy policy.
+
+## Order emails (optional)
+
+If you also add a Gmail token to your Worker, a daily check reads the newest matching order-confirmation emails from Amazon, Walmart and AliExpress from the last few days, with Gmail's **`gmail.readonly`** scope. It cannot send, change or delete mail. It extracts each order's number, items and total with plain code (no AI), and no email text is logged. The orders it finds are sealed with your Budget Key and kept in a file in the Worker's own folder in your Drive app-data folder for **120 days**, then dropped. The app matches them to bank lines, and nothing changes in your budget until you apply it. While the token is stored, anyone with access to your Cloudflare account can also read that mailbox.
+
+## Your controls
+
+- **Rotate the Budget Key** (Settings, Encrypted sync, Rotate the key). This makes a new key, re-seals your budget in Drive and deletes every file the old key sealed. Other devices, including a Cloud MCP Worker, stop working until you pair them again with the new code.
+- **Turn off the Worker.** Remove the connector in each AI assistant, run `npx wrangler delete` (or delete the Worker in Cloudflare), and then rotate the Budget Key so the copy in Cloudflare no longer opens your budget. See [mcp/README.md](mcp/README.md).
+- **Turn off the order check.** Delete the Gmail token secret from the Worker (`npx wrangler secret delete GMAIL_REFRESH_TOKEN`) and revoke it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions). Revoke the Drive token there too if you remove the Worker.
+- **Turn off device sync** in the app. The device stops syncing and nothing is removed. Delete the files in your Drive app-data folder from Google Drive's settings (Manage apps) if you want them gone.
+- **Export and delete.** You can export your data at any time (encrypted backup, transactions or assignments as CSV, everything as JSON; the JSON is not encrypted). The data on your device is removed when you uninstall the app. Because the developer holds none of your data, access, correction and deletion requests are all things you can do yourself with the controls above; there is nothing for the developer to look up or erase.
+- **Imports.** A one-time import from an Actual Budget export file is read on your device and not uploaded anywhere.
+- **Remove a stored card or account number.** See below.
 
 ## Sensitive numbers
 
