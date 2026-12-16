@@ -189,76 +189,115 @@ class _AccountRegisterScreenState extends State<AccountRegisterScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                children: [
-                  CardBox(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _Figure(
-                            label: 'Balance',
-                            amount: state.balance(id),
-                            strong: true,
-                          ),
-                        ),
-                        Expanded(
-                          child: _Figure(
-                            label: 'Cleared',
-                            amount: state.clearedBalance(id),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Segmented(
-                    options: const [(false, 'Transactions'), (true, 'History')],
-                    selected: _showHistory,
-                    onChanged: (history) =>
-                        setState(() => _showHistory = history),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_showHistory)
-                    HistoryEntries(
-                      engine: widget.engine,
-                      filter: HistoryFilter(entity: EntityRef.account(id)),
-                      onChanged: () => setState(() {}),
-                    )
-                  else
-                    CardBox(
-                      padding: EdgeInsets.zero,
-                      child: Material(
-                        color: Colors.transparent,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final (i, t) in transactions.indexed)
-                              _RegisterRow(
-                                state: state,
-                                transaction: t,
-                                first: i == 0,
-                                onTap: () => _open(
-                                  TransactionScreen(
-                                    engine: widget.engine,
-                                    transactionId: t.id,
+              child: CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          CardBox(
+                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _Figure(
+                                    label: 'Balance',
+                                    amount: state.balance(id),
+                                    strong: true,
                                   ),
                                 ),
-                              ),
-                            if (transactions.isEmpty)
-                              const Padding(
-                                padding: EdgeInsets.all(16),
-                                child: Hint('No transactions yet.'),
-                              ),
-                          ],
-                        ),
+                                Expanded(
+                                  child: _Figure(
+                                    label: 'Cleared',
+                                    amount: state.clearedBalance(id),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Segmented(
+                            options: const [
+                              (false, 'Transactions'),
+                              (true, 'History'),
+                            ],
+                            selected: _showHistory,
+                            onChanged: (history) =>
+                                setState(() => _showHistory = history),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                       ),
                     ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    sliver: _showHistory
+                        ? SliverHistoryEntries(
+                            engine: widget.engine,
+                            filter: HistoryFilter(
+                              entity: EntityRef.account(id),
+                            ),
+                            onChanged: () => setState(() {}),
+                          )
+                        : _transactionsSliver(state, transactions),
+                  ),
                 ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  /// The transactions as one card whose rows build as they scroll into view.
+  Widget _transactionsSliver(
+    BudgetState state,
+    List<Transaction> transactions,
+  ) {
+    final decoration = BoxDecoration(
+      color: context.palette.card,
+      border: Border.all(color: context.palette.cardBorder),
+      borderRadius: BorderRadius.circular(16),
+    );
+    if (transactions.isEmpty) {
+      return DecoratedSliver(
+        decoration: decoration,
+        sliver: const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Hint('No transactions yet.'),
+          ),
+        ),
+      );
+    }
+    return DecoratedSliver(
+      decoration: decoration,
+      // The card's 1px border insets its rows, as it did around a Column.
+      sliver: SliverPadding(
+        padding: const EdgeInsets.all(1),
+        sliver: SliverList.builder(
+          itemCount: transactions.length,
+          findChildIndexCallback: (key) {
+            if (key is! ValueKey<String>) return null;
+            final i = transactions.indexWhere((t) => t.id == key.value);
+            return i < 0 ? null : i;
+          },
+          itemBuilder: (context, i) {
+            final t = transactions[i];
+            return _RegisterRow(
+              key: ValueKey(t.id),
+              state: state,
+              transaction: t,
+              first: i == 0,
+              onTap: () => _open(
+                TransactionScreen(engine: widget.engine, transactionId: t.id),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -296,6 +335,7 @@ class _Figure extends StatelessWidget {
 
 class _RegisterRow extends StatelessWidget {
   const _RegisterRow({
+    super.key,
     required this.state,
     required this.transaction,
     required this.first,
@@ -318,46 +358,49 @@ class _RegisterRow extends StatelessWidget {
         : t.isSplit
         ? 'Split · ${t.lines.length}'
         : categoryName(state, t.lines.single.category);
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          border: first
-              ? null
-              : Border(top: BorderSide(color: context.palette.divider)),
-        ),
-        child: Row(
-          spacing: 12,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t.isTransfer
-                        ? 'Transfer ${t.amount.isNegative ? 'to' : 'from'} '
-                              '${state.account(t.transferAccountId!)?.name}'
-                        : t.payee.isEmpty
-                        ? 'No payee'
-                        : t.payee,
-                    style: const TextStyle(fontSize: 15),
-                  ),
-                  Text(
-                    '${formatDay(t.date)} · $what · ${clearedLabel(t.cleared)}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: unreviewed
-                          ? context.palette.problemText
-                          : context.palette.muted,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          decoration: BoxDecoration(
+            border: first
+                ? null
+                : Border(top: BorderSide(color: context.palette.divider)),
+          ),
+          child: Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t.isTransfer
+                          ? 'Transfer ${t.amount.isNegative ? 'to' : 'from'} '
+                                '${state.account(t.transferAccountId!)?.name}'
+                          : t.payee.isEmpty
+                          ? 'No payee'
+                          : t.payee,
+                      style: const TextStyle(fontSize: 15),
                     ),
-                  ),
-                ],
+                    Text(
+                      '${formatDay(t.date)} · $what · ${clearedLabel(t.cleared)}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: unreviewed
+                            ? context.palette.problemText
+                            : context.palette.muted,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Text(formatSigned(t.amount), style: amountStyle()),
-          ],
+              Text(formatSigned(t.amount), style: amountStyle()),
+            ],
+          ),
         ),
       ),
     );
