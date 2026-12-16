@@ -11,6 +11,7 @@ A private, local-first, zero-based envelope budget. Android first, macOS second.
 - **Everything else is opt-in and off by default:**
   - **Bank sync** through [SimpleFIN Bridge](https://beta-bridge.simplefin.org/). Read-only, and the token stays on one device, normally the phone. With sync on, that device shares its bank balances (never the token) so the Mac shows the same badges, and a bank transaction is kept once even if two devices fetch it.
   - **Device sync** through your own Google Drive. It's end-to-end encrypted, so Google sees only scrambled files.
+  - **Cloud MCP server** on your own Cloudflare account. It holds a copy of your Budget Key and can optionally read order emails with Gmail's read-only scope, keeping the orders for 120 days. See [PRIVACY.md](PRIVACY.md).
   - **MCP server** on macOS. AI agents can read your budget, and with read-write turned on they can edit it. Card and account numbers are redacted, and every change can be reverted.
 - **No lock-in.** Export to CSV or JSON at any time.
 
