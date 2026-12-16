@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.3](https://github.com/Shir0o/Budget/compare/v1.27.2...v1.27.3) (2026-12-16)
+
+
+### Performance
+
+* **register:** build transaction rows lazily with slivers ([#123](https://github.com/Shir0o/Budget/issues/123)) ([af81eb8](https://github.com/Shir0o/Budget/commit/af81eb8bd9e9264539786bdb78d02b4c6eb16ea7))
+
 ## [1.27.2](https://github.com/Shir0o/Budget/compare/v1.27.1...v1.27.2) (2026-12-15)
 
 
