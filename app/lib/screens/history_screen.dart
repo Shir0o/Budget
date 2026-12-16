@@ -129,15 +129,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              children: [
-                HistoryEntries(
-                  engine: widget.engine,
-                  filter: HistoryFilter(
-                    actors: _actor == null ? null : {_actor!},
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  sliver: SliverHistoryEntries(
+                    engine: widget.engine,
+                    filter: HistoryFilter(
+                      actors: _actor == null ? null : {_actor!},
+                    ),
+                    onChanged: () => setState(() {}),
                   ),
-                  onChanged: () => setState(() {}),
                 ),
               ],
             ),
@@ -241,13 +243,15 @@ class _EntityHistoryScreenState extends State<EntityHistoryScreen> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-              children: [
-                HistoryEntries(
-                  engine: widget.engine,
-                  filter: HistoryFilter(entity: widget.entity),
-                  onChanged: () => setState(() {}),
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  sliver: SliverHistoryEntries(
+                    engine: widget.engine,
+                    filter: HistoryFilter(entity: widget.entity),
+                    onChanged: () => setState(() {}),
+                  ),
                 ),
               ],
             ),
@@ -258,21 +262,46 @@ class _EntityHistoryScreenState extends State<EntityHistoryScreen> {
   );
 }
 
-/// Change History entries matching [filter], under day headings, each with
-/// its Revert or Redo button. Calls [onChanged] after a revert.
-class HistoryEntries extends StatelessWidget {
-  const HistoryEntries({
-    super.key,
-    required this.engine,
-    required this.filter,
-    required this.onChanged,
-  });
+/// One row of Change History: a day heading or an entry card.
+sealed class _HistoryItem {
+  const _HistoryItem();
+}
+
+final class _DayHeading extends _HistoryItem {
+  const _DayHeading(this.text);
+  final String text;
+}
+
+final class _EntryItem extends _HistoryItem {
+  const _EntryItem(this.entry);
+  final HistoryEntry entry;
+}
+
+/// [entries] flattened into day headings and entries, so a list can build
+/// any one of them by index.
+List<_HistoryItem> _historyItems(List<HistoryEntry> entries) {
+  final items = <_HistoryItem>[];
+  String? day;
+  for (final entry in entries) {
+    final heading = _dayHeading(entry.time);
+    if (heading != day) {
+      day = heading;
+      items.add(_DayHeading(heading));
+    }
+    items.add(_EntryItem(entry));
+  }
+  return items;
+}
+
+/// Reverts and redactions shared by [HistoryEntries] and
+/// [SliverHistoryEntries].
+class _HistoryActions {
+  const _HistoryActions(this.engine, this.onChanged);
 
   final BudgetEngine engine;
-  final HistoryFilter filter;
   final VoidCallback onChanged;
 
-  Future<void> _revert(BuildContext context, HistoryEntry entry) async {
+  Future<void> revert(BuildContext context, HistoryEntry entry) async {
     final messenger = ScaffoldMessenger.of(context);
     final plan = engine.history.planRevert(entry.groupId)!;
     if (plan.rejection case final reason?) {
@@ -290,7 +319,7 @@ class HistoryEntries extends StatelessWidget {
     onChanged();
   }
 
-  Future<void> _redact(BuildContext context, EntityRef entity) async {
+  Future<void> redact(BuildContext context, EntityRef entity) async {
     final redacted = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => RedactScreen(engine: engine, entity: entity),
@@ -307,51 +336,104 @@ class HistoryEntries extends StatelessWidget {
     return redactCandidates(engine.state, entity).isEmpty ? null : entity;
   }
 
+  /// The widget for [item]; [first] drops the heading's extra top padding.
+  Widget build(BuildContext context, _HistoryItem item, {required bool first}) {
+    switch (item) {
+      case _DayHeading(:final text):
+        return Padding(
+          padding: EdgeInsets.fromLTRB(8, first ? 4 : 8, 8, 0),
+          child: Text(
+            text.toUpperCase(),
+            style: TextStyle(
+              fontSize: 12,
+              letterSpacing: 0.96,
+              fontWeight: FontWeight.w600,
+              color: context.palette.muted,
+            ),
+          ),
+        );
+      case _EntryItem(:final entry):
+        final entity = _redactEntity(entry);
+        return _EntryCard(
+          key: ValueKey(entry.groupId),
+          entry: entry,
+          history: engine.history,
+          onRevert: () => revert(context, entry),
+          onRedact: entity == null ? null : () => redact(context, entity),
+        );
+    }
+  }
+}
+
+/// Change History entries matching [filter], under day headings, each with
+/// its Revert or Redo button. Calls [onChanged] after a revert.
+class HistoryEntries extends StatelessWidget {
+  const HistoryEntries({
+    super.key,
+    required this.engine,
+    required this.filter,
+    required this.onChanged,
+  });
+
+  final BudgetEngine engine;
+  final HistoryFilter filter;
+  final VoidCallback onChanged;
+
   @override
   Widget build(BuildContext context) {
-    final history = engine.history;
-    final entries = history.entries(filter: filter);
+    final entries = engine.history.entries(filter: filter);
     if (entries.isEmpty) {
       return const Padding(
         padding: EdgeInsets.all(8),
         child: Hint('No changes yet.'),
       );
     }
-    final children = <Widget>[];
-    String? day;
-    for (final entry in entries) {
-      final heading = _dayHeading(entry.time);
-      if (heading != day) {
-        day = heading;
-        children.add(
-          Padding(
-            padding: EdgeInsets.fromLTRB(8, children.isEmpty ? 4 : 8, 8, 0),
-            child: Text(
-              heading.toUpperCase(),
-              style: TextStyle(
-                fontSize: 12,
-                letterSpacing: 0.96,
-                fontWeight: FontWeight.w600,
-                color: context.palette.muted,
-              ),
-            ),
-          ),
-        );
-      }
-      final redact = _redactEntity(entry);
-      children.add(
-        _EntryCard(
-          entry: entry,
-          history: history,
-          onRevert: () => _revert(context, entry),
-          onRedact: redact == null ? null : () => _redact(context, redact),
-        ),
-      );
-    }
+    final actions = _HistoryActions(engine, onChanged);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
-      children: children,
+      children: [
+        for (final (i, item) in _historyItems(entries).indexed)
+          actions.build(context, item, first: i == 0),
+      ],
+    );
+  }
+}
+
+/// [HistoryEntries] as a sliver: day headings and entry cards build only as
+/// they scroll into view, so a long history stays cheap.
+class SliverHistoryEntries extends StatelessWidget {
+  const SliverHistoryEntries({
+    super.key,
+    required this.engine,
+    required this.filter,
+    required this.onChanged,
+  });
+
+  final BudgetEngine engine;
+  final HistoryFilter filter;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = engine.history.entries(filter: filter);
+    if (entries.isEmpty) {
+      return const SliverToBoxAdapter(
+        child: Padding(
+          padding: EdgeInsets.all(8),
+          child: Hint('No changes yet.'),
+        ),
+      );
+    }
+    final actions = _HistoryActions(engine, onChanged);
+    final items = _historyItems(entries);
+    return SliverList.builder(
+      itemCount: items.length,
+      itemBuilder: (context, i) => Padding(
+        // The 8 between items that the Column's spacing gave.
+        padding: EdgeInsets.only(top: i == 0 ? 0 : 8),
+        child: actions.build(context, items[i], first: i == 0),
+      ),
     );
   }
 }
@@ -482,6 +564,7 @@ class ActorBadge extends StatelessWidget {
 
 class _EntryCard extends StatelessWidget {
   const _EntryCard({
+    super.key,
     required this.entry,
     required this.history,
     required this.onRevert,
