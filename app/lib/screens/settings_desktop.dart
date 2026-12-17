@@ -13,6 +13,7 @@ import '../widgets.dart';
 import 'app_lock_screen.dart';
 import 'business_tags_screen.dart';
 import 'connect_bank_screen.dart';
+import 'delete_local_data.dart';
 import 'encrypted_sync_screen.dart';
 import 'export_screen.dart';
 import 'import_compare_screen.dart';
@@ -467,10 +468,21 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
               ),
             ),
           ),
+          SettingsRow(
+            label: 'Delete all local data',
+            value: 'This device',
+            onTap: _deleteLocalData,
+          ),
         ],
       ),
     ),
   ];
+
+  Future<void> _deleteLocalData() => deleteAllLocalData(
+    context,
+    BudgetLibraryScope.of(context),
+    widget.services,
+  );
 
   List<Widget> _aiApps() => [
     SettingsCard(

@@ -154,6 +154,16 @@ void main() {
     expect(find.text('On'), findsOneWidget);
   });
 
+  testWidgets('the sync note qualifies the Cloud MCP Worker key copy', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await tester.pumpWidget(BudgetApp(engine: seed.engine));
+    await _openSync(tester);
+
+    expect(find.textContaining('Cloud MCP Worker'), findsWidgets);
+  });
+
   testWidgets('turning sync off stops this device and leaves the budget', (
     tester,
   ) async {

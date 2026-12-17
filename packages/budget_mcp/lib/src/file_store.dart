@@ -35,6 +35,12 @@ final class FileMcpStore implements McpStore {
   }
 
   @override
+  Future<void> deleteAll() async {
+    final file = this.file;
+    if (await file.exists()) await file.delete();
+  }
+
+  @override
   Future<void> write(List<McpBudget> budgets) async {
     final dir = Directory(directory);
     final created = !await dir.exists();

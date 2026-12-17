@@ -81,8 +81,9 @@ async function handle(message: RpcMessage, env: Env, ctx: McpContext) {
         return rpcError(id, -32601, `Method not found: ${message.method}`);
     }
   } catch (error) {
-    console.error("budget-mcp:", error instanceof Error ? error.message : "error");
-    return rpcError(id, -32603, error instanceof Error ? error.message : "Internal error");
+    // Log only the error's kind: its message can quote decrypted budget data.
+    console.error("budget-mcp:", error instanceof Error ? error.name : typeof error);
+    return rpcError(id, -32603, "Internal error");
   }
 }
 

@@ -54,7 +54,7 @@ export default {
     ctx.waitUntil(
       checkOrderEmails(env).then(
         (outcome) => console.log(`order emails: ${outcome}`),
-        (error) => console.error(`order emails: ${error instanceof Error ? error.message : "failed"}`),
+        (error) => console.error(`order emails: ${error instanceof Error ? error.name : "failed"}`),
       ),
     );
   },

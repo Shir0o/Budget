@@ -18,6 +18,9 @@ abstract interface class BudgetKeyStore {
 
   /// Replaces the key for [budgetId], as rotating it does (ticket 12).
   Future<void> writeKey(String budgetId, BudgetKey key);
+
+  /// Removes this app's local data from secure storage for this device.
+  Future<void> deleteAll();
 }
 
 /// Settings that belong to this device, not to the budget, so they are not
@@ -73,6 +76,9 @@ abstract interface class DevicePrefs {
   /// are kept; writing null forgets them.
   Future<String?> readStoreOrders(String budgetId);
   Future<void> writeStoreOrders(String budgetId, String? json);
+
+  /// Removes this app's local data from secure storage for this device.
+  Future<void> deleteAll();
 }
 
 /// Hands a finished file to the person to save where they choose.
@@ -263,6 +269,22 @@ final class AppServices {
       _holds--;
     }
   }
+
+  /// Erases this device's keys, settings, sign-in and MCP registry. The
+  /// budget stores are [BudgetStorage.deleteAll]'s job.
+  Future<void> deleteAll() async {
+    try {
+      await driveSignIn.disconnect();
+    } on Object {
+      // The local credentials are removed below either way.
+    }
+    await keys.deleteAll();
+    await prefs.deleteAll();
+    await mcp?.deleteAll();
+    await scheduler.cancel();
+    appLockEnabled.value = false;
+    lockTimeoutMinutes.value = 5;
+  }
 }
 
 /// Gives every screen below it the app's [AppServices].
@@ -295,6 +317,9 @@ final class InMemoryBudgetKeyStore implements BudgetKeyStore {
   @override
   Future<void> writeKey(String budgetId, BudgetKey key) async =>
       _keys[budgetId] = key;
+
+  @override
+  Future<void> deleteAll() async => _keys.clear();
 }
 
 final class InMemoryDevicePrefs implements DevicePrefs {
@@ -388,6 +413,20 @@ final class InMemoryDevicePrefs implements DevicePrefs {
     } else {
       _storeOrders[budgetId] = json;
     }
+  }
+
+  @override
+  Future<void> deleteAll() async {
+    _appLock = false;
+    _lockTimeoutMinutes = 5;
+    _lastBackup = null;
+    _budgetIds = [];
+    _lastBudgetId = null;
+    _automationMonths.clear();
+    _syncBooks.clear();
+    _simpleFin = const SimpleFinBook();
+    _sharedBalances.clear();
+    _storeOrders.clear();
   }
 }
 

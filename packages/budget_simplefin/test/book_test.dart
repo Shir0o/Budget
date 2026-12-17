@@ -138,6 +138,27 @@ void main() {
       expect(book.toString(), isNot(contains('pass')));
     });
 
+    test('drops a stored http access URL instead of using it', () {
+      final restored = SimpleFinBook.fromJson({
+        'accessUrl': 'http://user:pass@bridge.example/simplefin/access/xyz',
+      });
+
+      expect(restored.connected, isFalse);
+      expect(restored.access, isNull);
+    });
+
+    test('drops a stored access URL that lacks credentials or a host', () {
+      expect(
+        SimpleFinBook.fromJson({'accessUrl': 'https://bridge.example/x'})
+            .connected,
+        isFalse,
+      );
+      expect(
+        SimpleFinBook.fromJson({'accessUrl': 'https://user:pass@/x'}).connected,
+        isFalse,
+      );
+    });
+
     test('a link replaces the one for the same SimpleFIN account', () {
       final book = const SimpleFinBook()
           .link(_link())

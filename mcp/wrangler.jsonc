@@ -28,7 +28,9 @@
     "enabled": true,
     "logs": {
       "enabled": true,
-      "invocation_logs": true
+      // The order-check outcomes and error kinds are logged sanitized;
+      // automatic invocation logs stay off so full errors aren't captured.
+      "invocation_logs": false
     },
     "traces": { "enabled": false }
   }

@@ -4,6 +4,8 @@ import 'package:budget/app.dart';
 import 'package:budget/platform_services.dart';
 import 'package:budget/services.dart';
 import 'package:budget/widgets.dart';
+import 'package:budget/budget_library.dart';
+import 'package:budget_mcp/budget_mcp.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +83,56 @@ void main() {
       expect(find.text('AI apps (MCP)'), findsOneWidget);
       expect(find.text('Import from Actual'), findsOneWidget);
       expect(find.text('Import & compare'), findsOneWidget);
+    });
+  });
+
+  group('Delete all local data', () {
+    testWidgets('asks first, clears the device and returns to Welcome', (
+      tester,
+    ) async {
+      final (engine, _) = _home();
+      final services = AppServices.inMemory();
+      final library = BudgetLibrary.single(engine, prefs: services.prefs);
+      final id = engine.state.budget!.id;
+      await services.keys.keyFor(id);
+      await services.mcp!.write([
+        McpBudget(id: id, name: 'Home', store: 'x', book: McpBook.off),
+      ]);
+      await tester.pumpWidget(BudgetApp(library: library, services: services));
+      await _openSettings(tester);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Delete all local data'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete all local data'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete all local data?'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('delete-local-data-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Give every dollar a job'), findsOneWidget);
+      expect(await services.keys.existingKey(id), isNull);
+      expect(await services.mcp!.read(), isEmpty);
+      expect(await services.driveSignIn.account(), isNull);
+    });
+  });
+
+  group('Join a device', () {
+    testWidgets('its note qualifies the Cloud MCP Worker key copy', (
+      tester,
+    ) async {
+      final (engine, _) = _home();
+      await tester.pumpWidget(BudgetApp(engine: engine));
+      await _openSettings(tester);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Join a device’s budget'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Join a device’s budget'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Cloud MCP Worker'), findsWidgets);
     });
   });
 

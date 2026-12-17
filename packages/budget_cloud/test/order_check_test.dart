@@ -96,6 +96,15 @@ void main() {
     expect((await offers()).map((c) => c.orderId), ['111-0000002-0000002']);
   });
 
+  test('a run with no emails and no kept orders writes nothing', () async {
+    final before = drive.uploads.length;
+
+    final result = await check().run(const []);
+
+    expect(result.isError, isFalse);
+    expect(drive.uploads.length, before);
+  });
+
   test('the sync passes over the offers file', () async {
     await check().run([_amazon('111-0000001-0000001', '10.83')]);
     final joined = await SyncClient(drive: drive)

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:budget_core/budget_core.dart';
 import 'package:budget_mcp/budget_mcp.dart';
+import 'package:budget_migration/budget_migration.dart';
 import 'package:budget_simplefin/budget_simplefin.dart';
 import 'package:budget_sync/budget_sync.dart';
 import 'package:flutter/foundation.dart';
@@ -20,6 +21,8 @@ import 'services.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Clear a plaintext Actual import database left by an interrupted import.
+  clearStaleImportTempFiles();
   // Android's background fetch runs in its own isolate (ticket 10); the
   // entry point is top level so WorkManager can find it there.
   if (Platform.isAndroid) {
