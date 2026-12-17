@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.27.4](https://github.com/Shir0o/Budget/compare/v1.27.3...v1.27.4) (2026-12-17)
+
+
+### Bug Fixes
+
+* **privacy:** enforce HTTPS on stored SimpleFIN URLs, scrub worker logs, and close retention gaps (closes [#126](https://github.com/Shir0o/Budget/issues/126)) ([#129](https://github.com/Shir0o/Budget/issues/129)) ([21a69a2](https://github.com/Shir0o/Budget/commit/21a69a2a8f83eef8a94008e6b55d0bf0a03092c3))
+
 ## [1.27.3](https://github.com/Shir0o/Budget/compare/v1.27.2...v1.27.3) (2026-12-16)
 
 
