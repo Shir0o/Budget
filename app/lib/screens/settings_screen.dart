@@ -3,6 +3,7 @@ import 'package:budget_mcp/budget_mcp.dart';
 import 'package:budget_sync/budget_sync.dart';
 import 'package:flutter/material.dart';
 
+import '../budget_library.dart';
 import '../flows.dart';
 import '../services.dart';
 import '../settings_widgets.dart';
@@ -14,6 +15,7 @@ import 'assets_screen.dart';
 import 'business_tags_screen.dart';
 import 'categories_screen.dart';
 import 'connect_bank_screen.dart';
+import 'delete_local_data.dart';
 import 'encrypted_sync_screen.dart';
 import 'export_screen.dart';
 import 'forecast_screen.dart';
@@ -238,9 +240,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           value: '${widget.engine.state.assets.length} tracked',
           onTap: () => _open(AssetsScreen(engine: widget.engine)),
         ),
+        SettingsRow(
+          label: 'Delete all local data',
+          value: 'This device',
+          onTap: _deleteLocalData,
+        ),
       ],
     ),
   ];
+
+  Future<void> _deleteLocalData() => deleteAllLocalData(
+    context,
+    BudgetLibraryScope.of(context),
+    widget.services,
+  );
 
   @override
   Widget build(BuildContext context) {

@@ -46,6 +46,11 @@ final class OrderCheck {
     } on SyncException catch (error) {
       return (text: error.message, isError: true);
     }
+    // With no emails to read and no offers kept, there is nothing to prune
+    // and no reason to create an empty offers file.
+    if (messages.isEmpty && bodies.isEmpty) {
+      return (text: 'No order offers to prune.', isError: false);
+    }
     final kept = [
       for (final body in bodies)
         if (body['deviceId'] == config.deviceId)

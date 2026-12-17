@@ -8,6 +8,9 @@ import 'services.dart';
 abstract interface class BudgetStorage {
   /// The log for [budgetId], created on first use.
   Future<EventLog> openLog(String budgetId);
+
+  /// Removes every budget's stored log and store key from this device.
+  Future<void> deleteAll();
 }
 
 /// Logs held in memory, for tests and previews.
@@ -17,6 +20,9 @@ final class InMemoryBudgetStorage implements BudgetStorage {
   @override
   Future<EventLog> openLog(String budgetId) async =>
       _logs.putIfAbsent(budgetId, InMemoryEventLog.new);
+
+  @override
+  Future<void> deleteAll() async => _logs.clear();
 }
 
 /// One line of the budget switcher.
@@ -143,6 +149,16 @@ final class BudgetLibrary {
     await prefs.writeBudgetIds(_engines.keys.toList());
     await prefs.writeLastBudgetId(id);
     return engine;
+  }
+
+  /// Erases every local budget, key, setting, sign-in and MCP registry on
+  /// this device, then starts a fresh Welcome draft. Synced files in Drive
+  /// and the Cloud MCP Worker are not touched.
+  Future<void> deleteAll(AppServices services) async {
+    await storage.deleteAll();
+    await services.deleteAll();
+    _engines.clear();
+    _current = startNew();
   }
 
   /// Adds the budget [id] and the [events] another device showed it holds, as

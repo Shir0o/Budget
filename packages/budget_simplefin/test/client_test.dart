@@ -76,6 +76,15 @@ void main() {
       );
     });
 
+    test('SimpleFinAccess refuses a non-https URL and keeps its secret out of the error', () {
+      try {
+        SimpleFinAccess('http://user:pass@bridge.example/simplefin/access/xyz');
+        fail('expected an http access URL to be refused');
+      } on ArgumentError catch (error) {
+        expect(error.toString(), isNot(contains('pass')));
+      }
+    });
+
     test('rejects an http claim link', () async {
       final transport = FakeSimpleFinTransport();
       final client = SimpleFinClient(transport);

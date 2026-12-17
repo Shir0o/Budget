@@ -69,6 +69,9 @@ typedef StoredBudget = ({String id, String name, String store});
 abstract interface class McpStore {
   Future<List<McpBudget>> read();
   Future<void> write(List<McpBudget> budgets);
+
+  /// Removes the registry file (or entries) from this device.
+  Future<void> deleteAll();
 }
 
 extension McpStoreChanges on McpStore {
@@ -137,6 +140,9 @@ final class InMemoryMcpStore implements McpStore {
   @override
   Future<void> write(List<McpBudget> budgets) async =>
       _budgets = List.of(budgets);
+
+  @override
+  Future<void> deleteAll() async => _budgets = const [];
 }
 
 /// Where the server gets a budget's Events. The app and `budget-mcp` open the

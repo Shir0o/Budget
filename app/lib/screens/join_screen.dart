@@ -139,9 +139,11 @@ class _JoinScreenState extends State<JoinScreen> {
                   ),
                   const SizedBox(height: 12),
                   const InfoNote(
-                    'Joining keeps the Budget Key on this device only. The '
-                    'budget is read from your own Google Drive app folder, '
-                    'sealed the whole way; there is no server of ours.',
+                    'Joining keeps the Budget Key on this device only, unless '
+                    'you deploy the Cloud MCP Worker, which keeps a copy in '
+                    'your Cloudflare account. The budget is read from your '
+                    'own Google Drive app folder, sealed the whole way; there '
+                    'is no server of ours.',
                   ),
                 ],
               ),

@@ -76,17 +76,28 @@ final class McpFolder {
   String _sealName(String fileName) => '$budgetId/$folderName/$fileName';
 
   Future<Map<String, Object?>> _open(DriveFile file) async {
-    var clear = await SealedFile.openBytes(
+    final clear = await SealedFile.openBytes(
       name: _sealName(file.name),
       file: await drive.download(file.id),
       key: key,
     );
-    if (clear.length > 1 && clear[0] == 0x1f && clear[1] == 0x8b) {
-      final codec = this.codec;
-      if (codec == null) throw const SyncException('A compressed summary');
-      clear = await codec.inflate(Uint8List.fromList(clear));
+    final List<int> bytes;
+    try {
+      if (clear.length > 1 && clear[0] == 0x1f && clear[1] == 0x8b) {
+        final codec = this.codec;
+        if (codec == null) throw const SyncException('A compressed summary');
+        bytes = await codec.inflate(Uint8List.fromList(clear));
+      } else {
+        bytes = clear;
+      }
+      return (jsonDecode(utf8.decode(bytes)) as Map).cast<String, Object?>();
+    } on SyncException {
+      rethrow;
+    } on Object {
+      // Never let an error message or FormatException source (decrypted
+      // budget text) escape.
+      throw const SyncException('A summary can’t be read.');
     }
-    return (jsonDecode(utf8.decode(clear)) as Map).cast<String, Object?>();
   }
 
   Future<void> _write(

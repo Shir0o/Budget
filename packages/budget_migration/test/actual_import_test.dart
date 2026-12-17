@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:budget_core/budget_core.dart';
 import 'package:budget_migration/budget_migration.dart';
 import 'package:test/test.dart';
@@ -30,6 +32,25 @@ ImportPlan _plan({List<TagMapping>? tags}) => buildImportPlan(
 
 void main() {
   group('ActualExport', () {
+    test(
+      'removes a stale plaintext temp database but leaves other temp entries',
+      () {
+        final temp = Directory.systemTemp;
+        final stale = temp.createTempSync('budget_import');
+        File('${stale.path}/db.sqlite').writeAsBytesSync([1, 2, 3]);
+        final unrelated = temp.createTempSync('budget_other_test');
+        addTearDown(() {
+          if (stale.existsSync()) stale.deleteSync(recursive: true);
+          if (unrelated.existsSync()) unrelated.deleteSync(recursive: true);
+        });
+
+        clearStaleImportTempFiles();
+
+        expect(stale.existsSync(), isFalse);
+        expect(unrelated.existsSync(), isTrue);
+      },
+    );
+
     test('decodes HTML entities that bank feeds leave in text', () {
       expect(decodeHtmlEntities('Books &amp; Coffee'), 'Books & Coffee');
       expect(decodeHtmlEntities('Joe&#39;s &quot;Deli&quot;'), 'Joe\'s "Deli"');

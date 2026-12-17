@@ -8,12 +8,14 @@ Budget is built so that we never receive your data.
 
 **Nothing.** The app has no analytics, crash reporting, advertising, or account system, and there is no server operated by the developer.
 
+The released Mac app checks GitHub once a day whether a new version is available, using its update feed (`appcast.xml` on this repository's GitHub releases). The request carries no budget data and is governed by GitHub's privacy policy.
+
 The optional features below send data only to services that you set up and control (your own Google account, your own SimpleFIN account and, if you choose to run it, your own Cloudflare account). The developer never receives it.
 
 ## Where your data lives
 
 - **On your device**, in an encrypted database. The keys that open it are kept in the system's secure storage (Keychain on macOS, Keystore on Android).
-- **In your Google Drive**, only if you turn on device sync. The files are end-to-end encrypted with a key that only your devices hold. The app uses the hidden app-data folder and cannot see your other Drive files.
+- **In your Google Drive**, only if you turn on device sync. The files are end-to-end encrypted with a Budget Key that only your devices hold, unless you deploy the Cloud MCP Worker, which keeps a copy in your Cloudflare account (see below). The app uses the hidden app-data folder and cannot see your other Drive files.
 
 ## Third parties you may choose to connect
 
@@ -41,9 +43,9 @@ If you also add a Gmail token to your Worker, a daily check reads the newest mat
 
 - **Rotate the Budget Key** (Settings, Encrypted sync, Rotate the key). This makes a new key, re-seals your budget in Drive and deletes every file the old key sealed. Other devices, including a Cloud MCP Worker, stop working until you pair them again with the new code.
 - **Turn off the Worker.** Remove the connector in each AI assistant, run `npx wrangler delete` (or delete the Worker in Cloudflare), and then rotate the Budget Key so the copy in Cloudflare no longer opens your budget. See [mcp/README.md](mcp/README.md).
-- **Turn off the order check.** Delete the Gmail token secret from the Worker (`npx wrangler secret delete GMAIL_REFRESH_TOKEN`) and revoke it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions). Revoke the Drive token there too if you remove the Worker.
+- **Turn off the order check.** Delete the Gmail token secret from the Worker (`npx wrangler secret delete GMAIL_REFRESH_TOKEN`) and revoke it at [myaccount.google.com/permissions](https://myaccount.google.com/permissions). The Worker's daily check still prunes orders older than 120 days while the Drive token remains. Revoke the Drive token there too if you remove the Worker.
 - **Turn off device sync** in the app. The device stops syncing and nothing is removed. Delete the files in your Drive app-data folder from Google Drive's settings (Manage apps) if you want them gone.
-- **Export and delete.** You can export your data at any time (encrypted backup, transactions or assignments as CSV, everything as JSON; the JSON is not encrypted). The data on your device is removed when you uninstall the app. Because the developer holds none of your data, access, correction and deletion requests are all things you can do yourself with the controls above; there is nothing for the developer to look up or erase.
+- **Export and delete.** You can export your data at any time (encrypted backup, transactions or assignments as CSV, everything as JSON; the JSON is not encrypted). On Android, uninstalling the app removes its data from the device. On macOS, dragging the app to the Trash leaves its encrypted database in `~/Library/Application Support/io.github.shir0o.budget/` and its keys and settings in the login Keychain; to erase them, use **Delete all local data** in Settings first, or quit the app, delete that folder, and remove the Budget entries in Keychain Access. **Delete all local data** (Settings › Import and export on the Mac, Settings › Data on the phone) erases this device's budget files, keys, preferences and Google sign-in; it does not touch synced files in Google Drive or the Worker in Cloudflare. Because the developer holds none of your data, access, correction and deletion requests are all things you can do yourself with the controls above; there is nothing for the developer to look up or erase.
 - **Imports.** A one-time import from an Actual Budget export file is read on your device and not uploaded anywhere.
 - **Remove a stored card or account number.** See below.
 

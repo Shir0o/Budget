@@ -10,6 +10,30 @@ import 'package:sqlite3/sqlite3.dart';
 // `metadata.json` in its zip. Every amount stays integer cents and every date
 // becomes a CivilDate.
 
+/// The prefix the importer gives its temporary directory.
+const _importTempPrefix = 'budget_import';
+
+/// Deletes any plaintext database directory an earlier import left behind
+/// when the process stopped before its cleanup ran. An unrelated entry is
+/// left alone. Call at app startup and before each import.
+void clearStaleImportTempFiles() {
+  final List<FileSystemEntity> entries;
+  try {
+    entries = Directory.systemTemp.listSync(followLinks: false);
+  } on FileSystemException {
+    return;
+  }
+  for (final entry in entries) {
+    final name = entry.path.split(Platform.pathSeparator).last;
+    if (!name.startsWith(_importTempPrefix)) continue;
+    try {
+      entry.deleteSync(recursive: true);
+    } on FileSystemException {
+      // Another process may hold it; the next startup tries again.
+    }
+  }
+}
+
 /// The export couldn't be read as an Actual zip or database.
 final class ActualExportException implements Exception {
   const ActualExportException(this.message);
@@ -26,8 +50,9 @@ abstract interface class ActualSource {
   Map<String, Object?>? get metadata;
 }
 
-/// An Actual export zip. The reader never writes the database anywhere or
-/// keeps it after parsing.
+/// An Actual export zip. The reader keeps the database only while parsing:
+/// it uses a temporary file it deletes afterwards, and startup sweeps any a
+/// crashed import left behind.
 final class ActualZip implements ActualSource {
   const ActualZip({required this.database, this.metadata});
 
@@ -255,7 +280,8 @@ final class ActualExport {
   /// Reads [source]. Throws [ActualExportException] when it isn't an Actual
   /// database.
   factory ActualExport.read(ActualSource source) {
-    final directory = Directory.systemTemp.createTempSync('budget_import');
+    clearStaleImportTempFiles();
+    final directory = Directory.systemTemp.createTempSync(_importTempPrefix);
     final path = '${directory.path}/db.sqlite';
     try {
       File(path).writeAsBytesSync(source.database);
