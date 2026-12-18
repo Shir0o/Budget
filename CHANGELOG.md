@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.0](https://github.com/Shir0o/Budget/compare/v1.27.4...v1.28.0) (2026-12-18)
+
+
+### Features
+
+* **ui:** open transactions from Category, All months and Change History ([#131](https://github.com/Shir0o/Budget/issues/131)) ([297f05e](https://github.com/Shir0o/Budget/commit/297f05e7655e0093ece1c559a58454017a3d1e73))
+
 ## [1.27.4](https://github.com/Shir0o/Budget/compare/v1.27.3...v1.27.4) (2026-12-17)
 
 
