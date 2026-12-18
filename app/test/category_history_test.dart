@@ -1,5 +1,6 @@
 import 'package:budget/screens/category_history_screen.dart';
 import 'package:budget/screens/category_screen.dart';
+import 'package:budget/screens/transaction_screen.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -126,5 +127,43 @@ void main() {
     await _tap(tester, find.byTooltip('Back'));
     expect(find.byType(CategoryHistoryScreen), findsNothing);
     expect(find.byType(CategoryScreen), findsOneWidget);
+  });
+
+  testWidgets('Category Activity and All months rows open the transaction', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final seed = _Seed();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CategoryScreen(
+          engine: seed.engine,
+          categoryId: seed.groceries,
+          month: _nov,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // A line is Unreviewed until a person taps; the row says so.
+    expect(find.text('Nov 12 · Checking · Unreviewed'), findsOneWidget);
+    expect(find.byIcon(Icons.chevron_right), findsWidgets);
+    await _tap(tester, find.text('Market'));
+    expect(find.byType(TransactionScreen), findsOneWidget);
+    await _tap(tester, find.byTooltip('Close'));
+    expect(find.byType(TransactionScreen), findsNothing);
+    expect(find.byType(CategoryScreen), findsOneWidget);
+
+    await _tap(tester, find.text('All months'));
+    await _tap(tester, find.text('Bakery'));
+    expect(find.byType(TransactionScreen), findsOneWidget);
+    await _tap(tester, find.byTooltip('Close'));
+    expect(find.byType(CategoryHistoryScreen), findsOneWidget);
+
+    // The Assignment row has a chevron; a change row does not.
+    await _tap(tester, find.text('Changes'));
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
   });
 }

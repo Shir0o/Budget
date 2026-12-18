@@ -1,4 +1,5 @@
 import 'package:budget/app.dart';
+import 'package:budget/screens/transaction_screen.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
@@ -248,5 +249,25 @@ void main() {
     await _tap(tester, find.text('Change History'));
     expect(find.text('Added category Groceries'), findsOneWidget);
     expect(find.text('Set memo of Corner Bistro −48.20'), findsOneWidget);
+  });
+
+  testWidgets('a transaction entry opens it; an Assignment entry cannot', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    seed.spend();
+    seed.engine.execute(
+      SetAssignment(
+        categoryId: seed.groceries,
+        month: thisMonth(),
+        amount: const Money(10000),
+      ),
+    );
+    await _pump(tester, seed.app());
+
+    await _tap(tester, find.text('History'));
+    expect(find.text('Open transaction'), findsOneWidget);
+    await _tap(tester, find.text('Open transaction'));
+    expect(find.byType(TransactionScreen), findsOneWidget);
   });
 }

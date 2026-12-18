@@ -7,6 +7,7 @@ import 'as_of_date_screen.dart';
 import 'history_desktop.dart';
 import 'redact_screen.dart';
 import 'revert_conflict_sheet.dart';
+import 'transaction_screen.dart';
 
 /// Change History (canvas: History): every change, newest first and
 /// grouped by day, with Actor filter chips and Go back to a date.
@@ -299,6 +300,23 @@ class HistoryEntries extends StatelessWidget {
     if (redacted == true) onChanged();
   }
 
+  Future<void> _open(BuildContext context, String transactionId) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TransactionScreen(engine: engine, transactionId: transactionId),
+      ),
+    );
+    onChanged();
+  }
+
+  /// The transaction [entry] changed, when it still exists to open.
+  String? _openable(HistoryEntry entry) {
+    final entity = entry.entity;
+    if (entity == null || entity.kind != EntityKind.transaction) return null;
+    return engine.state.transaction(entity.id) == null ? null : entity.id;
+  }
+
   /// The one entity of [entry] that still has a value worth redacting, or
   /// null when the entry touches several and the choice is the person's.
   EntityRef? _redactEntity(HistoryEntry entry) {
@@ -339,12 +357,14 @@ class HistoryEntries extends StatelessWidget {
         );
       }
       final redact = _redactEntity(entry);
+      final openId = _openable(entry);
       children.add(
         _EntryCard(
           entry: entry,
           history: history,
           onRevert: () => _revert(context, entry),
           onRedact: redact == null ? null : () => _redact(context, redact),
+          onOpen: openId == null ? null : () => _open(context, openId),
         ),
       );
     }
@@ -486,6 +506,7 @@ class _EntryCard extends StatelessWidget {
     required this.history,
     required this.onRevert,
     required this.onRedact,
+    required this.onOpen,
   });
 
   final HistoryEntry entry;
@@ -494,6 +515,9 @@ class _EntryCard extends StatelessWidget {
 
   /// Null when the entry's entity has no value left to redact.
   final VoidCallback? onRedact;
+
+  /// Null when the entry is not about a transaction that still exists.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -531,11 +555,34 @@ class _EntryCard extends StatelessWidget {
           ),
           Text(entry.summary, style: const TextStyle(fontSize: 14)),
           for (final change in entry.changes) _ChangeLine(change),
-          if (onRedact != null || entry.revertedBy != null || entry.canRevert)
+          if (onOpen != null ||
+              onRedact != null ||
+              entry.revertedBy != null ||
+              entry.canRevert)
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               spacing: 6,
               children: [
+                if (onOpen != null)
+                  TextButton(
+                    onPressed: onOpen,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      textStyle: const TextStyle(
+                        fontFamily: sansFamily,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('Open transaction'),
+                        Icon(Icons.chevron_right, size: 18),
+                      ],
+                    ),
+                  ),
                 if (onRedact != null)
                   TextButton(
                     onPressed: onRedact,
