@@ -135,8 +135,9 @@ Future<String> _handle(String json) async {
   } on ArgumentError catch (error) {
     // Settings the Worker was deployed with; never echoes the pairing code.
     return _error('The server’s settings are wrong: ${error.message}');
-  } on Object catch (error, stack) {
-    _log('budget-cloud: $error\n$stack'.toJS);
+  } on Object catch (error) {
+    // Only the kind: an error message or stack can quote decrypted budget data.
+    _log('budget-cloud: ${error.runtimeType}'.toJS);
     return _error('Something went wrong reading the budget.');
   }
 }

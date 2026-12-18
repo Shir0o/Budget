@@ -89,6 +89,15 @@ void main() {
       },
     );
 
+    test('deleteAll removes the registry file', () async {
+      await store.register([(id: 'one', name: 'Home', store: 'budget-one.db')]);
+      expect(await store.file.exists(), isTrue);
+
+      await store.deleteAll();
+
+      expect(await store.file.exists(), isFalse);
+    });
+
     test('the file holds no amounts, payees or keys', () async {
       await store.register([(id: 'one', name: 'Home', store: 'budget-one.db')]);
       final fields = (jsonDecode(await store.file.readAsString()) as Map)

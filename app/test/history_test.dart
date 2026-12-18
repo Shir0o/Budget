@@ -203,6 +203,11 @@ void main() {
     await _tap(tester, find.text('Revert these too'));
     expect(seed.state.category(dining), isNull);
     expect(seed.state.transaction(id), isNull);
+    // The new entry is the newest, above the viewport; rows build lazily.
+    await tester.scrollUntilVisible(
+      find.text('Undid “Added category Dining out” and 1 later change'),
+      -200,
+    );
     expect(
       find.text('Undid “Added category Dining out” and 1 later change'),
       findsOneWidget,

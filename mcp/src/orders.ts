@@ -25,8 +25,22 @@ export function orderQuery(days: number): string {
   return `from:(${SENDERS.join(" OR ")}) newer_than:${days}d -subject:(shipped OR delivered OR canceled OR cancelled)`;
 }
 
+async function runOrders(env: Env, messages: string[]): Promise<{ text: string }> {
+  const result = await checkOrders(env, await driveAccessToken(env), messages);
+  if (result.isError) throw new Error(result.text);
+  return result;
+}
+
 export async function checkOrderEmails(env: Env): Promise<string> {
-  if (!env.GMAIL_REFRESH_TOKEN?.trim()) return "Gmail isn't set up, so there's nothing to check.";
+  if (!env.GMAIL_REFRESH_TOKEN?.trim()) {
+    if (!env.GOOGLE_REFRESH_TOKEN?.trim()) {
+      return "Gmail isn't set up, so there's nothing to check.";
+    }
+    // Gmail is off, but the 120-day retention still applies to orders kept in
+    // Drive: run the check with no emails so old offers are pruned.
+    const result = await runOrders(env, []);
+    return `Gmail isn't set up, so no new orders were read. ${result.text}`;
+  }
   const days = Math.min(Math.max(Number(env.ORDER_EMAIL_DAYS ?? "3") || 3, 1), 30);
   const gmail = await gmailAccessToken(env);
   const headers = { authorization: `Bearer ${gmail}` };
@@ -47,8 +61,7 @@ export async function checkOrderEmails(env: Env): Promise<string> {
     const { payload } = (await response.json()) as { payload?: GmailPart };
     if (payload) messages.push(compactMessage(payload));
   }
-  const result = await checkOrders(env, await driveAccessToken(env), messages);
-  if (result.isError) throw new Error(result.text);
+  const result = await runOrders(env, messages);
   return found.nextPageToken
     ? `${result.text} Gmail had more than ${MAX_MESSAGES}; only the newest were read.`
     : result.text;

@@ -1,4 +1,5 @@
 import 'package:budget/app.dart';
+import 'package:budget_mcp/budget_mcp.dart';
 import 'package:budget/budget_library.dart';
 import 'package:budget/services.dart';
 import 'package:budget/widgets.dart';
@@ -84,6 +85,35 @@ void main() {
       ]);
       expect(restarted.current.state.readyToAssign(_month), const Money(100));
     });
+
+    test(
+      'deleteAll erases local budgets, keys, prefs and the MCP registry',
+      () async {
+        final storage = InMemoryBudgetStorage();
+        final services = AppServices.inMemory();
+        final library = await _load(storage, services.prefs);
+        final saved = await _saveBudget(library, 'Personal', const Money(100));
+        final id = saved.state.budget!.id;
+        await services.keys.keyFor(id);
+        await services.prefs.writeAppLockEnabled(true);
+        await services.mcp!.write([
+          McpBudget(id: id, name: 'Personal', store: 'x', book: McpBook.off),
+        ]);
+        final signIn = services.driveSignIn as InMemoryDriveSignIn;
+        expect(await signIn.account(), isNotNull);
+
+        await library.deleteAll(services);
+
+        expect(library.entries, isEmpty);
+        expect(library.current.state.budget, isNull);
+        expect(await services.keys.existingKey(id), isNull);
+        expect(await services.prefs.readBudgetIds(), isEmpty);
+        expect(await services.prefs.readAppLockEnabled(), isFalse);
+        expect(await services.mcp!.read(), isEmpty);
+        expect(await signIn.account(), isNull);
+        expect(await storage.openLog(id).then((log) => log.readAll()), isEmpty);
+      },
+    );
 
     test('a new budget is not stored until it is committed', () async {
       final prefs = InMemoryDevicePrefs();

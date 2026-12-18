@@ -91,6 +91,9 @@ final class SecureBudgetKeyStore implements BudgetKeyStore {
   @override
   Future<void> writeKey(String budgetId, BudgetKey key) =>
       _storage.write(key: _name(budgetId), value: key.toHex());
+
+  @override
+  Future<void> deleteAll() => _storage.deleteAll();
 }
 
 final class SecureDevicePrefs implements DevicePrefs {
@@ -210,6 +213,9 @@ final class SecureDevicePrefs implements DevicePrefs {
   Future<void> writeStoreOrders(String budgetId, String? json) => json == null
       ? _storage.delete(key: 'store-orders:$budgetId')
       : _storage.write(key: 'store-orders:$budgetId', value: json);
+
+  @override
+  Future<void> deleteAll() => _storage.deleteAll();
 }
 
 /// Secure storage for a Google sign-in's refresh token and account.
@@ -455,5 +461,19 @@ final class SqlCipherBudgetStorage implements BudgetStorage {
       '$directory/budget-$budgetId.db',
       keyHex: keyHex,
     );
+  }
+
+  @override
+  Future<void> deleteAll() async {
+    final dir = Directory(directory);
+    if (await dir.exists()) {
+      await for (final entry in dir.list(followLinks: false)) {
+        await entry.delete(recursive: true);
+      }
+    }
+    final keys = await _storage.readAll();
+    for (final key in keys.keys) {
+      if (key.startsWith('store-key:')) await _storage.delete(key: key);
+    }
   }
 }

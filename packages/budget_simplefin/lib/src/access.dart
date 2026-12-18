@@ -8,9 +8,20 @@ import 'package:budget_core/budget_core.dart';
 /// it lives only in this device's secure storage and never reaches core,
 /// the store or the Event log (ticket 10).
 final class SimpleFinAccess {
-  SimpleFinAccess(String value) : uri = Uri.parse(value.trim());
+  SimpleFinAccess(String value) : uri = _httpsUri(value);
 
   final Uri uri;
+
+  /// Parses an access URL, refusing anything that could send the credentials
+  /// in cleartext. The error never repeats the URL, which carries a secret.
+  static Uri _httpsUri(String value) {
+    if (!isAccessUrl(value)) {
+      throw ArgumentError(
+        'A SimpleFIN access URL must be https and include a host and credentials.',
+      );
+    }
+    return Uri.parse(value.trim());
+  }
 
   /// The URL as stored, credentials included. Never log or show it.
   String get value => uri.toString();

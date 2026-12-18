@@ -186,7 +186,12 @@ final class SimpleFinBook {
   });
 
   factory SimpleFinBook.fromJson(Map<String, Object?> json) => SimpleFinBook(
-    accessUrl: json['accessUrl'] as String?,
+    // A legacy stored http:// URL (or one without credentials) is dropped
+    // rather than used in cleartext. The person can link the bank again.
+    accessUrl: switch (json['accessUrl']) {
+      final String url when SimpleFinAccess.isAccessUrl(url) => url.trim(),
+      _ => null,
+    },
     links: [
       for (final link in (json['links'] as List? ?? const []).cast<Map>())
         LinkedAccount.fromJson(link.cast<String, Object?>()),

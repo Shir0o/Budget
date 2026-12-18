@@ -299,8 +299,8 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       ),
       const InfoNote(
         'Sync is off by default. If you lose every device and the recovery '
-        'phrase, the copy in Drive can’t be read again. That is deliberate: '
-        'nobody else holds the key.',
+        'phrase, Drive’s copy can’t be read again: nobody else holds the key '
+        'unless you deploy the Cloud MCP Worker (see below).',
       ),
     ],
   );
