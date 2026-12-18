@@ -9,6 +9,7 @@ import 'history_screen.dart';
 import 'move_money_screen.dart';
 import 'set_target_screen.dart';
 import 'target_parts.dart';
+import 'transaction_screen.dart';
 
 /// Category detail for one month (canvas: Category): Carry + Assigned +
 /// Activity = Available, its Target and Automation Mode, and the month's
@@ -87,6 +88,19 @@ class _CategoryScreenState extends State<CategoryScreen> {
     } else {
       setState(() {});
     }
+  }
+
+  Future<void> _openTransaction(String transactionId) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TransactionScreen(
+          engine: widget.engine,
+          transactionId: transactionId,
+        ),
+      ),
+    );
+    // The edit may have moved the line to another Category.
+    if (mounted) setState(() {});
   }
 
   Future<void> _allMonths() async {
@@ -357,8 +371,10 @@ class _CategoryScreenState extends State<CategoryScreen> {
                             payee: transaction.payee,
                             detail:
                                 '${formatDay(transaction.date)} · '
-                                '${state.account(transaction.accountId)?.name}',
+                                '${state.account(transaction.accountId)?.name} · '
+                                '${line.reviewed ? 'Reviewed' : 'Unreviewed'}',
                             amount: line.amount,
+                            onTap: () => _openTransaction(transaction.id),
                           ),
                         if (lines.isEmpty)
                           const Padding(
@@ -428,35 +444,42 @@ class _ActivityRow extends StatelessWidget {
     required this.payee,
     required this.detail,
     required this.amount,
+    required this.onTap,
   });
 
   final String payee;
   final String detail;
   final Money amount;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 52),
-    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-    decoration: BoxDecoration(
-      border: Border(top: BorderSide(color: context.palette.divider)),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(payee, style: const TextStyle(fontSize: 15)),
-              Text(
-                detail,
-                style: TextStyle(fontSize: 12, color: context.palette.muted),
-              ),
-            ],
+  Widget build(BuildContext context) => InkWell(
+    onTap: onTap,
+    child: Container(
+      constraints: const BoxConstraints(minHeight: 52),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.palette.divider)),
+      ),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(payee, style: const TextStyle(fontSize: 15)),
+                Text(
+                  detail,
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
+                ),
+              ],
+            ),
           ),
-        ),
-        Text(amount.format(), style: amountStyle(fontSize: 14)),
-      ],
+          Text(amount.format(), style: amountStyle(fontSize: 14)),
+          Icon(Icons.chevron_right, size: 18, color: context.palette.muted),
+        ],
+      ),
     ),
   );
 }

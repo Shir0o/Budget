@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../theme.dart';
 import '../widgets.dart';
+import 'category_screen.dart';
 import 'history_screen.dart';
+import 'transaction_screen.dart';
 
 /// Which rows the history shows.
 enum _Show { all, spending, assigned, changes }
@@ -126,6 +128,8 @@ class _CategoryHistoryScreenState extends State<CategoryHistoryScreen> {
                       separatorBuilder: (_, _) => const SizedBox(height: 12),
                       itemBuilder: (context, index) => _MonthCard(
                         engine: engine,
+                        categoryId: widget.categoryId,
+                        onChanged: () => setState(() {}),
                         month: months[index],
                         items: months[index].items.where(_shows).toList(),
                       ),
@@ -145,11 +149,15 @@ String _signed(Money amount) =>
 class _MonthCard extends StatelessWidget {
   const _MonthCard({
     required this.engine,
+    required this.categoryId,
+    required this.onChanged,
     required this.month,
     required this.items,
   });
 
   final BudgetEngine engine;
+  final String categoryId;
+  final VoidCallback onChanged;
   final CategoryHistoryMonth month;
   final List<CategoryHistoryItem> items;
 
@@ -200,7 +208,14 @@ class _MonthCard extends StatelessWidget {
               ],
             ),
           ),
-          for (final item in items) _HistoryRow(engine: engine, item: item),
+          for (final item in items)
+            _HistoryRow(
+              engine: engine,
+              item: item,
+              categoryId: categoryId,
+              month: month.month,
+              onChanged: onChanged,
+            ),
           if (items.isEmpty)
             const Padding(
               padding: EdgeInsets.fromLTRB(18, 0, 18, 16),
@@ -213,10 +228,43 @@ class _MonthCard extends StatelessWidget {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.engine, required this.item});
+  const _HistoryRow({
+    required this.engine,
+    required this.item,
+    required this.categoryId,
+    required this.month,
+    required this.onChanged,
+  });
 
   final BudgetEngine engine;
   final CategoryHistoryItem item;
+  final String categoryId;
+  final CalendarMonth month;
+  final VoidCallback onChanged;
+
+  /// What tapping the row opens, or null when it opens nothing.
+  Future<void> Function()? _opener(BuildContext context) {
+    switch (item.kind) {
+      case CategoryHistoryKind.transaction:
+        final id = item.transactionId;
+        if (id == null || engine.state.transaction(id) == null) return null;
+        return () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) =>
+                TransactionScreen(engine: engine, transactionId: id),
+          ),
+        );
+      case CategoryHistoryKind.assignment:
+        return () => showAssignSheet(
+          context,
+          engine: engine,
+          categoryId: categoryId,
+          month: month,
+        );
+      default:
+        return null;
+    }
+  }
 
   /// Where the row came from: an account, or who made the change.
   String _source() {
@@ -241,7 +289,8 @@ class _HistoryRow extends StatelessWidget {
       if (source.isNotEmpty) source,
       if (item.memo.isNotEmpty) item.memo,
     ].join(' · ');
-    return Container(
+    final open = _opener(context);
+    final row = Container(
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
       decoration: BoxDecoration(
@@ -280,8 +329,18 @@ class _HistoryRow extends StatelessWidget {
                   ),
               ],
             ),
+          if (open != null)
+            Icon(Icons.chevron_right, size: 18, color: context.palette.muted),
         ],
       ),
+    );
+    if (open == null) return row;
+    return InkWell(
+      onTap: () async {
+        await open();
+        onChanged();
+      },
+      child: row,
     );
   }
 }
