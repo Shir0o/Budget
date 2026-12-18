@@ -642,9 +642,11 @@ class _EntryCard extends StatelessWidget {
               onRedact != null ||
               entry.revertedBy != null ||
               entry.canRevert)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 6,
+              runSpacing: 4,
               children: [
                 if (onOpen != null)
                   TextButton(
@@ -661,7 +663,7 @@ class _EntryCard extends StatelessWidget {
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text('Open transaction'),
+                        Flexible(child: Text('Open transaction')),
                         Icon(Icons.chevron_right, size: 18),
                       ],
                     ),
