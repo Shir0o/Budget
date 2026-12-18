@@ -73,7 +73,9 @@ Future<void> _pump(WidgetTester tester, Widget app) async {
 }
 
 Future<void> _tap(WidgetTester tester, Finder finder) async {
-  await tester.ensureVisible(finder);
+  // Centered, so a card's buttons never sit under the bottom bar.
+  Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pump();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }
