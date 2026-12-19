@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.28.1](https://github.com/Shir0o/Budget/compare/v1.28.0...v1.28.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* keep Ready to Assign true to the money and stop targets asking for moved-out money ([#133](https://github.com/Shir0o/Budget/issues/133)) ([332d8c0](https://github.com/Shir0o/Budget/commit/332d8c0793f33b4a282b1418d909fa85e794b5e6))
+
 ## [1.28.0](https://github.com/Shir0o/Budget/compare/v1.27.4...v1.28.0) (2026-12-18)
 
 
