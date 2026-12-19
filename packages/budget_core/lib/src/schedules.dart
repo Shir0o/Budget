@@ -190,8 +190,17 @@ extension ScheduleQueries on BudgetState {
   /// saved ahead, so it goes to the monthly-or-longer schedule due last
   /// first, up to its amount, then to the next. Days and weeks ignore it,
   /// as a Repeating Target does.
-  Money neededFor(String categoryId, Target target, CalendarMonth month) {
-    final before = availableBeforeAssigning(categoryId, month, target);
+  ///
+  /// [movedOut] is money taken out of the Category in [month], which
+  /// `underfunded` counts as no longer held before assigning.
+  Money neededFor(
+    String categoryId,
+    Target target,
+    CalendarMonth month, {
+    Money movedOut = Money.zero,
+  }) {
+    final before =
+        availableBeforeAssigning(categoryId, month, target) - movedOut;
     if (target is AverageSpendingTarget) {
       final average = averageSpending(categoryId, month, target.months);
       return target.neededFrom(average, before);

@@ -143,7 +143,16 @@ final class _Ledger {
             : null;
         for (final line in t.lines) {
           final category = line.category;
-          if (category == readyToAssignCategory) continue;
+          if (category == readyToAssignCategory) {
+            // A card line in Ready to Assign moves its Card Payment Category
+            // by its full amount, as a line in any Category does: a debt
+            // charged to Ready to Assign (an opening balance brought in as
+            // income) is funded, and a reward or statement credit added to
+            // Ready to Assign takes back what the paid-down debt no longer
+            // needs, even below zero. Otherwise the same money counts twice.
+            if (payment != null) add(payment, -line.amount);
+            continue;
+          }
           if (category == null) {
             // A payment to the card spends its Card Payment Category by its
             // full amount, even below zero: the part beyond what it held
@@ -151,11 +160,15 @@ final class _Ledger {
             // comes out of the next month's Ready to Assign (ticket 07
             // example 11). Uncategorized card spending comes out of Ready to
             // Assign, so it is funded. A cash advance goes to Ready to Assign
-            // instead, so its debt is unfunded.
+            // instead, so its debt is unfunded. Money in from a tracking
+            // account with no Category is uncategorized income, which
+            // doesn't count until it has one, so it leaves the Card Payment
+            // Category alone.
             if (payment != null &&
                 !t.startingBalance &&
                 !state._isCashAdvance(t) &&
-                (t.isTransfer || line.amount.isNegative)) {
+                ((t.isTransfer && !state._isFromTracking(t)) ||
+                    line.amount.isNegative)) {
               add(payment, -line.amount);
             }
             continue;

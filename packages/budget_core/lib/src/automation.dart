@@ -73,9 +73,20 @@ extension AutomationQueries on BudgetState {
     return target == null ? Money.zero : neededFor(categoryId, target, month);
   }
 
-  /// max(0, Needed − Assigned).
+  /// max(0, Needed − Assigned). Money moved out of the Category this month
+  /// (a negative Assigned) comes out of what it held before assigning
+  /// instead, so the Target is measured against what is left: a Category
+  /// whose Carry still covers its Target after money was moved out isn't
+  /// underfunded, and one that is short asks only for what it lacks, never
+  /// for the moved money back on top.
   Money underfunded(String categoryId, CalendarMonth month) {
-    final gap = needed(categoryId, month) - assigned(categoryId, month);
+    final target = this.target(categoryId);
+    if (target == null) return Money.zero;
+    final assigned = this.assigned(categoryId, month);
+    if (assigned.isNegative) {
+      return neededFor(categoryId, target, month, movedOut: -assigned);
+    }
+    final gap = neededFor(categoryId, target, month) - assigned;
     return gap.isPositive ? gap : Money.zero;
   }
 

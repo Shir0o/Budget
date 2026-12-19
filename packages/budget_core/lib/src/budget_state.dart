@@ -594,10 +594,23 @@ final class BudgetState {
     for (final transaction in _transactions.values) {
       if (_accounts[transaction.accountId]?.type.onBudget == false) continue;
       if (CalendarMonth.of(transaction.date).compareTo(month) > 0) continue;
-      final counts = !transaction.isTransfer && !transaction.startingBalance;
+      // A transfer to a tracking account takes money out of the budget, so
+      // with no Category it counts as an uncategorized outflow.
+      final counts =
+          (!transaction.isTransfer || _isToTracking(transaction)) &&
+          !transaction.startingBalance;
       final cashAdvance = _isCashAdvance(transaction);
+      final type = _accounts[transaction.accountId]?.type;
+      // A cash account's Starting Balance is income even when its line has
+      // no Category, as when the account was a card when it was added and
+      // has been corrected since. Judged by the account's current type.
+      final cashStart =
+          transaction.startingBalance &&
+          type != null &&
+          type != AccountType.creditCard;
       for (final line in transaction.lines) {
         if (line.category == readyToAssignCategory ||
+            (cashStart && line.category == null) ||
             (counts && line.category == null && line.amount.isNegative)) {
           total += line.amount;
         } else if (cashAdvance && line.category == null) {
@@ -641,6 +654,20 @@ final class BudgetState {
         to.type.onBudget &&
         to.type != AccountType.creditCard;
   }
+
+  /// Whether [t] is the budget side of a transfer out to a tracking
+  /// account, judged by the accounts' current types.
+  bool _isToTracking(Transaction t) =>
+      t.isTransfer &&
+      t.amount.isNegative &&
+      _accounts[t.transferAccountId]?.type.onBudget == false;
+
+  /// Whether [t] is the budget side of a transfer in from a tracking
+  /// account, judged by the accounts' current types.
+  bool _isFromTracking(Transaction t) =>
+      t.isTransfer &&
+      !t.amount.isNegative &&
+      _accounts[t.transferAccountId]?.type.onBudget == false;
 
   /// Whether a live Card Payment Category exists for [accountId], dormant
   /// or not (the account changed away from creditCard and back). A deleted
