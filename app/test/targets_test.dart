@@ -153,10 +153,7 @@ void main() {
     expect(find.text('Assign · ${monthName(month)}'), findsOneWidget);
     expect(find.text('Tops up to 90.00 · has 0.00'), findsOneWidget);
     expect(
-      find.text(
-        'Partial · 1,323.00 still needed by '
-        '${formatDay(CivilDate(month.year, month.month, 28))}',
-      ),
+      find.text('Partial · 1,323.00 still needed in ${monthName(month)}'),
       findsOneWidget,
     );
     expect(find.text('Accept 3 lines · \$412.00'), findsOneWidget);

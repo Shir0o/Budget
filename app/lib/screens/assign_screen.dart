@@ -358,14 +358,16 @@ bool _isPartial(BudgetState state, Suggestion line, CalendarMonth month) =>
     line.amount.compareTo(state.underfunded(line.categoryId, month)) < 0;
 
 /// `Target 90.00 monthly`, `Tops up to 100.00 · has 22.40`, or for a line
-/// that doesn't fill its Target, `Partial · 1,400.60 still needed by Dec 1`.
+/// that doesn't fill its Target, `Partial · 1,400.60 still needed in
+/// December`. A Repeating Target names its due month, as its math counts
+/// months, not days, so a due day already past in [month] never shows.
 String _detail(BudgetState state, Suggestion line, CalendarMonth month) {
   final target = state.target(line.categoryId)!;
   if (_isPartial(state, line, month)) {
     final left = state.underfunded(line.categoryId, month) - line.amount;
     final by = switch (target) {
       RepeatingTarget(isShort: false) =>
-        ' by ${formatDay(target.dueFor(month))}',
+        ' in ${monthName(CalendarMonth.of(target.dueFor(month)))}',
       ByDateTarget(:final date) => ' by ${formatDay(date)}',
       _ => '',
     };

@@ -940,8 +940,13 @@ void main() {
       expect(state.cardPaymentCategory(seed.checking)!.id, payment.id);
       expect(state.assigned(payment.id, CalendarMonth(2026, 11)).cents, 4000);
       // The seed's −48.20 uncategorized spend rode into the payment
-      // category with the conversion, so Available holds it plus the 40.00.
-      expect(state.available(payment.id, CalendarMonth(2026, 11)).cents, 8820);
+      // category with the conversion, and its 4,210.55 opening balance, which
+      // went to Ready to Assign as cash, came back out of it now that the
+      // account is a card: 40.00 + 48.20 − 4,210.55.
+      expect(
+        state.available(payment.id, CalendarMonth(2026, 11)).cents,
+        -412235,
+      );
     });
 
     test('revert_change undoes an MCP or a person’s change', () async {
