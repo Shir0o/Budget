@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.30.0](https://github.com/Shir0o/Budget/compare/v1.29.0...v1.30.0) (2026-12-20)
+
+
+### Features
+
+* **app:** slim top and spent rows on the phone's Budget month, plus Return extra ([#137](https://github.com/Shir0o/Budget/issues/137)) ([c06f115](https://github.com/Shir0o/Budget/commit/c06f1152a97ab51cf207fc77b4d66a7890f5e15d))
+
 ## [1.29.0](https://github.com/Shir0o/Budget/compare/v1.28.1...v1.29.0) (2026-12-20)
 
 
