@@ -10,7 +10,7 @@ export 'src/budget_state.dart';
 export 'src/category_history.dart';
 export 'src/civil_date.dart';
 export 'src/commands.dart';
-export 'src/engine.dart' show BudgetEngine, newId;
+export 'src/engine.dart' show BudgetEngine, newId, returnableExtra;
 export 'src/event.dart';
 export 'src/event_effects.dart'
     show

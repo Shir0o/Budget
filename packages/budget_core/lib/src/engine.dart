@@ -595,6 +595,21 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
       if (events.isEmpty) return const Rejected(Rejection.noChange);
       return Accepted(events);
 
+    case ReturnExtra(:final month, :final categoryIds):
+      final events = <Event>[
+        for (final (category, extra) in returnableExtra(state, month))
+          if (categoryIds.contains(category.id))
+            _assignment(
+              stamp,
+              category.id,
+              month,
+              -extra,
+              note: 'returned extra',
+            ),
+      ];
+      if (events.isEmpty) return const Rejected(Rejection.noChange);
+      return Accepted(events);
+
     case RevertGroup():
       final compensation = stamp._engine.history.compensate(
         command,
@@ -932,6 +947,34 @@ bool _wouldMakeLaterAvailableNegative(
 
 /// Caps [excess] so reducing [categoryId] in [month] never drives its
 /// Available negative in [month] or any later month that inherits the change.
+/// What [ReturnExtra] would take back in [month], Category by Category in
+/// priority order: the Available above what a Target holds, or all of the
+/// Available when there is no Target. Card Payment Categories are left out,
+/// and so is a Target with no fixed amount to hold (a passed By-date, a
+/// Driven-by-schedule). Each amount is capped so no later month of the
+/// Category goes below zero.
+List<(Category, Money)> returnableExtra(
+  BudgetState state,
+  CalendarMonth month,
+) {
+  final extra = <(Category, Money)>[];
+  for (final category in state.priority) {
+    if (category.cardAccountId != null) continue;
+    final Money holding;
+    if (state.target(category.id) == null) {
+      holding = Money.zero;
+    } else if (state.targetHolding(category.id, month) case final held?) {
+      holding = held;
+    } else {
+      continue;
+    }
+    final excess = state.available(category.id, month) - holding;
+    final safe = _maxSafeReduction(state, category.id, month, excess);
+    if (safe.isPositive) extra.add((category, safe));
+  }
+  return extra;
+}
+
 Money _maxSafeReduction(
   BudgetState state,
   String categoryId,
