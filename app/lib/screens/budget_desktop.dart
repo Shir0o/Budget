@@ -12,7 +12,8 @@ import 'target_parts.dart';
 
 /// The Ready to Assign card, on the phone and in the desktop window. Given a
 /// [month] and this month's [overspending], it also says how much of it comes
-/// out of next month's Ready to Assign (ticket 07).
+/// out of next month's Ready to Assign (ticket 07). When cash is
+/// [unaccounted] for, it warns that the numbers don't add up.
 class ReadyToAssignCard extends StatelessWidget {
   const ReadyToAssignCard({
     super.key,
@@ -20,6 +21,7 @@ class ReadyToAssignCard extends StatelessWidget {
     required this.onAssign,
     this.month,
     this.overspending,
+    this.unaccounted = Money.zero,
     this.onAssignAll,
     this.onReduceOverfunding,
   });
@@ -32,6 +34,10 @@ class ReadyToAssignCard extends StatelessWidget {
 
   /// This month's cash Overspending across every Category.
   final Money? overspending;
+
+  /// [BudgetState.unaccounted]: zero while Ready to Assign, the Categories
+  /// and the cash in budget accounts add up.
+  final Money unaccounted;
 
   /// Fills every underfunded Target from Ready to Assign, in priority order.
   final VoidCallback? onAssignAll;
@@ -128,6 +134,20 @@ class ReadyToAssignCard extends StatelessWidget {
             '${overspending.formatDollars()} of Overspending comes out of '
             '${monthName(month.next)}’s Ready to Assign',
             key: const ValueKey('rta-overspending'),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: context.palette.problemOnDark,
+            ),
+          ),
+        if (unaccounted != Money.zero)
+          Text(
+            unaccounted.isNegative
+                ? 'Off by ${(-unaccounted).formatDollars()}: Ready to Assign '
+                      'and your Categories hold more than your cash'
+                : 'Off by ${unaccounted.formatDollars()}: Ready to Assign and '
+                      'your Categories hold less than your cash',
+            key: const ValueKey('rta-unaccounted'),
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -294,6 +314,7 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
                 amount: state.readyToAssign(month),
                 month: month,
                 overspending: overspending,
+                unaccounted: state.unaccounted(month),
                 onAssign: widget.onAssign,
                 onAssignAll: _assignAll,
                 onReduceOverfunding: _reduceOverfunding,

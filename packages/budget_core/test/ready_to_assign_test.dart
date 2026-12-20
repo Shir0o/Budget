@@ -76,34 +76,27 @@ final class _Budget {
   /// Cash in budget accounts less (Ready to Assign + every Category's
   /// Available and credit overspending + Assignments after [month]). Zero
   /// when no money is counted twice or lost.
-  Money unaccounted(CalendarMonth month) {
-    var cash = Money.zero;
-    for (final account in state.accounts) {
-      if (!account.type.onBudget || account.type == AccountType.creditCard) {
-        continue;
-      }
-      for (final t in state.transactions) {
-        if (t.accountId == account.id &&
-            CalendarMonth.of(t.date).compareTo(month) <= 0) {
-          cash += t.amount;
-        }
-      }
+  Money unaccounted(CalendarMonth month) => state.unaccounted(month);
+
+  /// Every month from October to March adds up.
+  void addsUp() {
+    for (
+      var month = CalendarMonth(2026, 10);
+      month.compareTo(CalendarMonth(2027, 3)) <= 0;
+      month = month.next
+    ) {
+      expect(unaccounted(month), Money.zero, reason: '$month');
     }
-    var held = state.readyToAssign(month);
-    for (final category in state.categories) {
-      held +=
-          state.available(category.id, month) +
-          state.creditOverspending(category.id, month);
-      for (
-        var later = month.next;
-        later != _jan.next.next;
-        later = later.next
-      ) {
-        held += state.assigned(category.id, later);
-      }
-    }
-    return cash - held;
   }
+
+  void transfer(String from, String to, CivilDate date, int cents) => run(
+    CreateTransfer(
+      fromAccountId: from,
+      toAccountId: to,
+      amount: Money(cents),
+      date: date,
+    ),
+  );
 }
 
 RepeatingTarget _monthly(int cents) => RepeatingTarget(
@@ -327,6 +320,184 @@ void main() {
       final c = plain.category('Care', target: _monthly(4000));
       plain.assign(c, _dec, 1500);
       expect(plain.state.underfunded(c, _dec), const Money(2500));
+    });
+  });
+
+  // The cases where Ready to Assign has gone wrong before, each with its
+  // numbers worked out by hand and every month checked to add up.
+  group('Ready to Assign adds up', () {
+    late _Budget budget;
+    late String checking;
+    late String card;
+    late String payment;
+    late String food;
+    setUp(() {
+      budget = _Budget();
+      checking = budget.account('Checking', AccountType.checking, 100000);
+      card = budget.account('Visa', AccountType.creditCard, 0);
+      payment = budget.state.cardPaymentCategory(card)!.id;
+      food = budget.category('Food');
+    });
+
+    test('card spending moves money to the Card Payment Category and '
+        'paying the card spends it', () {
+      budget.assign(food, _nov, 10000);
+      budget.line(card, food, CivilDate(2026, 11, 3), -6000);
+      expect(budget.state.available(food, _nov), const Money(4000));
+      expect(budget.state.available(payment, _nov), const Money(6000));
+
+      budget.transfer(checking, card, CivilDate(2026, 11, 20), 6000);
+      expect(budget.state.available(payment, _nov), Money.zero);
+      expect(budget.state.balance(card), Money.zero);
+      expect(budget.state.readyToAssign(_nov), const Money(90000));
+      expect(budget.state.readyToAssign(_dec), const Money(90000));
+      budget.addsUp();
+    });
+
+    test('a card refund takes its money back out of the Card Payment '
+        'Category', () {
+      budget.assign(food, _nov, 10000);
+      budget.line(card, food, CivilDate(2026, 11, 3), -6000);
+      budget.line(card, food, CivilDate(2026, 11, 8), 2500);
+      expect(budget.state.available(food, _nov), const Money(6500));
+      expect(budget.state.available(payment, _nov), const Money(3500));
+      expect(budget.state.readyToAssign(_nov), const Money(90000));
+      budget.addsUp();
+    });
+
+    test('card overspending stays card debt and leaves next month alone', () {
+      budget.assign(food, _nov, 2000);
+      budget.line(card, food, CivilDate(2026, 11, 3), -5000);
+      expect(budget.state.available(food, _nov), const Money(-3000));
+      expect(budget.state.creditOverspending(food, _nov), const Money(3000));
+      expect(budget.state.cashOverspending(food, _nov), Money.zero);
+      expect(budget.state.available(payment, _nov), const Money(2000));
+
+      expect(budget.state.available(food, _dec), Money.zero);
+      expect(budget.state.readyToAssign(_dec), const Money(98000));
+      expect(budget.state.unfundedDebt(card, _dec), const Money(3000));
+      budget.addsUp();
+    });
+
+    test('cash overspending comes out of next month', () {
+      budget.assign(food, _nov, 2000);
+      budget.line(checking, food, CivilDate(2026, 11, 3), -5000);
+      expect(budget.state.cashOverspending(food, _nov), const Money(3000));
+      expect(budget.state.readyToAssign(_nov), const Money(98000));
+      expect(budget.state.available(food, _dec), Money.zero);
+      expect(budget.state.readyToAssign(_dec), const Money(95000));
+      expect(budget.state.readyToAssign(_jan), const Money(95000));
+      budget.addsUp();
+    });
+
+    test('paying a card more than its Card Payment Category holds is cash '
+        'overspending next month', () {
+      // $200 owed from before the budget, so nothing was set aside.
+      final old = budget.account('Old card', AccountType.creditCard, -20000);
+      final oldPayment = budget.state.cardPaymentCategory(old)!.id;
+      budget.transfer(checking, old, CivilDate(2026, 11, 10), 20000);
+      expect(budget.state.available(oldPayment, _nov), const Money(-20000));
+      expect(budget.state.readyToAssign(_nov), const Money(100000));
+      expect(budget.state.readyToAssign(_dec), const Money(80000));
+      budget.addsUp();
+    });
+
+    test('money left in a Category carries into the next months', () {
+      budget.assign(food, _nov, 5000);
+      budget.line(checking, food, CivilDate(2026, 11, 3), -2000);
+      expect(budget.state.carry(food, _dec), const Money(3000));
+      expect(budget.state.available(food, _dec), const Money(3000));
+      budget.line(checking, food, CivilDate(2027, 1, 4), -1000);
+      expect(budget.state.available(food, _jan), const Money(2000));
+      expect(budget.state.readyToAssign(_jan), const Money(95000));
+      budget.addsUp();
+    });
+
+    test('a hidden Category keeps counting', () {
+      budget.assign(food, _nov, 5000);
+      budget.line(checking, food, CivilDate(2026, 11, 3), -5000);
+      budget.run(ArchiveCategory(categoryId: food, month: _dec));
+      expect(budget.state.category(food)!.archived, isTrue);
+      expect(budget.state.readyToAssign(_dec), const Money(95000));
+      budget.addsUp();
+    });
+
+    test('a tracking account stays out of Ready to Assign', () {
+      final brokerage = budget.account(
+        'Brokerage',
+        AccountType.tracking,
+        500000,
+      );
+      final saving = budget.category('Investing');
+      budget.assign(saving, _nov, 30000);
+      budget.run(
+        CreateTransfer(
+          fromAccountId: checking,
+          toAccountId: brokerage,
+          amount: const Money(30000),
+          date: CivilDate(2026, 11, 15),
+          category: saving,
+        ),
+      );
+      budget.line(brokerage, null, CivilDate(2026, 11, 30), 12000);
+      expect(budget.state.available(saving, _nov), Money.zero);
+      expect(budget.state.readyToAssign(_nov), const Money(70000));
+      expect(budget.state.readyToAssign(_dec), const Money(70000));
+      budget.addsUp();
+    });
+
+    test('money assigned to a future month leaves Ready to Assign now', () {
+      budget.assign(food, _jan, 20000);
+      expect(budget.state.readyToAssign(_nov), const Money(80000));
+      expect(budget.state.available(food, _nov), Money.zero);
+      expect(budget.state.available(food, _jan), const Money(20000));
+      budget.addsUp();
+    });
+
+    test('income dated in a future month counts from that month', () {
+      budget.line(
+        checking,
+        readyToAssignCategory,
+        CivilDate(2027, 1, 2),
+        40000,
+      );
+      expect(budget.state.readyToAssign(_dec), const Money(100000));
+      expect(budget.state.readyToAssign(_jan), const Money(140000));
+      budget.addsUp();
+    });
+
+    test('money in with no Category waits outside Ready to Assign until it '
+        'has one', () {
+      budget.line(checking, null, CivilDate(2026, 11, 5), 12000);
+      expect(budget.state.readyToAssign(_nov), const Money(100000));
+      budget.addsUp();
+
+      final deposit = budget.state.transactions.last;
+      budget.run(
+        SetLineCategory(
+          transactionId: deposit.id,
+          lineId: deposit.lines.single.id,
+          categoryId: readyToAssignCategory,
+        ),
+      );
+      expect(budget.state.readyToAssign(_nov), const Money(112000));
+      budget.addsUp();
+    });
+
+    test('a cash advance adds to Ready to Assign and leaves the debt '
+        'unfunded', () {
+      budget.transfer(card, checking, CivilDate(2026, 11, 5), 10000);
+      expect(budget.state.readyToAssign(_nov), const Money(110000));
+      expect(budget.state.available(payment, _nov), Money.zero);
+      expect(budget.state.unfundedDebt(card, _nov), const Money(10000));
+      budget.addsUp();
+    });
+
+    test('a Category over-assigned past the cash shows as negative Ready to '
+        'Assign, not as a gap', () {
+      budget.assign(food, _nov, 105000);
+      expect(budget.state.readyToAssign(_nov), const Money(-5000));
+      budget.addsUp();
     });
   });
 }

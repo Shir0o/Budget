@@ -1,4 +1,6 @@
 import 'package:budget/app.dart';
+import 'package:budget/screens/budget_desktop.dart';
+import 'package:budget/theme.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
@@ -99,5 +101,57 @@ void main() {
 
     expect(find.text('Give every dollar a job'), findsNothing);
     expect(find.text('\$412.00'), findsOneWidget);
+  });
+
+  group('the Ready to Assign card warns when the numbers stop adding up', () {
+    Future<void> show(WidgetTester tester, Money unaccounted) =>
+        tester.pumpWidget(
+          MaterialApp(
+            theme: buildTheme(Palette.light, Brightness.light),
+            home: Scaffold(
+              body: ReadyToAssignCard(
+                amount: const Money(12000),
+                onAssign: () {},
+                unaccounted: unaccounted,
+              ),
+            ),
+          ),
+        );
+
+    testWidgets('no warning while everything adds up', (tester) async {
+      await show(tester, Money.zero);
+      expect(find.byKey(const ValueKey('rta-unaccounted')), findsNothing);
+    });
+
+    testWidgets('cash missing from the budget', (tester) async {
+      await show(tester, const Money(2550));
+      expect(
+        find.text(
+          'Off by \$25.50: Ready to Assign and your Categories hold less '
+          'than your cash',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('money counted twice', (tester) async {
+      await show(tester, const Money(-2550));
+      expect(
+        find.text(
+          'Off by \$25.50: Ready to Assign and your Categories hold more '
+          'than your cash',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('a budget that adds up shows no warning', (tester) async {
+    final log = InMemoryEventLog();
+    await tester.pumpWidget(BudgetApp(engine: _engine(log)));
+    await tester.enterText(find.byKey(const ValueKey('budget-name')), 'Home');
+    await _saveFirstAccount(tester, '4,210.55');
+    expect(find.text('READY TO ASSIGN'), findsOneWidget);
+    expect(find.byKey(const ValueKey('rta-unaccounted')), findsNothing);
   });
 }
