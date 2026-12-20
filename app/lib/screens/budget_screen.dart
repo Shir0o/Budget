@@ -261,6 +261,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                   ReadyToAssignCard(
                     amount: state.readyToAssign(thisMonth()),
                     onAssign: _assign,
+                    unaccounted: state.unaccounted(thisMonth()),
                   ),
                 ],
               ),

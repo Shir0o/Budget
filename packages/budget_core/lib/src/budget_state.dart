@@ -626,6 +626,45 @@ final class BudgetState {
     return total - _ledger.cashOverspentBefore(month);
   }
 
+  /// Cash that Ready to Assign and the Categories don't account for in
+  /// [month]: zero while the budget math holds. The cash in budget accounts
+  /// other than cards, dated in or before [month], less money in that has no
+  /// Category yet (ticket 09), must equal Ready to Assign plus every
+  /// Category's Available, plus its credit overspending (the card owes that,
+  /// not the cash), plus Assignments made for months after [month].
+  /// Positive means cash is missing from the budget; negative means money is
+  /// counted twice, so Ready to Assign is too high.
+  Money unaccounted(CalendarMonth month) {
+    var cash = Money.zero;
+    for (final t in _transactions.values) {
+      final type = _accounts[t.accountId]?.type;
+      if (type == null || !type.onBudget || type == AccountType.creditCard) {
+        continue;
+      }
+      if (CalendarMonth.of(t.date).compareTo(month) > 0) continue;
+      // Money in with no Category, other than a Starting Balance or a
+      // transfer between budget accounts, isn't in Ready to Assign until it
+      // has one.
+      final waits = !t.startingBalance && (!t.isTransfer || _isFromTracking(t));
+      for (final line in t.lines) {
+        if (waits && line.category == null && line.amount.isPositive) {
+          continue;
+        }
+        cash += line.amount;
+      }
+    }
+    var held = readyToAssign(month);
+    for (final id in _categories.keys) {
+      held += available(id, month) + creditOverspending(id, month);
+    }
+    for (final byMonth in _assigned.values) {
+      for (final MapEntry(key: later, value: amount) in byMonth.entries) {
+        if (later.compareTo(month) > 0) held += amount;
+      }
+    }
+    return cash - held;
+  }
+
   /// Every month any Category has an Assignment in, in order.
   List<CalendarMonth> get assignmentMonths =>
       {for (final byMonth in _assigned.values) ...byMonth.keys}.toList()
