@@ -240,17 +240,13 @@ void main() {
     // column; the bug left it at roughly 11 px at 200%.
     expect(atTwo.height, greaterThan(atOne.height * 1.8));
 
-    // The row still lays out the Category's name and both money columns, with
+    // The row still lays out the Category's name and its Available, with
     // nothing overlapping.
     final name = tester.getRect(find.text('Groceries'));
-    final assigned = tester.getRect(find.text('60.00'));
-    expect(name.overlaps(assigned), isFalse);
     expect(name.overlaps(atTwo), isFalse);
-    expect(assigned.overlaps(atTwo), isFalse);
     expect(atTwo.right, lessThanOrEqualTo(390));
 
-    // Both headings still label their column.
-    expect(find.text('ASSIGNED'), findsOneWidget);
+    // The group still labels the column.
     expect(find.text('AVAILABLE'), findsOneWidget);
   });
 
@@ -337,20 +333,81 @@ void main() {
     expect(seed.state.category(seed.dining)?.archived, isTrue);
   });
 
-  testWidgets('column labels sit below the actions and above the Categories', (
+  testWidgets('a row shows spent, Available and its goal, not Assigned', (
     tester,
   ) async {
     final seed = _Seed();
+    seed.engine.execute(
+      SetTarget(
+        categoryId: seed.groceries,
+        target: KeepAtLeastTarget(amount: const Money(4000)),
+      ),
+    );
+    seed.assign(seed.groceries, 6000);
+    seed.spend(seed.groceries, 1000);
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    final assignAll = tester.getRect(find.byKey(const ValueKey('assign-all')));
-    final categoryRow = tester.getRect(find.text('Groceries'));
-    for (final label in ['ASSIGNED', 'AVAILABLE']) {
-      final heading = tester.getRect(find.text(label));
-      expect(heading.top, greaterThanOrEqualTo(assignAll.bottom));
-      expect(heading.bottom, lessThanOrEqualTo(categoryRow.top));
-    }
+    expect(find.text('Spent \$10.00 of \$60.00'), findsOneWidget);
+    expect(find.text('Goal met'), findsOneWidget);
+    expect(find.text('50.00'), findsOneWidget); // Groceries Available
+    expect(find.text('60.00'), findsNothing); // its Assigned
+    expect(find.text('ASSIGNED'), findsNothing);
+    expect(find.text('Nothing spent yet'), findsOneWidget); // Dining out
+    expect(find.byKey(const ValueKey('month-summary')), findsOneWidget);
+  });
+
+  testWidgets('the Categories start right under Ready to Assign', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    tester.view.physicalSize = const Size(412, 952);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
+
+    // On a 412 px phone the month shares the header's row.
+    expect(
+      tester.getCenter(find.text(formatMonth(seed.month))).dy,
+      closeTo(tester.getCenter(find.text('Home')).dy, 2),
+    );
+    final bar = tester.getRect(find.text('READY TO ASSIGN'));
+    final first = tester.getRect(find.text('Groceries'));
+    expect(first.top - bar.bottom, lessThan(110));
+  });
+
+  testWidgets('Return extra asks first, then returns only the ticked '
+      'Categories', (tester) async {
+    final seed = _Seed();
+    seed.engine.execute(
+      SetTarget(
+        categoryId: seed.groceries,
+        target: KeepAtLeastTarget(amount: const Money(4000)),
+      ),
+    );
+    seed.assign(seed.groceries, 6000); // $20.00 above its goal
+    seed.assign(seed.dining, 3000); // no goal: all $30.00
+    await tester.pumpWidget(seed.app());
+
+    await _tap(tester, find.byKey(const ValueKey('return-extra')));
+    expect(find.text('Return extra to Ready to Assign?'), findsOneWidget);
+    expect(find.text('\$20.00'), findsOneWidget);
+    expect(find.text('\$30.00'), findsOneWidget);
+    expect(find.text('Return \$50.00'), findsOneWidget);
+
+    // Cancel changes nothing.
+    await _tap(tester, find.text('Cancel'));
+    expect(seed.state.assigned(seed.dining, seed.month), const Money(3000));
+
+    await _tap(tester, find.byKey(const ValueKey('return-extra')));
+    await _tap(tester, find.byKey(ValueKey('return-${seed.dining}')));
+    await _tap(tester, find.text('Return \$20.00'));
+
+    final state = seed.state;
+    expect(state.available(seed.groceries, seed.month), const Money(4000));
+    expect(state.assigned(seed.dining, seed.month), const Money(3000));
+    expect(state.readyToAssign(seed.month), const Money(43000));
   });
 
   testWidgets('Assign all fills Targets, and Reduce overfunding returns the '

@@ -140,6 +140,65 @@ void main() {
     });
   });
 
+  group('ReturnExtra', () {
+    String noGoal(_Seed seed, String name, int cents) {
+      final group = seed.state.categoryGroups
+          .firstWhere((g) => g.name == 'Everyday')
+          .id;
+      final id =
+          _accepted(
+                seed.engine.execute(CreateCategory(groupId: group, name: name)),
+              ).single.payload['categoryId']
+              as String;
+      seed.ids[name] = id;
+      if (cents != 0) seed.assign(name, cents);
+      return id;
+    }
+
+    test('lists the extra above a goal and all of a no-goal Available', () {
+      final seed = _Seed({'Rent': const Money(10000)});
+      seed.assign('Rent', 15000);
+      noGoal(seed, 'Gifts', 3000);
+
+      final extra = {
+        for (final (category, amount) in returnableExtra(seed.state, _nov))
+          category.name: amount,
+      };
+
+      expect(extra, {'Rent': const Money(5000), 'Gifts': const Money(3000)});
+    });
+
+    test('returns only the Categories named', () {
+      final seed = _Seed({'Rent': const Money(10000)});
+      seed.assign('Rent', 15000);
+      final gifts = noGoal(seed, 'Gifts', 3000);
+
+      _accepted(
+        seed.engine.execute(ReturnExtra(month: _nov, categoryIds: {gifts})),
+      );
+
+      expect(seed.available('Gifts'), Money.zero);
+      expect(seed.assigned('Rent'), const Money(15000));
+      expect(seed.state.readyToAssign(_nov), const Money(10000));
+    });
+
+    test('leaves out a Category at or below zero and a short goal', () {
+      final seed = _Seed({'Rent': const Money(10000)});
+      seed.assign('Rent', 6000);
+      noGoal(seed, 'Gifts', 0);
+
+      expect(returnableExtra(seed.state, _nov), isEmpty);
+      expect(
+        _rejected(
+          seed.engine.execute(
+            ReturnExtra(month: _nov, categoryIds: {seed.id('Rent')}),
+          ),
+        ),
+        Rejection.noChange,
+      );
+    });
+  });
+
   group('ReduceOverfunding', () {
     test('returns only what is above the Target', () {
       final seed = _Seed({'Rent': const Money(10000)});

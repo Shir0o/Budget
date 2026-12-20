@@ -563,6 +563,18 @@ final class ReduceOverfunding extends Command {
   final CalendarMonth month;
 }
 
+/// Returns the extra in each Category named in [categoryIds] to Ready to
+/// Assign: what it holds above its Target, or all of its Available when it
+/// has no Target. `returnableExtra` lists what that is for [month]; a named
+/// Category with nothing extra, a Card Payment Category or one with a
+/// Target but no fixed amount to hold is left alone.
+final class ReturnExtra extends Command {
+  const ReturnExtra({required this.month, required this.categoryIds});
+
+  final CalendarMonth month;
+  final Set<String> categoryIds;
+}
+
 // Scheduled Transactions (ticket 10).
 
 /// Adds a future or repeating transaction. It counts in nothing until
