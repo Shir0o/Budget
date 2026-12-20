@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.29.0](https://github.com/Shir0o/Budget/compare/v1.28.1...v1.29.0) (2026-12-20)
+
+
+### Features
+
+* check that Ready to Assign adds up to the cash ([#135](https://github.com/Shir0o/Budget/issues/135)) ([b01759a](https://github.com/Shir0o/Budget/commit/b01759a0f67d1f0b7614081fcbe264b355619bfb))
+
 ## [1.28.1](https://github.com/Shir0o/Budget/compare/v1.28.0...v1.28.1) (2026-12-19)
 
 
