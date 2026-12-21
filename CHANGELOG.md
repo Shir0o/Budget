@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.1](https://github.com/Shir0o/Budget/compare/v1.31.0...v1.31.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **ui:** stack ready-to-assign bar on narrow or scaled viewports ([#141](https://github.com/Shir0o/Budget/issues/141)) ([e17aaed](https://github.com/Shir0o/Budget/commit/e17aaeddea7a23f685ba26ba67a6d86dd7a29283))
+
 ## [1.31.0](https://github.com/Shir0o/Budget/compare/v1.30.0...v1.31.0) (2026-12-21)
 
 
