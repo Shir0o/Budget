@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.0](https://github.com/Shir0o/Budget/compare/v1.30.0...v1.31.0) (2026-12-21)
+
+
+### Features
+
+* **app:** month as the title and Goal / Spent / Available columns on the phone's Budget month ([#139](https://github.com/Shir0o/Budget/issues/139)) ([5740111](https://github.com/Shir0o/Budget/commit/57401116333f69123bf99c74896c94cb18d3d31f))
+
 ## [1.30.0](https://github.com/Shir0o/Budget/compare/v1.29.0...v1.30.0) (2026-12-20)
 
 
