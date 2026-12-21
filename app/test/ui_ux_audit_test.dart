@@ -290,6 +290,24 @@ void _expectMonthTitleFits(WidgetTester tester, String view) {
   );
 }
 
+/// Fails if 'READY TO ASSIGN' on the Budget header is cut short. The rendered
+/// text box must be at least as wide as the type it holds.
+void _expectReadyToAssignFits(WidgetTester tester, String view) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find
+        .descendant(
+          of: find.byType(BudgetScreen),
+          matching: find.text('READY TO ASSIGN'),
+        )
+        .first,
+  );
+  expect(
+    paragraph.getMaxIntrinsicWidth(double.infinity),
+    lessThanOrEqualTo(paragraph.size.width + 0.5),
+    reason: 'READY TO ASSIGN on $view is clipped or faded',
+  );
+}
+
 /// Opens the month picker by tapping the month title, checks it, then taps
 /// the open month, which closes the sheet on the same month.
 Future<void> _openMonthPicker(WidgetTester tester, String view) async {
@@ -402,6 +420,7 @@ Future<void> _capturePrimaryViews(
   expect(find.byType(BudgetScreen), findsOneWidget);
   expect(find.text('READY TO ASSIGN'), findsOneWidget);
   _expectMonthTitleFits(tester, view);
+  _expectReadyToAssignFits(tester, view);
   await _capture(tester, home);
 
   // The month picker, opened from the title and closed on the same month.

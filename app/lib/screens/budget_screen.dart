@@ -397,79 +397,93 @@ class _ReadyToAssignBar extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: palette.problemOnDark,
     );
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: palette.hero,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
-        children: [
-          Row(
-            spacing: 12,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            MediaQuery.textScalerOf(context).scale(1) > _largeText ||
+            constraints.maxWidth < 300;
+        final label = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 2,
+          children: [
+            Text(
+              'READY TO ASSIGN',
+              style: TextStyle(
+                fontSize: 11,
+                letterSpacing: 0.88,
+                color: palette.heroLabel,
+              ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                amount.formatDollars(),
+                maxLines: 1,
+                style: amountStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: amount.isNegative
+                      ? palette.problemOnDark
+                      : palette.onHero,
+                ),
+              ),
+            ),
+            if (amount.isNegative) Text('Over-assigned', style: warning),
+          ],
+        );
+        final assign = FilledButton(
+          onPressed: onAssign,
+          style: FilledButton.styleFrom(
+            backgroundColor: palette.heroAccent,
+            foregroundColor: palette.onHeroAccent,
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+          ),
+          child: const Text('Assign'),
+        );
+        return Container(
+          padding: stacked
+              ? const EdgeInsets.fromLTRB(16, 12, 16, 12)
+              : const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          decoration: BoxDecoration(
+            color: palette.hero,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 6,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 2,
+              if (stacked)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 10,
+                  children: [label, assign],
+                )
+              else
+                Row(
+                  spacing: 12,
                   children: [
-                    Text(
-                      'READY TO ASSIGN',
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.fade,
-                      style: TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 0.88,
-                        color: palette.heroLabel,
-                      ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        amount.formatDollars(),
-                        maxLines: 1,
-                        style: amountStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                          color: amount.isNegative
-                              ? palette.problemOnDark
-                              : palette.onHero,
-                        ),
-                      ),
-                    ),
-                    if (amount.isNegative)
-                      Text('Over-assigned', style: warning),
+                    Expanded(child: label),
+                    assign,
                   ],
                 ),
-              ),
-              FilledButton(
-                onPressed: onAssign,
-                style: FilledButton.styleFrom(
-                  backgroundColor: palette.heroAccent,
-                  foregroundColor: palette.onHeroAccent,
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+              if (unaccounted != Money.zero)
+                Text(
+                  unaccounted.isNegative
+                      ? 'Off by ${(-unaccounted).formatDollars()}: Ready to '
+                            'Assign and your Categories hold more than your '
+                            'cash'
+                      : 'Off by ${unaccounted.formatDollars()}: Ready to '
+                            'Assign and your Categories hold less than your '
+                            'cash',
+                  key: const ValueKey('rta-unaccounted'),
+                  style: warning,
                 ),
-                child: const Text('Assign'),
-              ),
             ],
           ),
-          if (unaccounted != Money.zero)
-            Text(
-              unaccounted.isNegative
-                  ? 'Off by ${(-unaccounted).formatDollars()}: Ready to '
-                        'Assign and your Categories hold more than your cash'
-                  : 'Off by ${unaccounted.formatDollars()}: Ready to Assign '
-                        'and your Categories hold less than your cash',
-              key: const ValueKey('rta-unaccounted'),
-              style: warning,
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
