@@ -2,6 +2,7 @@ import 'package:budget/app.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 BudgetEngine _engine(EventLog log) =>
@@ -88,6 +89,34 @@ Future<void> _tap(WidgetTester tester, Finder finder) async {
   await tester.pumpAndSettle();
 }
 
+/// The month title's text, like "December  2026 ".
+String _title(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey('month-title')))
+    .textSpan!
+    .toPlainText();
+
+/// Opens the month picker from the title and picks [month].
+Future<void> _goToMonth(
+  WidgetTester tester,
+  CalendarMonth month,
+  CalendarMonth from,
+) async {
+  await _tap(tester, find.byKey(const ValueKey('month-title')));
+  for (var year = from.year; year < month.year; year++) {
+    await _tap(tester, find.byTooltip('Next year'));
+  }
+  for (var year = from.year; year > month.year; year--) {
+    await _tap(tester, find.byTooltip('Previous year'));
+  }
+  await _tap(
+    tester,
+    find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text(formatMonth(month).substring(0, 3)),
+    ),
+  );
+}
+
 Future<void> _assign(WidgetTester tester, String amount) async {
   await _tap(tester, find.text('Assign'));
   await tester.enterText(find.byKey(const ValueKey('assign-amount')), amount);
@@ -140,8 +169,8 @@ void main() {
     await tester.pumpWidget(seed.app());
 
     expect(find.text('\$500.00'), findsOneWidget);
-    await _tap(tester, find.byTooltip('Next month'));
-    expect(find.text(formatMonth(seed.month.next)), findsOneWidget);
+    await _goToMonth(tester, seed.month.next, seed.month);
+    expect(_title(tester), contains(monthName(seed.month.next)));
     await _tap(tester, find.text('Groceries'));
     await _assign(tester, '120');
     await _tap(tester, find.byTooltip('Back to budget'));
@@ -153,7 +182,7 @@ void main() {
     );
 
     // This month's Groceries still has nothing assigned.
-    await _tap(tester, find.byTooltip('Previous month'));
+    await _goToMonth(tester, seed.month, seed.month.next);
     expect(find.text('\$380.00'), findsOneWidget);
     expect(find.text('120.00'), findsNothing);
   });
@@ -245,67 +274,61 @@ void main() {
     final name = tester.getRect(find.text('Groceries'));
     expect(name.overlaps(atTwo), isFalse);
     expect(atTwo.right, lessThanOrEqualTo(390));
-
-    // The group still labels the column.
-    expect(find.text('AVAILABLE'), findsOneWidget);
   });
 
-  testWidgets('the month label is not clipped at 200% text', (tester) async {
+  testWidgets('the month title is not clipped at 200% text', (tester) async {
     final seed = _Seed();
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-    tester.platformDispatcher.textScaleFactorTestValue = 1;
+    for (final scale in [1.0, 2.0]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find
+            .descendant(
+              of: find.byKey(const ValueKey('month-title')),
+              matching: find.byType(RichText),
+            )
+            .first,
+      );
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(
+        paragraph.size.width,
+        greaterThanOrEqualTo(
+          paragraph.getMaxIntrinsicWidth(double.infinity) - 0.01,
+        ),
+      );
+      // Search and Settings keep finger-sized targets beside it.
+      for (final tooltip in ['Search transactions', 'Settings']) {
+        expect(tester.getSize(find.byTooltip(tooltip)), const Size(44, 44));
+        expect(
+          tester.getBottomRight(find.byTooltip(tooltip)).dx,
+          lessThanOrEqualTo(390),
+        );
+      }
+    }
+  });
+
+  testWidgets('a sideways swipe moves to the next and last month', (
+    tester,
+  ) async {
+    final seed = _Seed();
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    // The month keeps a finger-sized chevron on both sides at 1x.
-    for (final tooltip in ['Previous month', 'Next month']) {
-      expect(tester.getSize(find.byTooltip(tooltip)), const Size(44, 44));
-    }
-
-    final month = formatMonth(seed.month);
-    final label = find.text(month);
-    final style = tester.widget<Text>(label).style!;
-    expect(style.fontSize, 15);
-
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    await tester.fling(find.text('Groceries'), const Offset(-300, 0), 1000);
     await tester.pumpAndSettle();
+    expect(_title(tester), contains(monthName(seed.month.next)));
 
-    // Nothing overflowed the header at 200%.
-    expect(tester.takeException(), isNull);
-
-    final painter = TextPainter(
-      text: TextSpan(text: month, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: const TextScaler.linear(2),
-      maxLines: 1,
-    )..layout();
-    addTearDown(painter.dispose);
-
-    // The rendered box is at least as wide as the type it holds, so neither
-    // end of the month is clipped.
-    expect(tester.getSize(label).width, greaterThanOrEqualTo(painter.width));
-    expect(painter.didExceedMaxLines, isFalse);
-
-    // The month is the phone's only indicator, so the header hands it a line
-    // of its own instead of squeezing it beside the budget name. It starts on
-    // the header's left edge, under the name, rather than floating at the
-    // right edge on its own.
-    expect(
-      tester.getTopLeft(label).dy,
-      greaterThanOrEqualTo(tester.getBottomLeft(find.text('Home')).dy),
-    );
-    expect(
-      tester.getTopLeft(find.byTooltip('Previous month')).dx,
-      closeTo(tester.getTopLeft(find.text('Home')).dx, 3),
-    );
-    expect(
-      tester.getBottomRight(find.byTooltip('Next month')).dx,
-      lessThanOrEqualTo(390),
-    );
+    await tester.fling(find.text('Groceries'), const Offset(300, 0), 1000);
+    await tester.pumpAndSettle();
+    expect(_title(tester), contains(monthName(seed.month)));
   });
 
   testWidgets('archiving is blocked until the Available is 0.00', (
@@ -333,7 +356,7 @@ void main() {
     expect(seed.state.category(seed.dining)?.archived, isTrue);
   });
 
-  testWidgets('a row shows spent, Available and its goal, not Assigned', (
+  testWidgets('a row shows its goal, spent and Available, not Assigned', (
     tester,
   ) async {
     final seed = _Seed();
@@ -348,12 +371,15 @@ void main() {
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    expect(find.text('Spent \$10.00 of \$60.00'), findsOneWidget);
-    expect(find.text('Goal met'), findsOneWidget);
-    expect(find.text('50.00'), findsOneWidget); // Groceries Available
-    expect(find.text('60.00'), findsNothing); // its Assigned
+    for (final heading in ['GOAL', 'SPENT', 'AVAILABLE']) {
+      expect(find.text(heading), findsOneWidget);
+    }
     expect(find.text('ASSIGNED'), findsNothing);
-    expect(find.text('Nothing spent yet'), findsOneWidget); // Dining out
+    expect(find.text('✓ met'), findsOneWidget); // Groceries
+    expect(find.text('10.00'), findsOneWidget); // its spending
+    expect(find.text('50.00'), findsOneWidget); // its Available
+    expect(find.text('60.00'), findsNothing); // its Assigned
+    expect(find.text('—'), findsOneWidget); // Dining out has no goal
     expect(find.byKey(const ValueKey('month-summary')), findsOneWidget);
   });
 
@@ -361,20 +387,21 @@ void main() {
     tester,
   ) async {
     final seed = _Seed();
-    tester.view.physicalSize = const Size(412, 952);
+    tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    // On a 412 px phone the month shares the header's row.
+    // The month is the header's only line: the title sits level with
+    // Search and Settings.
     expect(
-      tester.getCenter(find.text(formatMonth(seed.month))).dy,
-      closeTo(tester.getCenter(find.text('Home')).dy, 2),
+      tester.getCenter(find.byKey(const ValueKey('month-title'))).dy,
+      closeTo(tester.getCenter(find.byTooltip('Settings')).dy, 4),
     );
-    final bar = tester.getRect(find.text('READY TO ASSIGN'));
+    final bar = tester.getRect(find.text('Assign'));
     final first = tester.getRect(find.text('Groceries'));
-    expect(first.top - bar.bottom, lessThan(110));
+    expect(first.top - bar.bottom, lessThan(160));
   });
 
   testWidgets('Return extra asks first, then returns only the ticked '

@@ -37,6 +37,8 @@ Future<void> _openSettings(WidgetTester tester) async {
 
 Future<void> _openExport(WidgetTester tester) async {
   await _openSettings(tester);
+  await tester.ensureVisible(find.text('Export & backup'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Export & backup'));
   await tester.pumpAndSettle();
 }

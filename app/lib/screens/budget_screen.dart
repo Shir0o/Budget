@@ -9,7 +9,6 @@ import 'add_account_screen.dart';
 import 'add_category_screen.dart';
 import 'assign_screen.dart';
 import 'budget_desktop.dart';
-import 'budget_switcher.dart';
 import 'category_screen.dart';
 import 'new_transaction_screen.dart';
 import 'search_screen.dart';
@@ -116,6 +115,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
     setState(() {});
   }
 
+  /// Opens the month picker from the title and shows the month chosen.
+  Future<void> _pickMonth(CalendarMonth month) async {
+    final picked = await showModalBottomSheet<CalendarMonth>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _MonthPicker(month: month),
+    );
+    if (picked != null && mounted) setState(() => _month = picked);
+  }
+
   void _say(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -175,42 +184,26 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 10,
                 children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final name = Semantics(
-                        button: true,
-                        label: 'Switch budget',
-                        child: InkWell(
-                          onTap: () => showBudgetSwitcher(context),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 48),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    state.budget?.name ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                const Icon(Icons.keyboard_arrow_down, size: 16),
-                              ],
-                            ),
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _MonthTitle(
+                          month: month,
+                          onTap: () => _pickMonth(month),
                         ),
-                      );
-                      final switcher = MonthSwitcher(
-                        month: month,
-                        onChanged: (changed) =>
-                            setState(() => _month = changed),
-                      );
-                      final settings = IconButton(
+                      ),
+                      IconButton(
+                        onPressed: _openSearch,
+                        tooltip: 'Search transactions',
+                        icon: const Icon(Icons.search),
+                        color: context.palette.ink,
+                        iconSize: 22,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
+                        ),
+                      ),
+                      IconButton(
                         onPressed: () => _open(
                           SettingsScreen(
                             engine: widget.engine,
@@ -225,54 +218,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           width: 44,
                           height: 44,
                         ),
-                      );
-                      final search = IconButton(
-                        onPressed: _openSearch,
-                        tooltip: 'Search transactions',
-                        icon: const Icon(Icons.search),
-                        color: context.palette.ink,
-                        iconSize: 22,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 44,
-                          height: 44,
-                        ),
-                      );
-                      // A narrow phone, a crowded row, or large text gives
-                      // the month its own line so nothing is clipped.
-                      final compact =
-                          _isCompact(
-                            constraints.maxWidth,
-                            MediaQuery.textScalerOf(context).scale(1),
-                          ) ||
-                          constraints.maxWidth < _headerSingleRowWidth;
-                      if (!compact) {
-                        return Row(
-                          children: [
-                            Expanded(child: name),
-                            switcher,
-                            search,
-                            settings,
-                          ],
-                        );
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 6,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(child: name),
-                              search,
-                              settings,
-                            ],
-                          ),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: switcher,
-                          ),
-                        ],
-                      );
-                    },
+                      ),
+                    ],
                   ),
                   _ReadyToAssignBar(
                     amount: state.readyToAssign(thisMonth()),
@@ -284,89 +231,103 @@ class _BudgetScreenState extends State<BudgetScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-                children: [
-                  for (final (group, categories) in groups) ...[
-                    _GroupCard(
-                      name: group.name,
-                      children: [
-                        for (final category in categories)
-                          _CategoryRow(
-                            state: state,
-                            category: category,
-                            month: month,
-                            onTap: () => _open(
-                              CategoryScreen(
-                                engine: engine,
-                                categoryId: category.id,
-                                month: month,
+              // A sideways swipe on the month moves to the next or last one.
+              child: GestureDetector(
+                onHorizontalDragEnd: (details) {
+                  final velocity = details.primaryVelocity ?? 0;
+                  if (velocity.abs() < _swipeVelocity) return;
+                  setState(
+                    () => _month = velocity < 0 ? month.next : month.previous,
+                  );
+                },
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  children: [
+                    if (groups.isNotEmpty) const _ColumnHeadings(),
+                    for (final (group, categories) in groups) ...[
+                      _GroupCard(
+                        name: group.name,
+                        children: [
+                          for (final category in categories)
+                            _CategoryRow(
+                              state: state,
+                              category: category,
+                              month: month,
+                              onTap: () => _open(
+                                CategoryScreen(
+                                  engine: engine,
+                                  categoryId: category.id,
+                                  month: month,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  if (groups.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(8, 8, 8, 16),
-                      child: Hint(
-                        'No Categories yet. Add one to start giving your '
-                        'money a job.',
+                        ],
                       ),
-                    ),
-                  // Off the top of the month, so the Categories start higher.
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
-                    child: Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        TextButton.icon(
-                          key: const ValueKey('assign-all'),
-                          onPressed: _assignAll,
-                          icon: const Icon(Icons.playlist_add_check, size: 16),
-                          label: const Text('Assign all'),
-                        ),
-                        TextButton.icon(
-                          key: const ValueKey('return-extra'),
-                          onPressed: _returnExtra,
-                          icon: const Icon(Icons.undo, size: 16),
-                          label: const Text('Return extra'),
-                        ),
-                        TextButton.icon(
-                          key: const ValueKey('reduce-overfunding'),
-                          onPressed: _reduceOverfunding,
-                          icon: const Icon(Icons.unfold_less, size: 16),
-                          label: const Text('Reduce overfunding'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: () =>
-                            _openFlow(NewTransactionScreen(engine: engine)),
-                        child: const Text('New transaction'),
-                      ),
-                      OutlinedButton(
-                        onPressed: () =>
-                            _openFlow(AddCategoryScreen(engine: engine)),
-                        child: const Text('Add category'),
-                      ),
-                      OutlinedButton(
-                        onPressed: () =>
-                            _openFlow(AddAccountScreen(engine: engine)),
-                        child: const Text('Add account'),
-                      ),
+                      const SizedBox(height: 10),
                     ],
-                  ),
-                ],
+                    if (groups.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(8, 8, 8, 16),
+                        child: Hint(
+                          'No Categories yet. Add one to start giving your '
+                          'money a job.',
+                        ),
+                      ),
+                    // Off the top of the month, so the Categories start higher.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
+                      child: Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          TextButton.icon(
+                            key: const ValueKey('assign-all'),
+                            onPressed: _assignAll,
+                            icon: const Icon(
+                              Icons.playlist_add_check,
+                              size: 16,
+                            ),
+                            label: const Text('Assign all'),
+                          ),
+                          TextButton.icon(
+                            key: const ValueKey('return-extra'),
+                            onPressed: _returnExtra,
+                            icon: const Icon(Icons.undo, size: 16),
+                            label: const Text('Return extra'),
+                          ),
+                          TextButton.icon(
+                            key: const ValueKey('reduce-overfunding'),
+                            onPressed: _reduceOverfunding,
+                            icon: const Icon(Icons.unfold_less, size: 16),
+                            label: const Text('Reduce overfunding'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () =>
+                              _openFlow(NewTransactionScreen(engine: engine)),
+                          child: const Text('New transaction'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () =>
+                              _openFlow(AddCategoryScreen(engine: engine)),
+                          child: const Text('Add category'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () =>
+                              _openFlow(AddAccountScreen(engine: engine)),
+                          child: const Text('Add account'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -376,24 +337,19 @@ class _BudgetScreenState extends State<BudgetScreen> {
   }
 }
 
-/// A narrow phone, or large text: the month takes its own line, so nothing is
-/// clipped.
-bool _isCompact(double width, double textScale) =>
-    width < 340 || textScale > _largeText;
-
-/// The width the header needs for one row: the month switcher's two 44 px
-/// targets around a 96 px month, Search and Settings at 44 px each, and room
-/// for a short budget name beside its chevron.
-///
-/// A 412 px phone (a Pixel Pro) leaves 372 px inside the header's padding,
-/// which keeps a name like "Home" whole, so the month shares its row and the
-/// Categories start higher. A 390 px phone, at 350 px, would cut it to "Ho...",
-/// so below this width the month takes its own line.
-const _headerSingleRowWidth = 372.0;
-
-/// Above this scale a Category row puts its Available on its own line under
-/// the name, so the figure grows with the text instead of being shrunk to fit.
+/// Above this scale a Category row puts its figures on their own line under
+/// the name, so they grow with the text instead of being shrunk to fit.
 const _largeText = 1.3;
+
+/// How fast a sideways swipe must be, in logical px per second, to change the
+/// month, so a slow drag while scrolling doesn't.
+const _swipeVelocity = 300.0;
+
+/// The money columns at 1x: Goal, Spent and Available.
+const _goalWidth = 64.0;
+const _spentWidth = 72.0;
+const _availableWidth = 84.0;
+const _columnGap = 6.0;
 
 /// What was spent from [categoryId] in [month]: its outflows less refunds,
 /// never below zero. Card Payment Categories have none; their Activity is
@@ -419,9 +375,9 @@ TargetOutlook? _outlook(
   );
 }
 
-/// The phone's Ready to Assign: one slim ink bar with the amount beside the
-/// Assign button, so the month's Categories start near the top. The desktop
-/// keeps the full [ReadyToAssignCard].
+/// The phone's Ready to Assign: one slim ink bar with the amount under its
+/// label and the Assign button beside them, so the month's Categories start
+/// near the top. The desktop keeps the full [ReadyToAssignCard].
 class _ReadyToAssignBar extends StatelessWidget {
   const _ReadyToAssignBar({
     required this.amount,
@@ -441,49 +397,8 @@ class _ReadyToAssignBar extends StatelessWidget {
       fontWeight: FontWeight.w500,
       color: palette.problemOnDark,
     );
-    final label = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 2,
-      children: [
-        Text(
-          'READY TO ASSIGN',
-          style: TextStyle(
-            fontSize: 11,
-            letterSpacing: 0.88,
-            color: palette.heroLabel,
-          ),
-        ),
-        if (amount.isNegative) Text('Over-assigned', style: warning),
-      ],
-    );
-    final figure = FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerRight,
-      child: Text(
-        amount.formatDollars(),
-        maxLines: 1,
-        style: amountStyle(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: amount.isNegative ? palette.problemOnDark : palette.onHero,
-        ),
-      ),
-    );
-    final button = FilledButton(
-      onPressed: onAssign,
-      style: FilledButton.styleFrom(
-        backgroundColor: palette.heroAccent,
-        foregroundColor: palette.onHeroAccent,
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-      ),
-      child: const Text('Assign'),
-    );
-    // Large text leaves too little width for the figure beside the label and
-    // the button, so the bar stacks.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > _largeText;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
       decoration: BoxDecoration(
         color: palette.hero,
         borderRadius: BorderRadius.circular(14),
@@ -492,39 +407,256 @@ class _ReadyToAssignBar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
-          if (stacked) ...[
-            label,
-            Row(
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: Align(alignment: Alignment.centerLeft, child: figure),
+          Row(
+            spacing: 12,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(
+                      'READY TO ASSIGN',
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.fade,
+                      style: TextStyle(
+                        fontSize: 11,
+                        letterSpacing: 0.88,
+                        color: palette.heroLabel,
+                      ),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        amount.formatDollars(),
+                        maxLines: 1,
+                        style: amountStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          color: amount.isNegative
+                              ? palette.problemOnDark
+                              : palette.onHero,
+                        ),
+                      ),
+                    ),
+                    if (amount.isNegative)
+                      Text('Over-assigned', style: warning),
+                  ],
                 ),
-                button,
-              ],
-            ),
-          ] else
-            Row(
-              spacing: 10,
-              children: [
-                Expanded(child: label),
-                Flexible(child: figure),
-                button,
-              ],
-            ),
-          if (unaccounted != Money.zero)
-            Padding(
-              padding: const EdgeInsets.only(right: 10, bottom: 4),
-              child: Text(
-                unaccounted.isNegative
-                    ? 'Off by ${(-unaccounted).formatDollars()}: Ready to '
-                          'Assign and your Categories hold more than your cash'
-                    : 'Off by ${unaccounted.formatDollars()}: Ready to Assign '
-                          'and your Categories hold less than your cash',
-                key: const ValueKey('rta-unaccounted'),
-                style: warning,
               ),
+              FilledButton(
+                onPressed: onAssign,
+                style: FilledButton.styleFrom(
+                  backgroundColor: palette.heroAccent,
+                  foregroundColor: palette.onHeroAccent,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                ),
+                child: const Text('Assign'),
+              ),
+            ],
+          ),
+          if (unaccounted != Money.zero)
+            Text(
+              unaccounted.isNegative
+                  ? 'Off by ${(-unaccounted).formatDollars()}: Ready to '
+                        'Assign and your Categories hold more than your cash'
+                  : 'Off by ${unaccounted.formatDollars()}: Ready to Assign '
+                        'and your Categories hold less than your cash',
+              key: const ValueKey('rta-unaccounted'),
+              style: warning,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The month as the page's title: "December" with the year beside it. A tap
+/// opens the month picker.
+class _MonthTitle extends StatelessWidget {
+  const _MonthTitle({required this.month, required this.onTap});
+
+  final CalendarMonth month;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Pick a month, ${formatMonth(month)}',
+    excludeSemantics: true,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: FittedBox(
+          // A long month at large text shrinks rather than being cut.
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text.rich(
+            key: const ValueKey('month-title'),
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: monthName(month),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                TextSpan(
+                  text: '  ${month.year} ',
+                  style: TextStyle(fontSize: 16, color: context.palette.muted),
+                ),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 18,
+                    color: context.palette.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A sheet with the year and its twelve months. Pops the month tapped.
+class _MonthPicker extends StatefulWidget {
+  const _MonthPicker({required this.month});
+
+  final CalendarMonth month;
+
+  @override
+  State<_MonthPicker> createState() => _MonthPickerState();
+}
+
+class _MonthPickerState extends State<_MonthPicker> {
+  late var _year = widget.month.year;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  onPressed: () => setState(() => _year--),
+                  tooltip: 'Previous year',
+                  icon: Icon(Icons.chevron_left, color: palette.muted),
+                ),
+                SizedBox(
+                  width: 72,
+                  child: Text(
+                    '$_year',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => setState(() => _year++),
+                  tooltip: 'Next year',
+                  icon: Icon(Icons.chevron_right, color: palette.muted),
+                ),
+              ],
+            ),
+            GridView(
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 48,
+              ),
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              children: [
+                for (var m = 1; m <= 12; m++)
+                  _monthButton(context, CalendarMonth(_year, m)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _monthButton(BuildContext context, CalendarMonth month) {
+    final palette = context.palette;
+    final selected = month == widget.month;
+    final label = formatMonth(month).substring(0, 3);
+    return Semantics(
+      selected: selected,
+      child: selected
+          ? FilledButton(
+              onPressed: () => Navigator.of(context).pop(month),
+              child: Text(label),
+            )
+          : OutlinedButton(
+              onPressed: () => Navigator.of(context).pop(month),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: month == thisMonth()
+                    ? palette.accent
+                    : palette.ink,
+              ),
+              child: Text(label),
+            ),
+    );
+  }
+}
+
+/// The money columns' headings, once above the groups.
+class _ColumnHeadings extends StatelessWidget {
+  const _ColumnHeadings();
+
+  @override
+  Widget build(BuildContext context) {
+    // At large text the figures sit under each name, so the headings would
+    // label nothing.
+    if (MediaQuery.textScalerOf(context).scale(1) > _largeText) {
+      return const SizedBox.shrink();
+    }
+    final style = TextStyle(
+      fontSize: 11,
+      letterSpacing: 0.88,
+      color: context.palette.muted,
+    );
+    Widget heading(String text, double width, TextAlign align) => SizedBox(
+      width: width,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: align == TextAlign.center
+            ? Alignment.center
+            : Alignment.centerRight,
+        child: Text(text, style: style),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(13, 2, 13, 6),
+      child: Row(
+        spacing: _columnGap,
+        children: [
+          Expanded(child: Text('CATEGORY', style: style)),
+          heading('GOAL', _goalWidth, TextAlign.center),
+          heading('SPENT', _spentWidth, TextAlign.right),
+          heading('AVAILABLE', _availableWidth, TextAlign.right),
         ],
       ),
     );
@@ -615,29 +747,13 @@ class _GroupCard extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: context.palette.muted,
-                    ),
-                  ),
-                ),
-                // The one money column the rows show, named once per group.
-                Text(
-                  'AVAILABLE',
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 0.88,
-                    color: context.palette.muted,
-                  ),
-                ),
-              ],
+            child: Text(
+              name,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.palette.muted,
+              ),
             ),
           ),
           ...children,
@@ -647,10 +763,11 @@ class _GroupCard extends StatelessWidget {
   );
 }
 
-/// A Category's month: its name and Available, a bar of what's been spent
-/// from what it had, and one line saying what was spent and how its Target
-/// stands. Assigned isn't shown here; the Category screen breaks Available
-/// down into Carry, Assigned and Activity.
+/// A Category's month as a ledger row: its name, then whether its goal is
+/// met, what was spent and its Available. Assigned isn't shown here; the
+/// Category screen breaks Available down into Carry, Assigned and Activity.
+/// Lines under the row say what needs saying: overspending, money assigned
+/// to cover it, and a goal that is short or only on track.
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.state,
@@ -671,10 +788,7 @@ class _CategoryRow extends StatelessWidget {
     final outlook = _outlook(state, category, month);
     final isCardPayment = category.cardAccountId != null;
     final spent = _spent(state, category, month);
-    // What the Category had to spend this month: what's gone plus what's
-    // left.
-    final had = spent + (amount.isPositive ? amount : Money.zero);
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final large = MediaQuery.textScalerOf(context).scale(1) > _largeText;
     final caption = TextStyle(fontSize: 12, color: palette.muted);
     final name = Text(
       category.name,
@@ -682,33 +796,23 @@ class _CategoryRow extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: 15),
     );
-    final available = AvailablePill(amount);
-    final status = <Widget>[
-      if (!isCardPayment)
-        Text(
-          spent.isPositive && had.isPositive
-              ? 'Spent ${spent.formatDollars()} of ${had.formatDollars()}'
-              : spent.isPositive
-              ? 'Spent ${spent.formatDollars()}'
-              : 'Nothing spent yet',
-          key: ValueKey('spent-${category.id}'),
-          style: caption,
-        ),
-      if (outlook != null)
-        Text(
-          outlook.label,
-          key: ValueKey('target-${category.id}'),
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            color: switch (outlook.state) {
-              TargetGoalState.met => palette.positiveText,
-              TargetGoalState.monthShort => palette.problemText,
-              _ => palette.muted,
-            },
-          ),
-        ),
-    ];
+    final goal = switch (outlook?.state) {
+      TargetGoalState.met => ('✓ met', palette.positiveText),
+      TargetGoalState.monthShort => (
+        '${state.underfunded(category.id, month).format()} short',
+        palette.problemText,
+      ),
+      TargetGoalState.onTrack => ('on track', palette.muted),
+      _ => ('—', palette.muted),
+    };
+    final spentText = isCardPayment ? '—' : spent.format();
+    Widget fitted(Widget child, double width, Alignment alignment) => SizedBox(
+      width: width,
+      child: Align(
+        alignment: alignment,
+        child: FittedBox(fit: BoxFit.scaleDown, child: child),
+      ),
+    );
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -722,33 +826,70 @@ class _CategoryRow extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 5,
           children: [
-            if (textScale > _largeText) ...[
-              // Large text: Available gets its own line under the name, so
-              // both can grow. The name never runs into the figure.
+            if (large) ...[
+              // Large text: the figures get their own line under the name,
+              // so both can grow. The goal moves into the lines below.
               name,
-              Align(alignment: Alignment.centerRight, child: available),
-            ] else
               Row(
                 spacing: 8,
                 children: [
-                  Expanded(child: name),
-                  available,
+                  Expanded(
+                    child: Text(
+                      isCardPayment ? '' : 'Spent ${spent.formatDollars()}',
+                      key: ValueKey('spent-${category.id}'),
+                      style: caption,
+                    ),
+                  ),
+                  AvailablePill(amount),
                 ],
               ),
-            if (!isCardPayment && had.isPositive)
-              _SpentBar(
-                fraction: spent.cents / had.cents,
-                over: amount.isNegative,
-              ),
-            if (status.isNotEmpty)
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
+            ] else
+              Row(
+                spacing: _columnGap,
                 children: [
-                  for (final (index, part) in status.indexed) ...[
-                    if (index > 0) Text(' · ', style: caption),
-                    part,
-                  ],
+                  Expanded(child: name),
+                  fitted(
+                    Text(
+                      goal.$1,
+                      key: ValueKey('goal-${category.id}'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: goal.$2,
+                      ),
+                    ),
+                    _goalWidth,
+                    Alignment.center,
+                  ),
+                  fitted(
+                    Text(
+                      spentText,
+                      key: ValueKey('spent-${category.id}'),
+                      style: amountStyle(fontSize: 13, color: palette.inkSoft),
+                    ),
+                    _spentWidth,
+                    Alignment.centerRight,
+                  ),
+                  fitted(
+                    AvailablePill(amount),
+                    _availableWidth,
+                    Alignment.centerRight,
+                  ),
                 ],
+              ),
+            if (outlook != null &&
+                (large || outlook.state != TargetGoalState.met))
+              Text(
+                outlook.label,
+                key: ValueKey('target-${category.id}'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: switch (outlook.state) {
+                    TargetGoalState.met => palette.positiveText,
+                    TargetGoalState.monthShort => palette.problemText,
+                    _ => palette.muted,
+                  },
+                ),
               ),
             if (state.covered(category.id, month) case final covered
                 when covered.isPositive)
@@ -778,40 +919,6 @@ class _CategoryRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A thin bar of what's been spent from what a Category had this month. It
-/// turns problem orange when the Category is overspent.
-class _SpentBar extends StatelessWidget {
-  const _SpentBar({required this.fraction, required this.over});
-
-  final double fraction;
-  final bool over;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: SizedBox(
-        height: 4,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: context.palette.zeroPill),
-            FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: over ? 1 : fraction.clamp(0, 1).toDouble(),
-              child: ColoredBox(
-                color: over
-                    ? context.palette.problemFill
-                    : context.palette.accent,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 /// The list "Return extra" asks about: each Category and what would go back

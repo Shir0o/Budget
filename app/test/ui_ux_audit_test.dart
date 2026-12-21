@@ -265,45 +265,42 @@ void _expectNavLabelsSeparated(WidgetTester tester, String view) {
   }
 }
 
-/// Fails if the budget name is ellipsized on the Budget header. The rendered
-/// text box must be at least as wide as the type it holds; a box cut short of
-/// that is the header giving the name less room than its label needs.
-void _expectBudgetNameFits(WidgetTester tester, String view) {
-  final name = find.descendant(
-    of: find.byType(BudgetScreen),
-    matching: find.text('Home'),
-  );
+/// Fails if the month title on the Budget header is cut short. The rendered
+/// text box must be at least as wide as the type it holds.
+void _expectMonthTitleFits(WidgetTester tester, String view) {
   final paragraph = tester.renderObject<RenderParagraph>(
-    find.descendant(of: name, matching: find.byType(RichText)),
+    find
+        .descendant(
+          of: find.byKey(const ValueKey('month-title')),
+          matching: find.byType(RichText),
+        )
+        .first,
   );
   expect(
     paragraph.didExceedMaxLines,
     isFalse,
-    reason: 'The budget name on $view needs more than one line',
+    reason: 'The month title on $view needs more than one line',
   );
   expect(
     paragraph.size.width,
     greaterThanOrEqualTo(
       paragraph.getMaxIntrinsicWidth(double.infinity) - 0.01,
     ),
-    reason: 'The budget name on $view is ellipsized',
+    reason: 'The month title on $view is cut short',
   );
 }
 
-/// Opens the budget switcher sheet by tapping the budget's name, checks it,
-/// then taps the open budget's row, which closes the sheet without switching
-/// or creating anything.
-Future<void> _openBudgetSwitcher(WidgetTester tester, String view) async {
-  await tester.tap(find.text('Home'));
+/// Opens the month picker by tapping the month title, checks it, then taps
+/// the open month, which closes the sheet on the same month.
+Future<void> _openMonthPicker(WidgetTester tester, String view) async {
+  await tester.tap(find.byKey(const ValueKey('month-title')));
   await tester.pumpAndSettle();
-  expect(find.text('Budgets'), findsOneWidget);
-  expect(find.text('New budget'), findsOneWidget);
-  _expectNoOverflow(tester, '$view: budget switcher');
-  await _expectGuidelines(tester, '$view: budget switcher');
-  // Header and sheet both say Home; the sheet's row is the last one.
-  await tester.tap(find.text('Home').last);
+  expect(find.byTooltip('Next year'), findsOneWidget);
+  _expectNoOverflow(tester, '$view: month picker');
+  await _expectGuidelines(tester, '$view: month picker');
+  await tester.tap(find.byType(FilledButton).last);
   await tester.pumpAndSettle();
-  expect(find.text('Budgets'), findsNothing);
+  expect(find.byTooltip('Next year'), findsNothing);
 }
 
 /// Opens Settings from the Budget header, checks it, then taps Back to return
@@ -391,8 +388,8 @@ Future<void> _capture(WidgetTester tester, String name) async {
 /// every dialog opened on the way is checked for layout errors and both
 /// guidelines before the next one is opened.
 ///
-/// The three dialogs the flow reaches are tapped through as well: the budget
-/// switcher, Review's Category picker and a Category's Archive explanation.
+/// The three dialogs the flow reaches are tapped through as well: the month
+/// picker, Review's Category picker and a Category's Archive explanation.
 Future<void> _capturePrimaryViews(
   WidgetTester tester,
   String prefix, {
@@ -404,12 +401,12 @@ Future<void> _capturePrimaryViews(
   _expectNavLabelsSeparated(tester, view);
   expect(find.byType(BudgetScreen), findsOneWidget);
   expect(find.text('READY TO ASSIGN'), findsOneWidget);
-  _expectBudgetNameFits(tester, view);
+  _expectMonthTitleFits(tester, view);
   await _capture(tester, home);
 
-  // The budget switcher, opened from the header and closed on its own row.
-  await _openBudgetSwitcher(tester, view);
-  _expectNoOverflow(tester, '$view after the budget switcher');
+  // The month picker, opened from the title and closed on the same month.
+  await _openMonthPicker(tester, view);
+  _expectNoOverflow(tester, '$view after the month picker');
 
   // Settings, opened from the header and closed with its Back arrow.
   await _openSettings(tester, view, capture: '${prefix}_settings');

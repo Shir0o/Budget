@@ -143,7 +143,6 @@ void main() {
 
     // The joined budget opens, with its own money already in it.
     expect(find.text('READY TO ASSIGN'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
     expect(find.text(r'$4,210.55'), findsOneWidget);
 
     final payload = PairingPayload.parse(code);
