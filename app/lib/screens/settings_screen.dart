@@ -12,6 +12,7 @@ import '../widgets.dart';
 import 'app_lock_screen.dart';
 import 'business_report_screen.dart';
 import 'assets_screen.dart';
+import 'budget_switcher.dart';
 import 'business_tags_screen.dart';
 import 'categories_screen.dart';
 import 'connect_bank_screen.dart';
@@ -128,6 +129,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SettingsRow(
           label: 'Name',
           value: widget.engine.state.budget?.name ?? '',
+        ),
+        // The Budget month's header is the month alone, so other budgets
+        // are reached from here.
+        SettingsRow(
+          label: 'Switch budget',
+          onTap: () => showBudgetSwitcher(context),
         ),
         SettingsRow(
           label: 'Category priority',

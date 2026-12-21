@@ -128,7 +128,7 @@ void main() {
     await _tap(tester, find.text('Bank sync'));
     expect(find.text('No changes yet.'), findsOneWidget);
     await _tap(tester, find.text('Budget'));
-    expect(find.text('Home'), findsOneWidget); // the Budget screen
+    expect(find.text('READY TO ASSIGN'), findsOneWidget); // the Budget screen
   });
 
   testWidgets('the Import chip shows import entries only', (tester) async {

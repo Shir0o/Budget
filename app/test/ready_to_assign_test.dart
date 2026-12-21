@@ -35,7 +35,6 @@ void main() {
 
     // The Starting Balance went to Ready to Assign.
     expect(find.text('READY TO ASSIGN'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
     expect(find.text('\$4,210.55'), findsOneWidget);
 
     await tester.ensureVisible(find.text('New transaction'));

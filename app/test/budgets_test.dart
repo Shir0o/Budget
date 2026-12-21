@@ -9,6 +9,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 final _month = CalendarMonth.of(today());
 
+/// Opens the budget switcher from Settings, where the Budget month reaches it.
+Future<void> _openSwitcher(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Settings'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Switch budget'));
+  await tester.pumpAndSettle();
+}
+
 Future<BudgetLibrary> _load(InMemoryBudgetStorage storage, DevicePrefs prefs) =>
     BudgetLibrary.load(
       storage: storage,
@@ -149,8 +157,7 @@ void main() {
       await tester.pumpWidget(BudgetApp(library: library, services: services));
       expect(find.text('\$412.00'), findsOneWidget);
 
-      await tester.tap(find.text('Personal'));
-      await tester.pumpAndSettle();
+      await _openSwitcher(tester);
 
       expect(find.text('Budgets'), findsOneWidget);
       expect(find.text('Open now'), findsOneWidget);
@@ -173,8 +180,7 @@ void main() {
       final (library, _) = await twoBudgets(tester, services);
       await tester.pumpWidget(BudgetApp(library: library, services: services));
 
-      await tester.tap(find.text('Personal'));
-      await tester.pumpAndSettle();
+      await _openSwitcher(tester);
       await tester.tap(find.text('New budget'));
       await tester.pumpAndSettle();
 
@@ -192,7 +198,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Vacation'), findsOneWidget);
+      expect(library.current.state.budget?.name, 'Vacation');
       expect(find.text('\$250.00'), findsOneWidget);
       expect(library.entries.map((e) => e.name), [
         'Personal',
