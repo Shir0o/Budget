@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.2](https://github.com/Shir0o/Budget/compare/v1.31.1...v1.31.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **privacy:** redact MCP outcomes, guard names, auth, FLAG_SECURE ([#144](https://github.com/Shir0o/Budget/issues/144)) ([61cf95d](https://github.com/Shir0o/Budget/commit/61cf95d314af0f62d2a08350f9e3a425b5075bdc))
+
 ## [1.31.1](https://github.com/Shir0o/Budget/compare/v1.31.0...v1.31.1) (2026-12-21)
 
 
