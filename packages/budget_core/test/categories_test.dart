@@ -141,6 +141,35 @@ void main() {
         Rejection.unknownCategoryGroup,
       );
     });
+
+    test('refuse a card or account number in their names', () {
+      final budget = _Budget();
+      final bills = budget.group('Bills');
+      final engine = budget.engine;
+
+      expect(
+        _rejected(
+          engine.execute(
+            const CreateCategoryGroup(name: 'Card 4111 1111 1111 1111'),
+          ),
+        ),
+        Rejection.accountNumberNotAllowed,
+      );
+      expect(
+        _rejected(
+          engine.execute(CreateCategory(groupId: bills, name: 'Acct 12345678')),
+        ),
+        Rejection.accountNumberNotAllowed,
+      );
+      expect(
+        _rejected(
+          engine.execute(
+            CreateCategory(groupId: bills, name: 'Routing 123456780'),
+          ),
+        ),
+        Rejection.accountNumberNotAllowed,
+      );
+    });
   });
 
   group('Available', () {

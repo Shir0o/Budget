@@ -27,10 +27,10 @@ final class _Seed {
       ),
       'accountId',
     );
-    _id(
+    final savings = _id(
       person,
       AddAccount(
-        name: 'Savings 000123456789',
+        name: 'Savings',
         type: AccountType.savings,
         startingBalance: const Money(100000),
         asOf: CivilDate(2026, 11, 1),
@@ -172,6 +172,18 @@ final class _Seed {
             },
           ],
         },
+      ),
+      // The engine now refuses a full number in a new name too; a raw Event
+      // stands in for an account named before that check existed.
+      Event(
+        id: newId(),
+        budgetId: budgetId,
+        deviceId: 'test-device',
+        hlc: clock.tick(),
+        actor: Actor.userAndroid,
+        groupId: newId(),
+        type: EventType.accountRenamed,
+        payload: {'accountId': savings, 'name': 'Savings 000123456789'},
       ),
     ]);
   }
@@ -646,6 +658,27 @@ void main() {
         byId.content['transaction'],
         containsPair('payee', 'Wire [card ••1111]'),
       );
+    });
+
+    test('the summaries redact applied request summaries too', () async {
+      final seed = _Seed();
+      final views = buildMcpViews(
+        budgetId: seed.budgetId,
+        events: seed.log.readAll(),
+        platform: 'test',
+        requests: [
+          {
+            'requestId': 'req-1',
+            'tool': 'update_transaction',
+            'client': 'Claude',
+            'status': 'applied',
+            'summary': 'Set line memo of Wire 4111 1111 1111 1111 −12.34',
+          },
+        ],
+      );
+      final request = (views.index['requests'] as List).single as Map;
+      expect(request['summary'], 'Set line memo of Wire [card ••1111] −12.34');
+      expect(request['requestId'], 'req-1');
     });
   });
 

@@ -65,6 +65,17 @@ void main() {
         Rejection.budgetAlreadyExists,
       );
     });
+
+    test('rejects a card number in the name', () {
+      final engine = _engine();
+      expect(
+        _rejected(
+          engine.execute(const CreateBudget(name: 'Card 4111 1111 1111 1111')),
+        ),
+        Rejection.accountNumberNotAllowed,
+      );
+      expect(engine.state.budget, isNull);
+    });
   });
 
   group('AddAccount', () {
@@ -130,6 +141,28 @@ void main() {
         ),
         Rejection.nameRequired,
       );
+      expect(engine.state.accounts, isEmpty);
+    });
+
+    test('rejects a card or routing number in the account name', () {
+      final engine = _engine();
+      engine.execute(const CreateBudget(name: 'Home'));
+      for (final name in ['Card 4111 1111 1111 1111', 'Routing 123456780']) {
+        expect(
+          _rejected(
+            engine.execute(
+              AddAccount(
+                name: name,
+                type: AccountType.checking,
+                startingBalance: Money.zero,
+                asOf: _nov1,
+              ),
+            ),
+          ),
+          Rejection.accountNumberNotAllowed,
+          reason: name,
+        );
+      }
       expect(engine.state.accounts, isEmpty);
     });
   });

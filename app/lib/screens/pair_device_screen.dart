@@ -16,10 +16,15 @@ class PairDeviceScreen extends StatefulWidget {
     super.key,
     required this.engine,
     required this.services,
+    this.requiresConfirmation = true,
   });
 
   final BudgetEngine engine;
   final AppServices services;
+
+  /// False only right after sync is turned on or the key is rotated, when
+  /// the person has just acted and no check is needed.
+  final bool requiresConfirmation;
 
   @override
   State<PairDeviceScreen> createState() => _PairDeviceScreenState();
@@ -27,11 +32,46 @@ class PairDeviceScreen extends StatefulWidget {
 
 class _PairDeviceScreenState extends State<PairDeviceScreen> {
   PairingPayload? _payload;
+  String? _problem;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (widget.requiresConfirmation) {
+      _confirm();
+    } else {
+      _load();
+    }
+  }
+
+  /// The code is shown only after the fingerprint or screen lock says it is
+  /// you, so a phone left unlocked doesn't hand out the budget's key.
+  Future<void> _confirm() async {
+    final services = widget.services;
+    setState(() {
+      _problem = null;
+    });
+    final supported = await services.authenticator.isSupported();
+    final ok =
+        supported &&
+        await services.keepUnlocked(
+          () => services.authenticator.authenticate(
+            reason: 'Show the pairing code',
+            biometricOnly: true,
+          ),
+        );
+    if (!mounted) return;
+    if (ok) {
+      await _load();
+    } else if (mounted) {
+      setState(
+        () => _problem = supported
+            ? 'The pairing code is only shown after your fingerprint '
+                  'confirms it is you.'
+            : 'Set up a fingerprint or screen lock in your phone’s settings '
+                  'first.',
+      );
+    }
   }
 
   Future<void> _load() async {
@@ -54,9 +94,8 @@ class _PairDeviceScreenState extends State<PairDeviceScreen> {
           children: [
             const BackHeader(title: 'Pair a device'),
             Expanded(
-              child: payload == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
+              child: payload != null
+                  ? ListView(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                       children: [
                         CardBox(
@@ -98,6 +137,20 @@ class _PairDeviceScreenState extends State<PairDeviceScreen> {
                           'anyone, photograph it or send it: anyone who has it '
                           'can read the budget. The recovery phrase is the '
                           'other way to bring a device in.',
+                        ),
+                      ],
+                    )
+                  : _problem == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      children: [
+                        InfoNote(_problem ?? ''),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          key: const ValueKey('show-pairing-code'),
+                          onPressed: _confirm,
+                          child: const Text('Try again'),
                         ),
                       ],
                     ),

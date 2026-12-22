@@ -110,6 +110,32 @@ void main() {
     expect(payload.code, isNot(contains(payload.key.toHex())));
   });
 
+  testWidgets('the pairing code is shown again only after the fingerprint', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final services = _services();
+    final auth = services.authenticator as FakeAuthenticator;
+    await tester.pumpWidget(BudgetApp(engine: seed.engine, services: services));
+    await _turnOnSync(tester);
+
+    auth.succeeds = false;
+    await _tap(tester, find.byKey(const ValueKey('pair-device')));
+    expect(find.byType(PairingQr), findsNothing);
+    expect(
+      find.textContaining('only shown after your fingerprint'),
+      findsOneWidget,
+    );
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    auth.succeeds = true;
+    await _tap(tester, find.byKey(const ValueKey('pair-device')));
+    expect(find.byType(PairingQr), findsOneWidget);
+    // Only the fingerprint counts, never the phone's screen lock.
+    expect(auth.calls, [true, true]);
+  });
+
   testWidgets('a new device joins the budget from that code', (tester) async {
     final seed = _Seed();
     final first = _services();
