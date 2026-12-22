@@ -288,12 +288,14 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
         return const Rejected(Rejection.budgetAlreadyExists);
       }
       if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
+      if (_checkText([name]) case final rejected?) return rejected;
       return Accepted([
         stamp.event(EventType.budgetCreated, {'name': name.trim()}),
       ]);
 
     case AddAccount(:final name, :final type, :final startingBalance):
       if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
+      if (_checkText([name]) case final rejected?) return rejected;
       final accountId = newId();
       return Accepted([
         stamp.event(EventType.accountCreated, {
@@ -393,6 +395,7 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
 
     case CreateCategoryGroup(:final name):
       if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
+      if (_checkText([name]) case final rejected?) return rejected;
       return Accepted([
         stamp.event(EventType.categoryGroupCreated, {
           'categoryGroupId': newId(),
@@ -405,6 +408,7 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
         return const Rejected(Rejection.unknownCategoryGroup);
       }
       if (name.trim().isEmpty) return const Rejected(Rejection.nameRequired);
+      if (_checkText([name]) case final rejected?) return rejected;
       return Accepted([
         stamp.event(EventType.categoryCreated, {
           'categoryId': newId(),

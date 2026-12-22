@@ -208,7 +208,7 @@ Map<String, Object?>? _appliedBefore(
     'queuedAt': request['queuedAt'],
     'status': 'applied',
     'groupId': groupId,
-    'summary': ?summary,
+    if (summary != null) 'summary': redactText(summary),
     'appliedAt': DateTime.fromMillisecondsSinceEpoch(
       event.hlc.wallMs,
       isUtc: true,

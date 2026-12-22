@@ -256,7 +256,9 @@ McpViewSet buildMcpViews({
     // The write tools this app applies, so a cloud server built before one
     // of them can still offer it (ADR 0004, amended).
     'writeTools': [for (final spec in BudgetTools.writeSpecs) spec.toJson()],
-    'requests': requests.take(mcpViewRequestCap).toList(),
+    'requests': [
+      for (final request in requests.take(mcpViewRequestCap)) redact(request),
+    ],
   };
   return McpViewSet(index, files);
 }

@@ -352,6 +352,91 @@ void main() {
       );
     });
 
+    test(
+      'a retried request redacts a legacy card number in its summary',
+      () async {
+        // A legacy Event may carry a full number from before the write checks.
+        final clock = HlcClock(
+          'phone',
+          nowMs: () => now.millisecondsSinceEpoch,
+          last: phone.engine.events.last.hlc,
+        );
+        final legacy = newId();
+        phone.log.append([
+          Event(
+            id: newId(),
+            budgetId: phone.budgetId,
+            deviceId: 'phone',
+            hlc: clock.tick(),
+            actor: Actor.userAndroid,
+            groupId: newId(),
+            type: EventType.transactionCreated,
+            payload: {
+              'transactionId': legacy,
+              'accountId': phone.engine.state.accounts.single.id,
+              'date': '2026-11-11',
+              'payee': 'Wire 4111 1111 1111 1111',
+              'memo': '',
+              'cleared': 'uncleared',
+              'amountCents': -1234,
+              'lines': [
+                {
+                  'lineId': newId(),
+                  'amountCents': -1234,
+                  'category': null,
+                  'memo': '',
+                  'reviewed': false,
+                },
+              ],
+            },
+          ),
+        ]);
+        phone.engine.reloadFromLog();
+
+        final queued = await cloud().call('update_transaction', {
+          'budgetId': phone.budgetId,
+          'transactionId': legacy,
+          'memo': 'Weekly shop',
+        }, client: 'Claude');
+        expect(queued.isError, isFalse, reason: queued.text);
+
+        final stopped =
+            await McpExchange(
+              drive: drive,
+              key: key,
+              codec: const GzipMcpCodec(),
+            ).run(
+              engine: phone.engine,
+              platform: 'android',
+              pushApplied: () async =>
+                  throw const DriveException('The connection dropped.'),
+              now: now,
+            );
+        expect(stopped.error, isNotNull);
+        expect(phone.engine.state.transaction(legacy)!.memo, 'Weekly shop');
+
+        final again = await phone.exchange(drive, key);
+        expect(again.applied, 1);
+        expect(again.refused, 0);
+        final done =
+            (body(
+                          await cloud().call('list_requests', {
+                            'budgetId': phone.budgetId,
+                          }),
+                        )['done']
+                        as List)
+                    .single
+                as Map;
+        final summary = done['summary'] as String;
+        expect(summary, contains('Wire [card ••1111]'));
+        expect(summary, isNot(contains('4111 1111 1111 1111')));
+        expect(
+          summary.replaceAll(' ', ''),
+          isNot(contains('4111111111111111')),
+        );
+      },
+    );
+
     test('a rename asked for in a chat is applied by the app', () async {
       final account = phone.engine.state.accounts.single;
       final group = phone.engine.state.categoryGroups.single;
