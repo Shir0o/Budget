@@ -356,7 +356,7 @@ void main() {
     expect(seed.state.category(seed.dining)?.archived, isTrue);
   });
 
-  testWidgets('a row shows its goal, spent and Available, not Assigned', (
+  testWidgets('a row shows spent, Available and its goal, not Assigned', (
     tester,
   ) async {
     final seed = _Seed();
@@ -371,16 +371,47 @@ void main() {
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    for (final heading in ['GOAL', 'SPENT', 'AVAILABLE']) {
-      expect(find.text(heading), findsOneWidget);
-    }
-    expect(find.text('ASSIGNED'), findsNothing);
-    expect(find.text('✓ met'), findsOneWidget); // Groceries
-    expect(find.text('10.00'), findsOneWidget); // its spending
-    expect(find.text('50.00'), findsOneWidget); // its Available
+    expect(find.text('Spent \$10.00 of \$60.00'), findsOneWidget);
+    expect(find.text('Goal met'), findsOneWidget);
+    expect(find.text('50.00'), findsOneWidget); // Groceries Available
     expect(find.text('60.00'), findsNothing); // its Assigned
-    expect(find.text('—'), findsOneWidget); // Dining out has no goal
+    expect(find.text('ASSIGNED'), findsNothing);
+    expect(find.text('Nothing spent yet'), findsOneWidget); // Dining out
     expect(find.byKey(const ValueKey('month-summary')), findsOneWidget);
+    // Nothing is short, so there is no short line.
+    expect(find.byKey(const ValueKey('short-line')), findsNothing);
+  });
+
+  testWidgets('the short line counts short Categories and shows only them', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final due = CivilDate(seed.month.year, seed.month.month, 1);
+    seed.engine.execute(
+      SetTarget(
+        categoryId: seed.dining,
+        target: RepeatingTarget(
+          amount: const Money(10000),
+          every: 1,
+          interval: TargetInterval.months,
+          nextDue: due,
+        ),
+      ),
+    );
+    seed.assign(seed.dining, 6000); // $40.00 short
+    await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 Category short · \$40.00 to fund'), findsOneWidget);
+    expect(find.text('Groceries'), findsOneWidget);
+
+    await _tap(tester, find.byKey(const ValueKey('short-line')));
+    expect(find.text('Groceries'), findsNothing);
+    expect(find.text('Dining out'), findsOneWidget);
+    expect(find.text('Show all'), findsOneWidget);
+
+    await _tap(tester, find.byKey(const ValueKey('short-line')));
+    expect(find.text('Groceries'), findsOneWidget);
   });
 
   testWidgets('the Categories start right under Ready to Assign', (

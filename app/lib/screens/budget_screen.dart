@@ -33,6 +33,10 @@ class BudgetScreen extends StatefulWidget {
 class _BudgetScreenState extends State<BudgetScreen> {
   var _month = thisMonth();
 
+  /// Whether the list shows only the Categories short of their goal, after
+  /// a tap on the short line.
+  var _onlyShort = false;
+
   @override
   void initState() {
     super.initState();
@@ -160,13 +164,26 @@ class _BudgetScreenState extends State<BudgetScreen> {
       );
     }
     final month = _month;
+    // What each Category still needs for its goal this month, the same
+    // Underfunded the Assign screen and Assign all fill from.
+    final short = {
+      for (final category in state.categories)
+        if (!category.archived)
+          if (state.underfunded(category.id, month) case final gap
+              when gap.isPositive)
+            category.id: gap,
+    };
+    final onlyShort = _onlyShort && short.isNotEmpty;
     final groups = [
       for (final group in state.categoryGroups)
         (
           group,
           [
             for (final category in state.categories)
-              if (category.groupId == group.id && !category.archived) category,
+              if (category.groupId == group.id &&
+                  !category.archived &&
+                  (!onlyShort || short.containsKey(category.id)))
+                category,
           ],
         ),
     ].where((entry) => entry.$2.isNotEmpty).toList();
@@ -227,6 +244,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     unaccounted: state.unaccounted(thisMonth()),
                   ),
                   _MonthSummary(state: state, month: month),
+                  if (short.isNotEmpty)
+                    _ShortLine(
+                      count: short.length,
+                      total: short.values.fold(Money.zero, (a, b) => a + b),
+                      filtering: onlyShort,
+                      onTap: () => setState(() => _onlyShort = !onlyShort),
+                    ),
                 ],
               ),
             ),
@@ -243,7 +267,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                   children: [
-                    if (groups.isNotEmpty) const _ColumnHeadings(),
                     for (final (group, categories) in groups) ...[
                       _GroupCard(
                         name: group.name,
@@ -344,12 +367,6 @@ const _largeText = 1.3;
 /// How fast a sideways swipe must be, in logical px per second, to change the
 /// month, so a slow drag while scrolling doesn't.
 const _swipeVelocity = 300.0;
-
-/// The money columns at 1x: Goal, Spent and Available.
-const _goalWidth = 64.0;
-const _spentWidth = 72.0;
-const _availableWidth = 84.0;
-const _columnGap = 6.0;
 
 /// What was spent from [categoryId] in [month]: its outflows less refunds,
 /// never below zero. Card Payment Categories have none; their Activity is
@@ -636,47 +653,6 @@ class _MonthPickerState extends State<_MonthPicker> {
   }
 }
 
-/// The money columns' headings, once above the groups.
-class _ColumnHeadings extends StatelessWidget {
-  const _ColumnHeadings();
-
-  @override
-  Widget build(BuildContext context) {
-    // At large text the figures sit under each name, so the headings would
-    // label nothing.
-    if (MediaQuery.textScalerOf(context).scale(1) > _largeText) {
-      return const SizedBox.shrink();
-    }
-    final style = TextStyle(
-      fontSize: 11,
-      letterSpacing: 0.88,
-      color: context.palette.muted,
-    );
-    Widget heading(String text, double width, TextAlign align) => SizedBox(
-      width: width,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: align == TextAlign.center
-            ? Alignment.center
-            : Alignment.centerRight,
-        child: Text(text, style: style),
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(13, 2, 13, 6),
-      child: Row(
-        spacing: _columnGap,
-        children: [
-          Expanded(child: Text('CATEGORY', style: style)),
-          heading('GOAL', _goalWidth, TextAlign.center),
-          heading('SPENT', _spentWidth, TextAlign.right),
-          heading('AVAILABLE', _availableWidth, TextAlign.right),
-        ],
-      ),
-    );
-  }
-}
-
 /// One line under Ready to Assign: what the month's Categories spent, and
 /// how many Targets are met, on track and short.
 class _MonthSummary extends StatelessWidget {
@@ -740,6 +716,77 @@ class _MonthSummary extends StatelessWidget {
   }
 }
 
+/// A line under the month's summary when Categories are short of their goal
+/// this month: how many and what they still need. A tap shows only those
+/// Categories, and another shows them all again. Hidden when none is short.
+class _ShortLine extends StatelessWidget {
+  const _ShortLine({
+    required this.count,
+    required this.total,
+    required this.filtering,
+    required this.onTap,
+  });
+
+  final int count;
+  final Money total;
+  final bool filtering;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final what = count == 1 ? '1 Category short' : '$count Categories short';
+    return Semantics(
+      button: true,
+      child: Material(
+        key: const ValueKey('short-line'),
+        color: palette.problemPill,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                spacing: 8,
+                children: [
+                  Icon(
+                    Icons.error_outline,
+                    size: 18,
+                    color: palette.problemText,
+                  ),
+                  Expanded(
+                    child: Text(
+                      '$what · ${total.formatDollars()} to fund',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: palette.problemText,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    filtering ? 'Show all' : 'Show',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: palette.problemText,
+                      decoration: TextDecoration.underline,
+                      decorationColor: palette.problemText,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _GroupCard extends StatelessWidget {
   const _GroupCard({required this.name, required this.children});
 
@@ -761,13 +808,29 @@ class _GroupCard extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: Text(
-              name,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: context.palette.muted,
-              ),
+            child: Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: context.palette.muted,
+                    ),
+                  ),
+                ),
+                // The one money column the rows show, named once per group.
+                Text(
+                  'AVAILABLE',
+                  style: TextStyle(
+                    fontSize: 11,
+                    letterSpacing: 0.88,
+                    color: context.palette.muted,
+                  ),
+                ),
+              ],
             ),
           ),
           ...children,
@@ -777,11 +840,10 @@ class _GroupCard extends StatelessWidget {
   );
 }
 
-/// A Category's month as a ledger row: its name, then whether its goal is
-/// met, what was spent and its Available. Assigned isn't shown here; the
-/// Category screen breaks Available down into Carry, Assigned and Activity.
-/// Lines under the row say what needs saying: overspending, money assigned
-/// to cover it, and a goal that is short or only on track.
+/// A Category's month: its name and Available, a bar of what's been spent
+/// from what it had, and one line saying what was spent and how its Target
+/// stands. Assigned isn't shown here; the Category screen breaks Available
+/// down into Carry, Assigned and Activity.
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.state,
@@ -802,7 +864,10 @@ class _CategoryRow extends StatelessWidget {
     final outlook = _outlook(state, category, month);
     final isCardPayment = category.cardAccountId != null;
     final spent = _spent(state, category, month);
-    final large = MediaQuery.textScalerOf(context).scale(1) > _largeText;
+    // What the Category had to spend this month: what's gone plus what's
+    // left.
+    final had = spent + (amount.isPositive ? amount : Money.zero);
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
     final caption = TextStyle(fontSize: 12, color: palette.muted);
     final name = Text(
       category.name,
@@ -810,23 +875,33 @@ class _CategoryRow extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: const TextStyle(fontSize: 15),
     );
-    final goal = switch (outlook?.state) {
-      TargetGoalState.met => ('✓ met', palette.positiveText),
-      TargetGoalState.monthShort => (
-        '${state.underfunded(category.id, month).format()} short',
-        palette.problemText,
-      ),
-      TargetGoalState.onTrack => ('on track', palette.muted),
-      _ => ('—', palette.muted),
-    };
-    final spentText = isCardPayment ? '—' : spent.format();
-    Widget fitted(Widget child, double width, Alignment alignment) => SizedBox(
-      width: width,
-      child: Align(
-        alignment: alignment,
-        child: FittedBox(fit: BoxFit.scaleDown, child: child),
-      ),
-    );
+    final available = AvailablePill(amount);
+    final status = <Widget>[
+      if (!isCardPayment)
+        Text(
+          spent.isPositive && had.isPositive
+              ? 'Spent ${spent.formatDollars()} of ${had.formatDollars()}'
+              : spent.isPositive
+              ? 'Spent ${spent.formatDollars()}'
+              : 'Nothing spent yet',
+          key: ValueKey('spent-${category.id}'),
+          style: caption,
+        ),
+      if (outlook != null)
+        Text(
+          outlook.label,
+          key: ValueKey('target-${category.id}'),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: switch (outlook.state) {
+              TargetGoalState.met => palette.positiveText,
+              TargetGoalState.monthShort => palette.problemText,
+              _ => palette.muted,
+            },
+          ),
+        ),
+    ];
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -840,70 +915,33 @@ class _CategoryRow extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           spacing: 5,
           children: [
-            if (large) ...[
-              // Large text: the figures get their own line under the name,
-              // so both can grow. The goal moves into the lines below.
+            if (textScale > _largeText) ...[
+              // Large text: Available gets its own line under the name, so
+              // both can grow. The name never runs into the figure.
               name,
+              Align(alignment: Alignment.centerRight, child: available),
+            ] else
               Row(
                 spacing: 8,
                 children: [
-                  Expanded(
-                    child: Text(
-                      isCardPayment ? '' : 'Spent ${spent.formatDollars()}',
-                      key: ValueKey('spent-${category.id}'),
-                      style: caption,
-                    ),
-                  ),
-                  AvailablePill(amount),
-                ],
-              ),
-            ] else
-              Row(
-                spacing: _columnGap,
-                children: [
                   Expanded(child: name),
-                  fitted(
-                    Text(
-                      goal.$1,
-                      key: ValueKey('goal-${category.id}'),
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: goal.$2,
-                      ),
-                    ),
-                    _goalWidth,
-                    Alignment.center,
-                  ),
-                  fitted(
-                    Text(
-                      spentText,
-                      key: ValueKey('spent-${category.id}'),
-                      style: amountStyle(fontSize: 13, color: palette.inkSoft),
-                    ),
-                    _spentWidth,
-                    Alignment.centerRight,
-                  ),
-                  fitted(
-                    AvailablePill(amount),
-                    _availableWidth,
-                    Alignment.centerRight,
-                  ),
+                  available,
                 ],
               ),
-            if (outlook != null &&
-                (large || outlook.state != TargetGoalState.met))
-              Text(
-                outlook.label,
-                key: ValueKey('target-${category.id}'),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: switch (outlook.state) {
-                    TargetGoalState.met => palette.positiveText,
-                    TargetGoalState.monthShort => palette.problemText,
-                    _ => palette.muted,
-                  },
-                ),
+            if (!isCardPayment && had.isPositive)
+              _SpentBar(
+                fraction: spent.cents / had.cents,
+                over: amount.isNegative,
+              ),
+            if (status.isNotEmpty)
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  for (final (index, part) in status.indexed) ...[
+                    if (index > 0) Text(' · ', style: caption),
+                    part,
+                  ],
+                ],
               ),
             if (state.covered(category.id, month) case final covered
                 when covered.isPositive)
@@ -933,6 +971,40 @@ class _CategoryRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A thin bar of what's been spent from what a Category had this month. It
+/// turns problem orange when the Category is overspent.
+class _SpentBar extends StatelessWidget {
+  const _SpentBar({required this.fraction, required this.over});
+
+  final double fraction;
+  final bool over;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ClipRRect(
+      borderRadius: BorderRadius.circular(2),
+      child: SizedBox(
+        height: 4,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(color: context.palette.zeroPill),
+            FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: over ? 1 : fraction.clamp(0, 1).toDouble(),
+              child: ColoredBox(
+                color: over
+                    ? context.palette.problemFill
+                    : context.palette.accent,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// The list "Return extra" asks about: each Category and what would go back
