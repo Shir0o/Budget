@@ -244,13 +244,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     unaccounted: state.unaccounted(thisMonth()),
                   ),
                   _MonthSummary(state: state, month: month),
-                  if (short.isNotEmpty)
-                    _ShortLine(
-                      count: short.length,
-                      total: short.values.fold(Money.zero, (a, b) => a + b),
-                      filtering: onlyShort,
-                      onTap: () => setState(() => _onlyShort = !onlyShort),
-                    ),
                 ],
               ),
             ),
@@ -267,6 +260,18 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                   children: [
+                    // It scrolls with the list, so a short window still has room for
+                    // the Categories.
+                    if (short.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
+                        child: _ShortLine(
+                          count: short.length,
+                          total: short.values.fold(Money.zero, (a, b) => a + b),
+                          filtering: onlyShort,
+                          onTap: () => setState(() => _onlyShort = !onlyShort),
+                        ),
+                      ),
                     for (final (group, categories) in groups) ...[
                       _GroupCard(
                         name: group.name,
