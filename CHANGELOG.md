@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.0](https://github.com/Shir0o/Budget/compare/v1.31.2...v1.32.0) (2026-12-23)
+
+
+### Features
+
+* **app:** spent-bar rows back on the phone's Budget month, plus a short-goals line ([#147](https://github.com/Shir0o/Budget/issues/147)) ([992bfda](https://github.com/Shir0o/Budget/commit/992bfdaac898234dfe2a93825721bbb5daef07b9))
+
 ## [1.31.2](https://github.com/Shir0o/Budget/compare/v1.31.1...v1.31.2) (2026-12-22)
 
 
