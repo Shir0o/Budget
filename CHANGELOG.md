@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.3](https://github.com/Shir0o/Budget/compare/v1.32.2...v1.32.3) (2026-12-25)
+
+
+### Bug Fixes
+
+* **privacy:** redact legacy cloud consolidation and read Keychain natively (closes [#149](https://github.com/Shir0o/Budget/issues/149)) ([#154](https://github.com/Shir0o/Budget/issues/154)) ([81599db](https://github.com/Shir0o/Budget/commit/81599db234daa5a1d556ac074bc702315d76453d))
+
 ## [1.32.2](https://github.com/Shir0o/Budget/compare/v1.32.1...v1.32.2) (2026-12-25)
 
 
