@@ -705,7 +705,7 @@ class Segmented<T> extends StatelessWidget {
               child: Material(
                 color: value == selected
                     ? context.palette.ink
-                    : context.palette.card,
+                    : Colors.transparent,
                 borderRadius: BorderRadius.circular(9),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(9),

@@ -114,9 +114,8 @@ BudgetEngine _seed() {
 /// Pumps the app at [size], with the platform in [brightness] and text at
 /// [textScale].
 ///
-/// The app currently ships one light theme (`BudgetApp` passes only `theme:`),
-/// so the dark pass renders the same light UI under a dark platform. Its
-/// goldens are still a baseline: they change the moment a dark theme lands.
+/// `BudgetApp` passes both `theme` (light) and `darkTheme`, so the dark pass
+/// renders the night palette under a dark platform.
 Future<SemanticsHandle> _pump(
   WidgetTester tester,
   BudgetEngine engine, {
