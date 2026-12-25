@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.1](https://github.com/Shir0o/Budget/compare/v1.32.0...v1.32.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **privacy:** allow redacting asset memo field in canRedact ([#150](https://github.com/Shir0o/Budget/issues/150)) ([2673809](https://github.com/Shir0o/Budget/commit/26738098759a15de93c179605b1df16609d63f6b))
+
 ## [1.32.0](https://github.com/Shir0o/Budget/compare/v1.31.2...v1.32.0) (2026-12-23)
 
 
