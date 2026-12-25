@@ -300,6 +300,13 @@ void main() {
       );
     });
 
+    test('can redact an asset memo', () {
+      expect(
+        canRedact(RedactTarget(EntityRef.asset('asset-1'), 'memo')),
+        isTrue,
+      );
+    });
+
     test('only a person may redact', () {
       final b = _Budget();
       final id = b.spend('Corner Bistro');
