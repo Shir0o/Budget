@@ -61,8 +61,8 @@ bool canRedact(RedactTarget target) => switch (target.entity.kind) {
   EntityKind.schedule => target.field == 'payee' || target.field == 'memo',
   EntityKind.account ||
   EntityKind.category ||
-  EntityKind.categoryGroup ||
-  EntityKind.asset => target.field == 'name',
+  EntityKind.categoryGroup => target.field == 'name',
+  EntityKind.asset => target.field == 'name' || target.field == 'memo',
   EntityKind.assetUse => target.field == 'note',
   EntityKind.budget || EntityKind.businessTag => false,
 };
