@@ -168,8 +168,13 @@ final class SyncClient {
             .where((file) => isEventFile(file.name))
             .toList();
         if (batch.platform != 'cloud' || files.length < 2) continue;
-        final events = batch.distinct.toList()
-          ..sort((a, b) => a.hlc.compareTo(b.hlc));
+        // The engine holds the rewritten Events for every redaction it
+        // knows (ticket 11), so the snapshot is built from those, never the
+        // raw Events read from the legacy folder.
+        final current = {for (final event in engine.events) event.id: event};
+        final events = [
+          for (final event in batch.distinct) current[event.id] ?? event,
+        ]..sort((a, b) => a.hlc.compareTo(b.hlc));
         if (events.isEmpty) continue;
         final snapshot = Snapshot(
           budgetId: budgetId,

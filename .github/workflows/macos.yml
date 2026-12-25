@@ -45,6 +45,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Test the native Keychain read
+        working-directory: packages/budget_mcp
+        run: dart test test/app_store_test.dart
+
       - name: Turn on in-app updates with a test key
         run: |
           printf 'SPARKLE_PUBLIC_ED_KEY = %s\n' "$TEST_PUBLIC_KEY" \
