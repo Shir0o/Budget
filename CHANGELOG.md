@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.2](https://github.com/Shir0o/Budget/compare/v1.32.1...v1.32.2) (2026-12-25)
+
+
+### Bug Fixes
+
+* **ui:** align Review controls and Segmented track with DESIGN.md ([#152](https://github.com/Shir0o/Budget/issues/152)) ([487c9c1](https://github.com/Shir0o/Budget/commit/487c9c1531e4a2e54a2607c5582623fbb270df65))
+
 ## [1.32.1](https://github.com/Shir0o/Budget/compare/v1.32.0...v1.32.1) (2026-12-25)
 
 
