@@ -399,6 +399,72 @@ void main() {
         isFalse,
       );
     });
+
+    test('consolidating a legacy cloud folder redacts its Events', () async {
+      final bistroId = _byPayee(a, 'Corner Bistro').id;
+      final events = a.engine.events;
+      final half = events.length ~/ 2;
+      final segments = [
+        Segment(
+          budgetId: budgetId,
+          deviceId: 'cloud-mcp',
+          seq: 1,
+          events: events.sublist(0, half),
+        ),
+        Segment(
+          budgetId: budgetId,
+          deviceId: 'cloud-mcp',
+          seq: 2,
+          events: events.sublist(half),
+        ),
+      ];
+      final budgetFolder = drive.folderAt([budgetId])!;
+      await drive.createFolder('cloud-mcp', folderId: budgetFolder);
+      final manifest = DeviceManifest(
+        deviceId: 'cloud-mcp',
+        platform: 'cloud',
+        latestSeq: 2,
+        eventCount: events.length,
+        updatedMs: 900,
+      );
+      for (final (name, body) in [
+        for (final segment in segments) (segment.name, segment.toJson()),
+        (DeviceManifest.fileName, manifest.toJson()),
+      ]) {
+        drive.seed(
+          path: [budgetId, 'cloud-mcp'],
+          name: name,
+          bytes: await SealedFile.seal(
+            name: '$budgetId/cloud-mcp/$name',
+            body: body,
+            key: key,
+          ),
+        );
+      }
+
+      // The Mac redacts the payee, then syncs and folds the legacy folder.
+      a.clock.ms = 3000;
+      final result = a.engine.execute(
+        RedactField(
+          targets: [RedactTarget(EntityRef.transaction(bistroId), 'payee')],
+        ),
+      );
+      expect(result, isA<Accepted>());
+      await sync(a);
+
+      final names = drive.filesAt([budgetId, 'cloud-mcp']);
+      expect(names.where((name) => name.startsWith('seg-')), isEmpty);
+      expect(names.where((name) => name.startsWith('snap-')), hasLength(1));
+      for (final name in names) {
+        final body = await SealedFile.open(
+          name: '$budgetId/cloud-mcp/$name',
+          file: drive.readBytes(path: [budgetId, 'cloud-mcp'], name: name)!,
+          key: key,
+        );
+        final text = jsonEncode(body);
+        expect(text, isNot(contains('Corner Bistro')), reason: name);
+      }
+    });
   });
 
   group('Drive layout', () {

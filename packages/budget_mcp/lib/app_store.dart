@@ -9,6 +9,7 @@ import 'package:budget_core/budget_core.dart'
 import 'package:budget_store/budget_store.dart';
 
 import 'src/budgets.dart';
+import 'src/keychain.dart';
 
 export 'src/file_store.dart' show FileMcpStore;
 
@@ -31,21 +32,20 @@ abstract interface class StoreKeys {
   Future<String?> keyHex(String budgetId);
 }
 
-/// Reads the store keys from the login Keychain, which asks once whether
-/// `budget-mcp` may read each item.
+/// Reads the store keys from the login Keychain through the Security
+/// framework, which asks once whether the signed `budget-mcp` may read each
+/// item.
 final class KeychainStoreKeys implements StoreKeys {
-  const KeychainStoreKeys();
+  const KeychainStoreKeys({this.read = readKeychainPassword});
+
+  /// Reads one Keychain item's value; replaceable in tests.
+  final String? Function(String account) read;
 
   @override
   Future<String?> keyHex(String budgetId) async {
-    final result = await Process.run('security', [
-      'find-generic-password',
-      '-a',
-      'store-key:$budgetId',
-      '-w',
-    ]);
-    if (result.exitCode != 0) return null;
-    final key = (result.stdout as String).trim();
+    final raw = read('store-key:$budgetId');
+    if (raw == null) return null;
+    final key = raw.trim();
     return _hexKey.hasMatch(key) ? key : null;
   }
 }
