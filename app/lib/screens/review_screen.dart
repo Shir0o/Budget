@@ -352,14 +352,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(48),
                 padding: const EdgeInsets.symmetric(horizontal: 14),
-                side: BorderSide(
-                  color: _category == null
-                      ? context.palette.problemText
-                      : context.palette.outline,
-                  width: _category == null ? 1.5 : 1,
-                ),
+                side: BorderSide(color: context.palette.outline),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
               child: Row(
@@ -378,7 +373,13 @@ class _ReviewScreenState extends State<ReviewScreen> {
                       ),
                     ),
                   ),
-                  const Icon(Icons.keyboard_arrow_down, size: 18),
+                  Icon(
+                    Icons.keyboard_arrow_down,
+                    size: 18,
+                    color: _category == null
+                        ? context.palette.muted
+                        : context.palette.ink,
+                  ),
                 ],
               ),
             ),
