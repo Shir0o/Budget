@@ -65,6 +65,35 @@ List<SensitiveNumber> findSensitiveNumbers(String text) {
         i = cardEnd;
         continue;
       }
+      // A grouped, non-card account or routing number: two or more groups of
+      // at least four digits each, totaling 8 or more digits.
+      final remaining = groups.length - i;
+      final groupedDigits = StringBuffer();
+      var allGrouped = remaining >= 2;
+      if (allGrouped) {
+        for (var j = i; j < groups.length; j++) {
+          final group = groups[j][0]!;
+          if (group.length < 4) {
+            allGrouped = false;
+            break;
+          }
+          groupedDigits.write(group);
+        }
+      }
+      final grouped = groupedDigits.toString();
+      if (allGrouped && grouped.length >= 8) {
+        found.add(
+          SensitiveNumber(
+            kind: grouped.length == 9 && _aba(grouped)
+                ? SensitiveNumberKind.routing
+                : SensitiveNumberKind.other,
+            start: run.start + groups[i].start,
+            end: run.start + groups.last.end,
+            digits: grouped,
+          ),
+        );
+        break;
+      }
       final digits = groups[i][0]!;
       if (digits.length >= 8) {
         found.add(
