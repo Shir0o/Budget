@@ -43,9 +43,15 @@ final class FileMcpStore implements McpStore {
   @override
   Future<void> write(List<McpBudget> budgets) async {
     final dir = Directory(directory);
-    final created = !await dir.exists();
     await dir.create(recursive: true);
+    if (!Platform.isWindows) {
+      await Process.run('chmod', ['700', directory]);
+    }
     final temp = File('$directory/mcp.json.tmp');
+    if (!Platform.isWindows) {
+      await temp.create();
+      await Process.run('chmod', ['600', temp.path]);
+    }
     await temp.writeAsString(
       jsonEncode({
         'budgets': [for (final budget in budgets) budget.toJson()],
@@ -55,7 +61,6 @@ final class FileMcpStore implements McpStore {
     await temp.rename(file.path);
     if (!Platform.isWindows) {
       await Process.run('chmod', ['600', file.path]);
-      if (created) await Process.run('chmod', ['700', directory]);
     }
   }
 }

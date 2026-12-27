@@ -55,6 +55,12 @@ void main() {
         (SensitiveNumberKind.other, '12345678'),
       ]);
       expect(_found('1234567'), isEmpty);
+      expect(_found('acct 1234 5678 9012 on file'), [
+        (SensitiveNumberKind.other, '1234 5678 9012'),
+      ]);
+      expect(_found('acct 1234-5678'), [
+        (SensitiveNumberKind.other, '1234-5678'),
+      ]);
     });
 
     test('leaves ordinary text alone', () {
@@ -65,7 +71,6 @@ void main() {
         'Nov 12 2026',
         '2026-11-12',
         'call 555-123-4567',
-        '1234 5678 9012', // grouped, fails Luhn, no group of 8
       ]) {
         expect(containsSensitiveNumber(text), isFalse, reason: text);
       }
