@@ -1,0 +1,41 @@
+# Create a budget, add an account and a transaction, and still have the right
+# balance after the encrypted budget is closed and opened again.
+appId: io.github.shir0o.budget
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Add your first account"
+    timeout: 60000
+- tapOn: "Add your first account"
+- scrollUntilVisible:
+    element: "0.00"
+    direction: DOWN
+- tapOn: "0.00"
+- inputText: "500.00"
+- pressKey: Enter
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: ".*500.00.*"
+    timeout: 20000
+
+- tapOn: "New transaction.*"
+- extendedWaitUntil:
+    visible: "Outflow"
+    timeout: 20000
+- inputText: "12.50"
+- tapOn: "Save"
+- tapOn: "Accounts.*"
+- extendedWaitUntil:
+    visible: ".*487.50.*"
+    timeout: 20000
+
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Accounts.*"
+    timeout: 60000
+- tapOn: "Accounts.*"
+- extendedWaitUntil:
+    visible: ".*487.50.*"
+    timeout: 20000
