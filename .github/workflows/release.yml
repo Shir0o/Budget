@@ -25,6 +25,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  core-check:
+    name: Core check
+    uses: ./.github/workflows/core-check.yml
+
   github-release:
     name: Create the GitHub Release
     runs-on: ubuntu-latest
@@ -67,7 +71,8 @@ jobs:
 
   android:
     name: Build and publish to Play internal testing
-    needs: github-release
+    # Nothing is built or uploaded until the app opens and its core features work.
+    needs: [github-release, core-check]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -440,6 +445,21 @@ jobs:
           xcrun notarytool submit "$RUNNER_TEMP/Budget-notarize.zip" "${notary_auth[@]}" --wait
           xcrun stapler staple "$app_path"
           rm -f "$RUNNER_TEMP/Budget-notarize.zip" "$RUNNER_TEMP/AuthKey.p8"
+
+      # A build that quits on launch must not replace a working one.
+      - name: Check that the app stays open
+        run: |
+          set -euo pipefail
+          "app/build/macos/Build/Products/Release/Budget.app/Contents/MacOS/Budget" > launch.log 2>&1 &
+          pid=$!
+          sleep 20
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::The app quit within 20 seconds of launching."
+            cat launch.log
+            exit 1
+          fi
+          kill "$pid" || true
+          echo "The app stayed up for 20 seconds."
 
       - name: Package macOS artifacts (DMG and ZIP)
         run: |
