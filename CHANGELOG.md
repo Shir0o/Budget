@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.4](https://github.com/Shir0o/Budget/compare/v1.32.3...v1.32.4) (2026-12-27)
+
+
+### Bug Fixes
+
+* **privacy:** redact grouped numbers and harden mcp.json permissions ([#156](https://github.com/Shir0o/Budget/issues/156)) ([06a55c4](https://github.com/Shir0o/Budget/commit/06a55c43f34b6a9204141495ee5264ecf2275e20))
+
 ## [1.32.3](https://github.com/Shir0o/Budget/compare/v1.32.2...v1.32.3) (2026-12-25)
 
 
