@@ -34,6 +34,9 @@ class ReviewScreen extends StatefulWidget {
 class _ReviewScreenState extends State<ReviewScreen> {
   /// The line the fields below belong to, as `transactionId/lineId`.
   String? _key;
+
+  /// The line chosen from Up next or Skip. It stays in the Review queue.
+  String? _selectedKey;
   String? _category;
   BusinessStatus? _business;
   final _recipient = TextEditingController();
@@ -49,12 +52,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
     super.dispose();
   }
 
+  static String _itemKey(ReviewItem item) =>
+      '${item.transaction.id}/${item.line.id}';
+
   /// Starts the fields from [item]'s values, which bank sync or an import
   /// may have filled in. They are not Reviewed until the person taps.
   void _load(ReviewItem item) {
-    final key = '${item.transaction.id}/${item.line.id}';
+    final key = _itemKey(item);
     if (key == _key) return;
     _key = key;
+    _selectedKey = key;
     _category = item.line.category;
     _business = item.transaction.isTransfer ? null : item.line.business;
     _recipient.text = item.line.recipient ?? '';
@@ -64,11 +71,42 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _memoError = null;
   }
 
+  /// Moves to [item] without reviewing the current one. Its fields reset to
+  /// what the budget already holds; the line itself stays in the queue.
+  void _select(ReviewItem item) {
+    final key = _itemKey(item);
+    if (key == _key) return;
+    setState(() {
+      _selectedKey = key;
+      _key = null;
+      _recipientError = null;
+      _memoError = null;
+    });
+  }
+
+  /// Skip moves to the next line in the queue, wrapping when at the end.
+  void _skip(ReviewItem item) {
+    final queue = widget.engine.state.reviewQueue;
+    if (queue.length <= 1) return;
+    final index = queue.indexWhere(
+      (entry) => _itemKey(entry) == _itemKey(item),
+    );
+    if (index < 0) return;
+    _select(queue[(index + 1) % queue.length]);
+  }
+
   void _markReviewed(ReviewItem item) {
     if (containsSensitiveNumber(_memo.text)) {
       setState(() => _memoError = accountNumberMessage);
       return;
     }
+    final queue = widget.engine.state.reviewQueue;
+    final index = queue.indexWhere(
+      (entry) => _itemKey(entry) == _itemKey(item),
+    );
+    final nextKey = queue.length > 1 && index >= 0
+        ? _itemKey(queue[(index + 1) % queue.length])
+        : null;
     final result = widget.engine.execute(
       ReviewLine(
         transactionId: item.transaction.id,
@@ -80,6 +118,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
       ),
     );
     setState(() {
+      if (result is Accepted) {
+        // The reviewed line leaves the queue; select the next one around,
+        // keeping a skipped line reachable when wrapping.
+        _selectedKey = nextKey;
+        _key = null;
+      }
       _memoError = null;
       _recipientError =
           result is Rejected &&
@@ -135,8 +179,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final attention = needsAttention(state);
     final matches = state.proposedMatches;
     final transfers = state.proposedTransfers;
-    final item = queue.firstOrNull;
+    final selected = _selectedKey == null
+        ? -1
+        : queue.indexWhere((entry) => _itemKey(entry) == _selectedKey);
+    final selectedIndex = selected >= 0 ? selected : 0;
+    final item = queue.isEmpty ? null : queue[selectedIndex];
     if (item != null) _load(item);
+    final upNext = queue.length > 1
+        ? [
+            for (var offset = 1; offset < queue.length; offset++)
+              queue[(selectedIndex + offset) % queue.length],
+          ].take(3).toList()
+        : const <ReviewItem>[];
     return Scaffold(
       bottomNavigationBar: MainNav(
         engine: widget.engine,
@@ -162,7 +216,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                     Text.rich(
                       TextSpan(
                         children: [
-                          TextSpan(text: '1', style: amountStyle(fontSize: 14)),
+                          TextSpan(
+                            text: '${selectedIndex + 1}',
+                            style: amountStyle(fontSize: 14),
+                          ),
                           const TextSpan(text: ' of '),
                           TextSpan(
                             text: '${queue.length}',
@@ -221,10 +278,10 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 ),
               )
             else ...[
-              _lineCard(state, item),
-              if (queue.length > 1) ...[
+              _lineCard(state, item, canSkip: queue.length > 1),
+              if (upNext.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                _UpNext(state: state, items: queue.skip(1).take(3).toList()),
+                _UpNext(state: state, items: upNext, onTap: _select),
               ],
             ],
           ],
@@ -233,7 +290,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     );
   }
 
-  Widget _lineCard(BudgetState state, ReviewItem item) {
+  Widget _lineCard(
+    BudgetState state,
+    ReviewItem item, {
+    required bool canSkip,
+  }) {
     final transaction = item.transaction;
     final transfer = transaction.isTransfer;
     final hint = state.payeeHint(
@@ -250,6 +311,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final account = state.account(transaction.accountId)?.name ?? '';
     final payee = transaction.payee.isEmpty ? 'No payee' : transaction.payee;
     return CardBox(
+      key: ValueKey('review-current-${_itemKey(item)}'),
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -400,14 +462,31 @@ class _ReviewScreenState extends State<ReviewScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              TextButton(
-                key: const ValueKey('review-split'),
-                onPressed: () => _openSplit(item),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 48),
-                  foregroundColor: context.palette.accent,
-                ),
-                child: const Text('Split'),
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('review-skip'),
+                      onPressed: canSkip ? () => _skip(item) : null,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                      ),
+                      child: const Text('Skip'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton(
+                      key: const ValueKey('review-split'),
+                      onPressed: () => _openSplit(item),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        foregroundColor: context.palette.accent,
+                      ),
+                      child: const Text('Split'),
+                    ),
+                  ),
+                ],
               ),
               FilledButton(
                 onPressed: need == null ? () => _markReviewed(item) : null,
@@ -611,12 +690,17 @@ class _HintChip extends StatelessWidget {
   );
 }
 
-/// The next few Unreviewed lines.
+/// The next few Unreviewed lines; tapping one makes it the open Review card.
 class _UpNext extends StatelessWidget {
-  const _UpNext({required this.state, required this.items});
+  const _UpNext({
+    required this.state,
+    required this.items,
+    required this.onTap,
+  });
 
   final BudgetState state;
   final List<ReviewItem> items;
+  final ValueChanged<ReviewItem> onTap;
 
   @override
   Widget build(BuildContext context) => CardBox(
@@ -625,7 +709,7 @@ class _UpNext extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: EdgeInsets.fromLTRB(16, 12, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Text(
             'Up next',
             style: TextStyle(
@@ -636,40 +720,54 @@ class _UpNext extends StatelessWidget {
           ),
         ),
         for (final item in items)
-          Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: context.palette.divider)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.transaction.payee.isEmpty
-                            ? 'No payee'
-                            : item.transaction.payee,
-                        style: const TextStyle(fontSize: 14),
-                      ),
-                      Text(
-                        '${formatDay(item.transaction.date)} · '
-                        '${state.account(item.transaction.accountId)?.name ?? ''}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: context.palette.muted,
-                        ),
-                      ),
-                    ],
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              key: ValueKey(
+                'review-up-next-${item.transaction.id}/${item.line.id}',
+              ),
+              onTap: () => onTap(item),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 48),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(
+                    top: BorderSide(color: context.palette.divider),
                   ),
                 ),
-                Text(
-                  formatSigned(item.line.amount),
-                  style: amountStyle(fontSize: 14),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.transaction.payee.isEmpty
+                                ? 'No payee'
+                                : item.transaction.payee,
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                          Text(
+                            '${formatDay(item.transaction.date)} · '
+                            '${state.account(item.transaction.accountId)?.name ?? ''}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: context.palette.muted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      formatSigned(item.line.amount),
+                      style: amountStyle(fontSize: 14),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
       ],
