@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.5](https://github.com/Shir0o/Budget/compare/v1.32.4...v1.32.5) (2026-12-28)
+
+
+### Bug Fixes
+
+* **privacy:** ignore local exports/Takeout and pin Maestro ([#159](https://github.com/Shir0o/Budget/issues/159)) ([abb993d](https://github.com/Shir0o/Budget/commit/abb993d23ddf5ca21a0949fc62598bd3a0c31a74))
+
 ## [1.32.4](https://github.com/Shir0o/Budget/compare/v1.32.3...v1.32.4) (2026-12-27)
 
 
