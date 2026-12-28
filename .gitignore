@@ -4,6 +4,10 @@ private/
 **/actual-export*.zip
 **/ynab-export*.zip
 *.sqlite
+budget-*-*.csv
+budget-????-??-??.json
+*.mbox
+takeout-*.zip
 
 # Dart and Flutter
 .dart_tool/
