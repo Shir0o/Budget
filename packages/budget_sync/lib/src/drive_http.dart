@@ -26,7 +26,7 @@ final class HttpDriveTransport implements DriveTransport {
       if (body != null) request.add(body);
       final response = await request.close().timeout(timeout);
       final bytes = BytesBuilder(copy: false);
-      await for (final chunk in response) {
+      await for (final chunk in response.timeout(timeout)) {
         bytes.add(chunk);
       }
       return DriveResponse(

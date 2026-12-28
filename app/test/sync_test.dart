@@ -291,6 +291,102 @@ void main() {
     );
   });
 
+  testWidgets(
+    'opening Encrypted sync lists Drive devices before sync finishes',
+    (tester) async {
+      final seed = _Seed();
+      seed.spend();
+      final inner = InMemoryDrive();
+      final drive = _BlockingUploadDrive(inner);
+      final services = AppServices(
+        keys: InMemoryBudgetKeyStore(),
+        prefs: InMemoryDevicePrefs(),
+        saver: InMemoryFileSaver(),
+        authenticator: FakeAuthenticator(),
+        drive: drive,
+      );
+      final budgetId = seed.engine.state.budget!.id;
+      await tester.pumpWidget(
+        BudgetApp(engine: seed.engine, services: services),
+      );
+      await _openSync(tester);
+      await _tap(tester, find.byKey(const ValueKey('turn-on-sync')));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Another device syncs after this one, and this device has a new change,
+      // so the next automatic sync stops on its first upload.
+      await SyncClient(drive: inner).push(
+        budgetId: budgetId,
+        deviceId: 'mac-device',
+        events: const [],
+        afterSeq: 0,
+        eventCount: 0,
+        key: await services.keys.keyFor(budgetId),
+        platform: 'mac',
+      );
+      seed.spend();
+      drive.block = true;
+
+      await tester.tap(find.text('Encrypted sync'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      // Devices come from Drive before the auto-sync waits for an upload.
+      expect(find.text('Syncing changes…'), findsOneWidget);
+      expect(find.text('Mac'), findsOneWidget);
+      expect(find.text('2 devices'), findsOneWidget);
+
+      drive.release();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'an unexpected sync error stops the spinner and shows a message',
+    (tester) async {
+      final seed = _Seed();
+      seed.spend();
+      final drive = _BlockingUploadDrive(InMemoryDrive());
+      final services = AppServices(
+        keys: InMemoryBudgetKeyStore(),
+        prefs: InMemoryDevicePrefs(),
+        saver: InMemoryFileSaver(),
+        authenticator: FakeAuthenticator(),
+        drive: drive,
+      );
+      await tester.pumpWidget(
+        BudgetApp(engine: seed.engine, services: services),
+      );
+      await _openSync(tester);
+      await _tap(tester, find.byKey(const ValueKey('turn-on-sync')));
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // The next sync writes the book, then an unexpected error escapes the
+      // sync call. The screen must still leave its busy state.
+      seed.spend();
+      drive.uploadError = StateError('unexpected upload failure');
+      await tester.tap(find.text('Encrypted sync'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(find.text('Syncing changes…'), findsNothing);
+      expect(find.text('Couldn’t finish syncing. Try again.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('sync-now')), findsOneWidget);
+
+      drive.uploadError = null;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('a running sync turns the sync mark', (tester) async {
     final seed = _Seed();
     final drive = _BlockingDrive(InMemoryDrive());
@@ -364,6 +460,47 @@ void main() {
 
     expect(seed.engine.state.readyToAssign(thisMonth()), const Money(423555));
   });
+}
+
+/// A Drive that can hold every upload until [release], so a test can look at
+/// the screen while an automatic sync is still pushing its own changes.
+final class _BlockingUploadDrive implements DriveGateway {
+  _BlockingUploadDrive(this._drive);
+
+  final DriveGateway _drive;
+  var block = false;
+  Object? uploadError;
+  final _gate = Completer<void>();
+
+  Future<void> _wait() => block ? _gate.future : Future<void>.value();
+
+  void release() {
+    if (!_gate.isCompleted) _gate.complete();
+  }
+
+  @override
+  Future<List<DriveFile>> list(String? folderId) => _drive.list(folderId);
+
+  @override
+  Future<String> createFolder(String name, {String? folderId}) =>
+      _drive.createFolder(name, folderId: folderId);
+
+  @override
+  Future<void> upload({
+    required String name,
+    required String folderId,
+    required Uint8List bytes,
+  }) async {
+    if (uploadError != null) throw uploadError!;
+    await _wait();
+    return _drive.upload(name: name, folderId: folderId, bytes: bytes);
+  }
+
+  @override
+  Future<Uint8List> download(String fileId) => _drive.download(fileId);
+
+  @override
+  Future<void> delete(String fileId) => _drive.delete(fileId);
 }
 
 /// A Drive that can hold every read until [release], so a test can look at
