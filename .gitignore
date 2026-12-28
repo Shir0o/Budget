@@ -13,13 +13,13 @@ takeout-*.zip
 .dart_tool/
 build/
 coverage/
+__pycache__/
 
 # Rendered golden test artifacts — regenerated, never tracked
 **/test/goldens/
 
 # Release credentials (see RELEASING.md)
 fastlane/play-supply-credentials.json
-Gemfile.lock
 
 # Cloud MCP Worker (mcp/)
 mcp/node_modules/
