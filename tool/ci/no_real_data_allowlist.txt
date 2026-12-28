@@ -1,0 +1,9 @@
+# Synthetic test fixture values that trip the no-real-data heuristics.
+# Keep this list short and justified; never add a value that could be real.
+4111111111111111  # Stripe/test card used across the test suites
+411111111117      # 12-digit Luhn-valid card fixture
+11100000020000002 # synthetic order number in order/email fixtures
+1794312000000     # fixed millisecond timestamp (2026-11-10) in tests
+123456780         # synthetic ABA-valid routing fixture
+456778908123      # slices of the grouped order id 01937123-4567-7890-8123-456789012345 in writes_test
+456789012345

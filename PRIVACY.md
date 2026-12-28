@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-12-16_
+_Last updated: 2026-12-28_
 
 Budget is built so that we never receive your data.
 
@@ -38,6 +38,17 @@ This is off unless you deploy it. It is a Cloudflare Worker that runs in **your 
 ## Order emails (optional)
 
 If you also add a Gmail token to your Worker, a daily check reads the newest matching order-confirmation emails from Amazon, Walmart and AliExpress from the last few days, with Gmail's **`gmail.readonly`** scope. It cannot send, change or delete mail. It extracts each order's number, items and total with plain code (no AI), and no email text is logged. The orders it finds are sealed with your Budget Key and kept in a file in the Worker's own folder in your Drive app-data folder for **120 days**, then dropped. The app matches them to bank lines, and nothing changes in your budget until you apply it. While the token is stored, anyone with access to your Cloudflare account can also read that mailbox.
+
+## Google API Services User Data Policy
+
+Budget's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
+
+The optional Google features ask for two restricted scopes, and only when you set them up yourself:
+
+- **`drive.appdata`** lets device sync and a Cloud MCP Worker you deploy read and write Budget's own encrypted files in the hidden app-data folder. The Google client that requests it is your own.
+- **`gmail.readonly`** lets a Cloud MCP Worker you deploy read the order-confirmation emails described under "Order emails (optional)".
+
+Budget uses Google user data only to provide those user-facing features. It does not sell Google user data, does not use it for advertising or to determine creditworthiness, and does not transfer it to anyone except as needed to provide those features, to meet applicable law, or as part of a merger or acquisition with prior notice. The developer never receives the data: the Worker runs in your own Cloudflare account, and plain code extracts order details without a person reading your mail.
 
 ## Your controls
 
