@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.33.1](https://github.com/Shir0o/Budget/compare/v1.33.0...v1.33.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* **privacy:** add no-real-data CI gate, Google Limited Use notice, and Gemfile.lock (closes [#160](https://github.com/Shir0o/Budget/issues/160)) ([#168](https://github.com/Shir0o/Budget/issues/168)) ([9b83cfb](https://github.com/Shir0o/Budget/commit/9b83cfbfc09dbf907b8ea92dc60051ee15720a05))
+* **sync:** load device list before syncing and clear busy on errors ([#164](https://github.com/Shir0o/Budget/issues/164)) ([2b7dcba](https://github.com/Shir0o/Budget/commit/2b7dcbaf859880178e0b0aeaadbc75e096cb5210))
+
 ## [1.33.0](https://github.com/Shir0o/Budget/compare/v1.32.6...v1.33.0) (2026-12-28)
 
 
