@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.32.6](https://github.com/Shir0o/Budget/compare/v1.32.5...v1.32.6) (2026-12-28)
+
+
+### Bug Fixes
+
+* **ui:** pair Add category and Add account below New transaction ([#162](https://github.com/Shir0o/Budget/issues/162)) ([10d787f](https://github.com/Shir0o/Budget/commit/10d787fc5f176a3385816328950c2509ceffdde5))
+
 ## [1.32.5](https://github.com/Shir0o/Budget/compare/v1.32.4...v1.32.5) (2026-12-28)
 
 
