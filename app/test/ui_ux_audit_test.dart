@@ -307,6 +307,40 @@ void _expectReadyToAssignFits(WidgetTester tester, String view) {
   );
 }
 
+/// Fails if the Budget footer buttons are clipped by the bottom navigation or
+/// if Add category and Add account are not paired side by side.
+void _expectBudgetFooterLayout(WidgetTester tester, String view) {
+  Rect buttonRect(String label) => tester.getRect(
+    find.ancestor(
+      of: find.descendant(
+        of: find.byType(BudgetScreen),
+        matching: find.text(label),
+      ),
+      matching: find.byType(OutlinedButton),
+    ),
+  );
+  final nav = tester.getRect(find.byType(MainNav));
+  final newTransaction = buttonRect('New transaction');
+  final addCategory = buttonRect('Add category');
+  final addAccount = buttonRect('Add account');
+  for (final (label, rect) in [
+    ('New transaction', newTransaction),
+    ('Add category', addCategory),
+    ('Add account', addAccount),
+  ]) {
+    expect(
+      rect.bottom,
+      lessThanOrEqualTo(nav.top + 0.01),
+      reason: '$label on $view is clipped by MainNav',
+    );
+  }
+  expect(
+    (addCategory.top - addAccount.top).abs(),
+    lessThan(1.0),
+    reason: 'Add category and Add account on $view are not side by side',
+  );
+}
+
 /// Opens the month picker by tapping the month title, checks it, then taps
 /// the open month, which closes the sheet on the same month.
 Future<void> _openMonthPicker(WidgetTester tester, String view) async {
@@ -420,6 +454,9 @@ Future<void> _capturePrimaryViews(
   expect(find.text('READY TO ASSIGN'), findsOneWidget);
   _expectMonthTitleFits(tester, view);
   _expectReadyToAssignFits(tester, view);
+  if (prefix == 'light' || prefix == 'dark') {
+    _expectBudgetFooterLayout(tester, view);
+  }
   await _capture(tester, home);
 
   // The month picker, opened from the title and closed on the same month.

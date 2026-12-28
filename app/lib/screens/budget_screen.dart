@@ -333,26 +333,66 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 8,
-                      children: [
-                        OutlinedButton(
-                          onPressed: () =>
-                              _openFlow(NewTransactionScreen(engine: engine)),
-                          child: const Text('New transaction'),
-                        ),
-                        OutlinedButton(
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stacked =
+                            MediaQuery.textScalerOf(context).scale(1) >
+                                _largeText ||
+                            constraints.maxWidth < 300;
+                        final pairedStyle = OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                        );
+                        final addCategory = OutlinedButton(
                           onPressed: () =>
                               _openFlow(AddCategoryScreen(engine: engine)),
-                          child: const Text('Add category'),
-                        ),
-                        OutlinedButton(
+                          style: stacked ? null : pairedStyle,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Add category',
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                        );
+                        final addAccount = OutlinedButton(
                           onPressed: () =>
                               _openFlow(AddAccountScreen(engine: engine)),
-                          child: const Text('Add account'),
-                        ),
-                      ],
+                          style: stacked ? null : pairedStyle,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              'Add account',
+                              maxLines: 1,
+                              softWrap: false,
+                            ),
+                          ),
+                        );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 8,
+                          children: [
+                            OutlinedButton(
+                              onPressed: () => _openFlow(
+                                NewTransactionScreen(engine: engine),
+                              ),
+                              child: const Text('New transaction'),
+                            ),
+                            if (stacked) ...[
+                              addCategory,
+                              addAccount,
+                            ] else
+                              Row(
+                                spacing: 8,
+                                children: [
+                                  Expanded(child: addCategory),
+                                  Expanded(child: addAccount),
+                                ],
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
