@@ -144,6 +144,50 @@ void main() {
     expect(find.text('Paper & Co.'), findsOneWidget);
   });
 
+  testWidgets('Skip and Up next move through the queue without reviewing', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    final corner = seed.state.transactions.firstWhere(
+      (t) => t.payee == 'Corner Bistro' && t.amount == const Money(-4820),
+    );
+    final paper = seed.state.transactions.firstWhere(
+      (t) => t.payee == 'Paper & Co.' && t.amount == const Money(-8640),
+    );
+    String key(Transaction t) => '${t.id}/${t.lines.single.id}';
+
+    await _pump(tester, seed.app());
+    await _tap(tester, find.text('Review'));
+
+    // The first line is the open card; the next one is tappable Up next.
+    expect(
+      find.byKey(ValueKey('review-current-${key(corner)}')),
+      findsOneWidget,
+    );
+    await _tap(tester, find.byKey(ValueKey('review-up-next-${key(paper)}')));
+    expect(
+      find.byKey(ValueKey('review-current-${key(paper)}')),
+      findsOneWidget,
+    );
+
+    // Skip moves to the next line, wrapping back to the skipped one.
+    await _tap(tester, find.byKey(const ValueKey('review-skip')));
+    expect(
+      find.byKey(ValueKey('review-current-${key(corner)}')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(ValueKey('review-up-next-${key(paper)}')),
+      findsOneWidget,
+    );
+
+    // Neither line was reviewed or dismissed.
+    expect(seed.state.reviewQueue, hasLength(2));
+    expect(seed.line('Corner Bistro', 4820).reviewed, isFalse);
+    expect(seed.line('Paper & Co.', 8640).reviewed, isFalse);
+    expect(_badge(tester), '2');
+  });
+
   testWidgets('Split divides a transaction and leaves its lines in Review', (
     tester,
   ) async {
