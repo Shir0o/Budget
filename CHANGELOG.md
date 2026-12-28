@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.33.0](https://github.com/Shir0o/Budget/compare/v1.32.6...v1.33.0) (2026-12-28)
+
+
+### Features
+
+* **review:** let the phone skip a line or pick Up next ([#165](https://github.com/Shir0o/Budget/issues/165)) ([a6380a6](https://github.com/Shir0o/Budget/commit/a6380a642a430c1e0ebfe9f26c8c01ffca53051e))
+
 ## [1.32.6](https://github.com/Shir0o/Budget/compare/v1.32.5...v1.32.6) (2026-12-28)
 
 
