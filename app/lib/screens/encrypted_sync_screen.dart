@@ -47,6 +47,7 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
   /// The device folders Drive holds, as the last read found them.
   var _devices = <SyncDevice>[];
   String? _devicesError;
+  int _devicesRequest = 0;
 
   /// The Google account sync goes through, or null until one is connected.
   String? _driveAccount;
@@ -69,8 +70,14 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       _driveAccount = account;
       _loaded = true;
     });
-    // Sync on open, as it does when the app starts (ticket 12).
-    if (book.enabled && account != null) await _sync();
+    // Load the Drive device list as the screen opens, before the automatic
+    // sync runs. Otherwise a sync that is slow (or fails) leaves the screen
+    // claiming this is the only device even when other folders are in Drive.
+    if (book.enabled && account != null) {
+      await _loadDevices();
+      if (!mounted) return;
+      await _sync();
+    }
   }
 
   /// Reads every device folder's manifest, so the list can say which platform
@@ -79,10 +86,22 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
   Future<void> _loadDevices() async {
     final budget = widget.engine.state.budget;
     if (budget == null) return;
-    final key = await widget.services.keys.keyFor(budget.id);
-    final outcome = await SyncClient(drive: widget.services.drive)
-        .devices(budgetId: budget.id, key: key);
-    if (!mounted) return;
+    final request = ++_devicesRequest;
+    DevicesOutcome outcome;
+    try {
+      final key = await widget.services.keys.keyFor(budget.id);
+      outcome = await SyncClient(drive: widget.services.drive)
+          .devices(budgetId: budget.id, key: key);
+    } on Object catch (error) {
+      if (!mounted || request != _devicesRequest) return;
+      setState(() {
+        _devicesError = error is DriveException
+            ? error.message
+            : 'Couldn’t read the devices in Drive.';
+      });
+      return;
+    }
+    if (!mounted || request != _devicesRequest) return;
     setState(() {
       _devices = outcome.devices;
       _devicesError = outcome.error;
@@ -108,6 +127,7 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       _errors = [];
       _attention = [];
       if (!enabled) {
+        _devicesRequest++;
         _devices = [];
         _devicesError = null;
       }
@@ -127,30 +147,55 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
       _busyLabel = 'Syncing changes…';
       _message = [];
     });
-    final run = await syncNow(engine: widget.engine, services: widget.services);
-    if (!mounted) return;
-    final outcome = run.sync;
-    // Read the folders while the strip is still up, so the list is already
-    // current when the sync says it is done.
-    if (outcome.error == null) {
-      await _loadDevices();
+    try {
+      final run = await syncNow(
+        engine: widget.engine,
+        services: widget.services,
+      );
       if (!mounted) return;
-    }
-    setState(() {
-      _busy = false;
-      _book = outcome.book;
-      _attention = outcome.needsAttention;
-      _errors = [?outcome.error, ?run.mcp.error];
+      final outcome = run.sync;
+      // Read the folders while the strip is still up, so the list is already
+      // current when the sync says it is done.
       if (outcome.error == null) {
-        _message = [
-          outcome.pulled == 0 && outcome.pushed == 0
-              ? 'Everything is up to date.'
-              : '${_events(outcome.pulled)} from ${_from(outcome.others)}, '
-                    '${_events(outcome.pushed)} from this one.',
-          ?_requests(run.mcp) ?? _earlier(),
-        ];
+        await _loadDevices();
+        if (!mounted) return;
       }
-    });
+      setState(() {
+        _busy = false;
+        _book = outcome.book;
+        _attention = outcome.needsAttention;
+        _errors = [?outcome.error, ?run.mcp.error];
+        if (outcome.error == null) {
+          _message = [
+            outcome.pulled == 0 && outcome.pushed == 0
+                ? 'Everything is up to date.'
+                : '${_events(outcome.pulled)} from ${_from(outcome.others)}, '
+                      '${_events(outcome.pushed)} from this one.',
+            ?_requests(run.mcp) ?? _earlier(),
+          ];
+        }
+      });
+    } on Object {
+      // Never leave the sync mark spinning if something below SyncClient
+      // throws after the book has already been written (for example an
+      // unexpected response from an optional service).
+      if (!mounted) return;
+      final budget = widget.engine.state.budget;
+      SyncBook? book;
+      if (budget != null) {
+        try {
+          book = await widget.services.prefs.readSyncBook(budget.id);
+        } on Object {
+          book = null;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        if (book != null) _book = book;
+        _errors = ['Couldn’t finish syncing. Try again.'];
+      });
+    }
   }
 
   /// What the cloud MCP server's queued edits came to, or null when there
@@ -307,13 +352,17 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
 
   Widget _on() {
     final lastSync = _book.lastSync;
+    final listedDevices = _listedDevices().length;
+    // The local book only refreshes once a sync finishes. While the device
+    // list has already been read from Drive, use the newer count.
+    final deviceCount = listedDevices > _book.devices
+        ? listedDevices
+        : _book.devices;
     final rows = [
       SettingsRow(label: 'Status', value: 'On'),
       SettingsRow(
         label: 'Devices',
-        value: _book.devices <= 1
-            ? 'This device only'
-            : '${_book.devices} devices',
+        value: deviceCount <= 1 ? 'This device only' : '$deviceCount devices',
       ),
       SettingsRow(
         label: 'Last sync',
