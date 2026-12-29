@@ -37,10 +37,10 @@ Production promotion on Play stays a manual click in the Play Console.
      did not ship.
 
 GitHub cancels a job that waits 15 minutes for a free Mac, which leaves a release without its Mac
-files. `.github/workflows/retry-macos-release.yml` checks the newest release every hour and re-runs
-only the macOS job when that happened, so nothing is sent to Google Play again. It stops once
-`budget-macos.zip` is attached, or after 40 attempts, and it leaves a Mac build that started and
-failed alone. To try right away, use **Run workflow** on that workflow's page.
+files. `.github/workflows/retry-macos-release.yml` starts when a release run ends and re-runs only
+the macOS job every half hour when that happened, so nothing is sent to Google Play again. It stops
+once `budget-macos.zip` is attached, or after 40 attempts, and it leaves a Mac build that started
+and failed alone. To start it by hand, use **Run workflow** on that workflow's page.
 
 The build number is never stored in source: it is derived from the tag on every run, so the
 same tag always produces the same `versionCode`.

@@ -424,13 +424,10 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
       true,
     );
   }
-  final target = state.target(category.id);
-  if (target == null) return ('No Target', false);
+  if (state.target(category.id) == null) return ('No Target', false);
   final outlook = targetOutlook(
-    target: target,
-    month: month,
-    available: state.available(category.id, month),
     underfunded: state.underfunded(category.id, month),
+    dated: state.datedGoal(category.id, month),
   );
   return (outlook.label, outlook.isProblem);
 }
@@ -769,6 +766,16 @@ class _CategoryTableRow extends StatelessWidget {
                     : context.palette.muted,
               ),
             ),
+            if (category.cardAccountId == null)
+              if (state.datedGoal(category.id, month) case final goal?)
+                Text(
+                  [
+                    ?monthShareText(goal),
+                    totalGoalText(goal, month),
+                  ].join(' · '),
+                  key: ValueKey('dated-${category.id}'),
+                  style: TextStyle(fontSize: 12, color: context.palette.muted),
+                ),
           ],
         ),
       ),

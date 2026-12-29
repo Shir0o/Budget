@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the macOS release retry."""
 
+import subprocess
 import unittest
 
 import retry_macos_release as retry
@@ -24,14 +25,15 @@ def jobs(conclusion="cancelled", steps=()):
 
 
 class DecideTest(unittest.TestCase):
-    def assert_left_alone(self, *args, why):
-        job_id, reason = retry.decide(*args)
+    def assert_left_alone(self, *args, why, action=retry.STOP):
+        decided, job_id, reason = retry.decide(*args)
+        self.assertEqual(decided, action)
         self.assertIsNone(job_id)
         self.assertIn(why, reason)
 
     def test_reruns_only_the_macos_job_that_never_got_a_mac(self):
-        job_id, _ = retry.decide(release("app-release.aab"), run(), jobs())
-        self.assertEqual(job_id, 20)
+        action, job_id, _ = retry.decide(release("app-release.aab"), run(), jobs())
+        self.assertEqual((action, job_id), (retry.RETRY, 20))
 
     def test_stops_once_the_mac_build_is_attached(self):
         self.assert_left_alone(
@@ -42,7 +44,8 @@ class DecideTest(unittest.TestCase):
     def test_waits_while_the_release_run_is_going(self):
         for status in ("queued", "in_progress"):
             self.assert_left_alone(
-                release(), run(status=status), jobs(None), why="still going"
+                release(), run(status=status), jobs(None),
+                why="still going", action=retry.WAIT,
             )
 
     def test_leaves_a_build_that_started_and_did_not_finish(self):
@@ -55,7 +58,7 @@ class DecideTest(unittest.TestCase):
 
     def test_stops_at_the_limit(self):
         last = run(attempt=retry.MAX_ATTEMPTS - 1)
-        self.assertEqual(retry.decide(release(), last, jobs())[0], 20)
+        self.assertEqual(retry.decide(release(), last, jobs())[1], 20)
         self.assert_left_alone(
             release(), run(attempt=retry.MAX_ATTEMPTS), jobs(), why="have stopped"
         )
@@ -69,6 +72,58 @@ class DecideTest(unittest.TestCase):
             workflow = file.read()
         self.assertIn(f"name: {retry.MACOS_JOB}\n", workflow)
         self.assertIn(retry.MACOS_ASSET, workflow)
+
+
+class WatchTest(unittest.TestCase):
+    def watch(self, *answers):
+        """Runs watch on scripted answers, the last of which repeats."""
+        self.now, self.pauses, self.reruns, self.handed_over = 0, [], [], 0
+        queue = list(answers)
+
+        def check():
+            answer = queue.pop(0) if len(queue) > 1 else queue[0]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        def sleep(seconds):
+            self.now += seconds
+            self.pauses.append(seconds)
+
+        def hand_over():
+            self.handed_over += 1
+
+        retry.watch(
+            check, self.reruns.append, hand_over,
+            clock=lambda: self.now, sleep=sleep, log=lambda _: None,
+        )
+
+    def test_retries_until_the_mac_build_is_attached(self):
+        self.watch(
+            (retry.RETRY, 1, ""), (retry.RETRY, 2, ""),
+            (retry.WAIT, None, ""), (retry.STOP, None, ""),
+        )
+        self.assertEqual(self.reruns, [1, 2])
+        self.assertEqual(
+            self.pauses, [retry.RETRY_EVERY, retry.RETRY_EVERY, retry.CHECK_EVERY]
+        )
+        self.assertEqual(self.handed_over, 0)
+
+    def test_does_nothing_when_there_is_nothing_to_retry(self):
+        self.watch((retry.STOP, None, ""))
+        self.assertEqual((self.reruns, self.pauses, self.handed_over), ([], [], 0))
+
+    def test_hands_over_once_before_github_ends_the_job(self):
+        self.watch((retry.RETRY, 1, ""))
+        self.assertEqual(self.handed_over, 1)
+        self.assertLessEqual(self.now, retry.HAND_OVER_AFTER)
+
+    def test_rides_out_a_short_outage_but_not_a_long_one(self):
+        error = subprocess.CalledProcessError(1, "gh")
+        self.watch(error, error, (retry.STOP, None, ""))
+        self.assertEqual(len(self.pauses), 2)
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.watch(error)
 
 
 if __name__ == "__main__":

@@ -363,13 +363,10 @@ TargetOutlook? _outlook(
   Category category,
   CalendarMonth month,
 ) {
-  final target = state.target(category.id);
-  if (target == null) return null;
+  if (state.target(category.id) == null) return null;
   return targetOutlook(
-    target: target,
-    month: month,
-    available: state.available(category.id, month),
     underfunded: state.underfunded(category.id, month),
+    dated: state.datedGoal(category.id, month),
   );
 }
 
@@ -906,8 +903,9 @@ class _GroupCard extends StatelessWidget {
 
 /// A Category's month: its name and Available, a bar of what's been spent
 /// from what it had, and one line saying what was spent and how its Target
-/// stands. Assigned isn't shown here; the Category screen breaks Available
-/// down into Carry, Assigned and Activity.
+/// stands. A Target with a later date has a bar and a line each for the month
+/// and the total ([DatedGoalProgress]). Assigned isn't shown here; the
+/// Category screen breaks Available down into Carry, Assigned and Activity.
 class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.state,
@@ -937,20 +935,6 @@ class _CategoryRow extends StatelessWidget {
         : outlook.label;
   }
 
-  /// What was spent of what the Category had. A By-date goal still filling up
-  /// says how far along it is instead, until something is spent.
-  String _spentLine(TargetOutlook? outlook) {
-    if (outlook?.state == TargetGoalState.onTrack &&
-        !_spent(state, category, month).isPositive) {
-      final held = state.available(category.id, month);
-      final goal = state.targetHolding(category.id, month);
-      if (goal != null) {
-        return '${held.formatDollars()} of ${goal.formatDollars()}';
-      }
-    }
-    return spentLine(state, category.id, month, outlook: outlook);
-  }
-
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -967,10 +951,11 @@ class _CategoryRow extends StatelessWidget {
     );
     final available = AvailablePill(amount);
     final bar = categoryBar(state, category.id, month);
+    final dated = isCardPayment ? null : state.datedGoal(category.id, month);
     final status = <Widget>[
-      if (!isCardPayment)
+      if (!isCardPayment && dated == null)
         Text(
-          _spentLine(outlook),
+          spentLine(state, category.id, month, outlook: outlook),
           key: ValueKey('spent-${category.id}'),
           style: caption,
         ),
@@ -1021,9 +1006,20 @@ class _CategoryRow extends StatelessWidget {
                   available,
                 ],
               ),
-            if (bar != null)
+            if (dated != null)
+              // Its status goes beside the amount it is about: "short" is the
+              // month's, "On track", "Goal met" and "over goal" the total's.
+              DatedGoalProgress(
+                key: ValueKey('dated-${category.id}'),
+                goal: dated,
+                month: month,
+                bar: bar,
+                monthStatus: outlook!.isProblem ? status.single : null,
+                totalStatus: outlook.isProblem ? null : status.single,
+              )
+            else if (bar != null)
               MoneyBar(key: ValueKey('bar-${category.id}'), bar: bar),
-            if (status.isNotEmpty)
+            if (dated == null && status.isNotEmpty)
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [

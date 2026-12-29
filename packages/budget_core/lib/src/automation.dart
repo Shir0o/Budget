@@ -24,6 +24,18 @@ final class Suggestion {
   String toString() => 'Suggestion($categoryId, $amount)';
 }
 
+/// How a Target that has a date to reach stands: the [total] to reach by
+/// [date] and what is [held] toward it, and the share of it [month] asks for
+/// with what was assigned toward that. [month] is null when it asks for
+/// nothing of its own: the total was already there, or it is due this month,
+/// so what's left of the total is the month's share.
+typedef DatedGoal = ({
+  Money held,
+  Money total,
+  CivilDate date,
+  ({Money assigned, Money needed})? month,
+});
+
 extension AutomationQueries on BudgetState {
   /// [categoryId]'s Target, or null when it has none.
   Target? target(String categoryId) => _targets[categoryId];
@@ -88,6 +100,50 @@ extension AutomationQueries on BudgetState {
     }
     final gap = neededFor(categoryId, target, month) - assigned;
     return gap.isPositive ? gap : Money.zero;
+  }
+
+  /// [categoryId]'s [DatedGoal] in [month], or null when its Target is only
+  /// about the month: no Target, a By-date Target whose date has passed, a
+  /// Repeating Target due this month or counted in days or weeks, or a kind
+  /// with no date.
+  ///
+  /// What is held follows what `needed` counts: a By-date Target is a balance
+  /// to reach, so it is Available; a Repeating Target is for spending, so
+  /// what was spent this month still counts. The month's needed less its
+  /// assigned is always [underfunded], or below zero when it isn't short.
+  DatedGoal? datedGoal(String categoryId, CalendarMonth month) {
+    final target = this.target(categoryId);
+    final (total, date) = switch (target) {
+      ByDateTarget target when !target.isCompleteIn(month) => (
+        target.amount,
+        target.date,
+      ),
+      RepeatingTarget target
+          when !target.isShort &&
+              CalendarMonth.of(target.dueFor(month)) != month =>
+        (target.amount, target.dueFor(month)),
+      _ => (null, null),
+    };
+    if (total == null || date == null) return null;
+    final activity = this.activity(categoryId, month);
+    var held = available(categoryId, month);
+    if (target is RepeatingTarget && activity.isNegative) held -= activity;
+    final assigned = this.assigned(categoryId, month);
+    // Money moved out counts as no longer held, as in [underfunded].
+    final needed = assigned.isNegative
+        ? underfunded(categoryId, month)
+        : this.needed(categoryId, month);
+    return (
+      held: held.isPositive ? held : Money.zero,
+      total: total,
+      date: date,
+      month: needed.isPositive && CalendarMonth.of(date) != month
+          ? (
+              assigned: assigned.isPositive ? assigned : Money.zero,
+              needed: needed,
+            )
+          : null,
+    );
   }
 
   /// What [categoryId] should hold in [month] for its Target or Card Payment

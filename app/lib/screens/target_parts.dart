@@ -91,32 +91,36 @@ class TargetOutlook {
 }
 
 /// The label for one Target in one month. The month's amount comes first: an
-/// underfunded Target is never described as "on track". A By-date Target that
-/// has this month's pace but has not reached its total is on track; once it
-/// holds the total, or its date has passed, it is met.
-TargetOutlook targetOutlook({
-  required Target target,
-  required CalendarMonth month,
-  required Money available,
-  required Money underfunded,
-}) {
+/// underfunded Target is never described as "on track". One with a later date
+/// ([dated]) that has this month's pace but has not reached its total is on
+/// track; once it holds the total, or its date has passed, it is met.
+TargetOutlook targetOutlook({required Money underfunded, DatedGoal? dated}) {
   if (underfunded.isPositive) {
     return TargetOutlook(
       TargetGoalState.monthShort,
       'Month goal not met · ${underfunded.format()} short this month',
     );
   }
-  if (target is ByDateTarget) {
-    final held = available.isPositive ? available : Money.zero;
-    if (target.isCompleteIn(month) || held.compareTo(target.amount) >= 0) {
-      return const TargetOutlook(TargetGoalState.met, 'Goal met');
-    }
-    return TargetOutlook(
-      TargetGoalState.onTrack,
-      'On track to goal · ${held.format()} of ${target.amount.format()}',
-    );
+  if (dated != null && dated.held.compareTo(dated.total) < 0) {
+    return const TargetOutlook(TargetGoalState.onTrack, 'On track to goal');
   }
   return const TargetOutlook(TargetGoalState.met, 'Goal met');
+}
+
+/// `$50.00 of $100.00 this month`, or null when the month asks for nothing
+/// of its own.
+String? monthShareText(DatedGoal goal) => switch (goal.month) {
+  (:final assigned, :final needed) =>
+    '${assigned.formatDollars()} of ${needed.formatDollars()} this month',
+  null => null,
+};
+
+/// `$300.00 of $1,200.00 by Jun 1, 2027`, without the year when it is
+/// [month]'s own.
+String totalGoalText(DatedGoal goal, CalendarMonth month) {
+  final date = goal.date;
+  return '${goal.held.formatDollars()} of ${goal.total.formatDollars()} by '
+      '${date.year == month.year ? formatDay(date) : formatDate(date)}';
 }
 
 /// How [target]'s Needed in [month] is worked out, given what the Category
@@ -276,14 +280,10 @@ class _Progress extends StatelessWidget {
   Widget build(BuildContext context) {
     final target = state.target(categoryId)!;
     final underfunded = state.underfunded(categoryId, month);
-    // The same bar and words as this Category's row on the Budget month.
+    // The same bars and words as this Category's row on the Budget month.
     final bar = categoryBar(state, categoryId, month);
-    final outlook = targetOutlook(
-      target: target,
-      month: month,
-      available: state.available(categoryId, month),
-      underfunded: underfunded,
-    );
+    final dated = state.datedGoal(categoryId, month);
+    final outlook = targetOutlook(underfunded: underfunded, dated: dated);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
@@ -295,13 +295,17 @@ class _Progress extends StatelessWidget {
           ),
           style: const TextStyle(fontSize: 14),
         ),
-        if (bar != null)
-          MoneyBar(key: const ValueKey('target-bar'), bar: bar, height: 6),
-        Text(
-          spentLine(state, categoryId, month, outlook: outlook),
-          key: const ValueKey('target-spent'),
-          style: TextStyle(fontSize: 12, color: context.palette.muted),
-        ),
+        if (dated != null)
+          DatedGoalProgress(goal: dated, month: month, bar: bar, barHeight: 6)
+        else ...[
+          if (bar != null)
+            MoneyBar(key: const ValueKey('target-bar'), bar: bar, height: 6),
+          Text(
+            spentLine(state, categoryId, month, outlook: outlook),
+            key: const ValueKey('target-spent'),
+            style: TextStyle(fontSize: 12, color: context.palette.muted),
+          ),
+        ],
         Text(
           outlook.label,
           style: TextStyle(
@@ -331,9 +335,10 @@ typedef CategoryBar = ({Money spent, Money funded, Money total, bool over});
 /// Without a goal the bar is what the Category had: spent, then what's left.
 /// A goal adds what it still lacks this month, the same Underfunded the
 /// "short this month" line and the Assign screen use, so the empty part and
-/// that line always agree. A By-date goal that isn't complete stands for its
-/// whole amount instead, matching its "of" line, so a goal saved for over
-/// many months fills up over those months.
+/// that line always agree. A goal with a later date adds what its total still
+/// lacks instead, matching its "by" line, so a goal saved for over many
+/// months fills up over those months; [DatedGoalProgress] draws the month's
+/// share above it.
 CategoryBar? categoryBar(
   BudgetState state,
   String categoryId,
@@ -346,13 +351,11 @@ CategoryBar? categoryBar(
   if (available.isNegative) {
     return (spent: spent, funded: Money.zero, total: spent, over: true);
   }
-  var total = spent + available;
-  final target = state.target(categoryId);
-  if (target is ByDateTarget && !target.isCompleteIn(month)) {
-    if (total.compareTo(target.amount) < 0) total = target.amount;
-  } else if (target != null) {
-    total = total + state.underfunded(categoryId, month);
-  }
+  final dated = state.datedGoal(categoryId, month);
+  final lacks = dated == null
+      ? state.underfunded(categoryId, month)
+      : dated.total - dated.held;
+  final total = spent + available + (lacks.isPositive ? lacks : Money.zero);
   if (!total.isPositive) return null;
   return (spent: spent, funded: available, total: total, over: false);
 }
@@ -417,6 +420,84 @@ class MoneyBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// A goal with a later date, on the Budget month and the Category screen: a
+/// bar and line for this month's share, then a bar and line for the total and
+/// its date. The total's bar is [bar], the Category's own. What was spent, if
+/// anything, is a line of its own, so each "of" stays about the goal.
+class DatedGoalProgress extends StatelessWidget {
+  const DatedGoalProgress({
+    super.key,
+    required this.goal,
+    required this.month,
+    required this.bar,
+    this.barHeight = 4,
+    this.monthStatus,
+    this.totalStatus,
+  });
+
+  final DatedGoal goal;
+  final CalendarMonth month;
+  final CategoryBar? bar;
+  final double barHeight;
+
+  /// Said after the month's line and after the total's, on a row that has no
+  /// line of its own for the Target's status.
+  final Widget? monthStatus;
+  final Widget? totalStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final caption = TextStyle(fontSize: 12, color: context.palette.muted);
+    Widget part(String key, CategoryBar? bar, String text, Widget? status) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 4,
+          children: [
+            if (bar != null)
+              MoneyBar(key: ValueKey('$key-bar'), bar: bar, height: barHeight),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(text, key: ValueKey('$key-line'), style: caption),
+                if (status != null) ...[Text(' · ', style: caption), status],
+              ],
+            ),
+          ],
+        );
+    final share = goal.month;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        if (share != null)
+          part(
+            'month',
+            (
+              spent: Money.zero,
+              funded: share.assigned,
+              total: share.needed,
+              over: false,
+            ),
+            monthShareText(goal)!,
+            monthStatus,
+          ),
+        part(
+          'total',
+          bar,
+          totalGoalText(goal, month),
+          share == null ? monthStatus ?? totalStatus : totalStatus,
+        ),
+        if (bar case final bar? when bar.spent.isPositive)
+          Text(
+            'Spent ${bar.spent.formatDollars()} this month',
+            key: const ValueKey('spent-line'),
+            style: caption,
+          ),
+      ],
     );
   }
 }
