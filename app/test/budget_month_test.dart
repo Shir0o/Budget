@@ -1,5 +1,6 @@
 import 'package:budget/app.dart';
-import 'package:budget/screens/budget_screen.dart';
+import 'package:budget/screens/category_screen.dart';
+import 'package:budget/screens/target_parts.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
@@ -518,7 +519,7 @@ void main() {
         );
 
     CategoryBar? bar(_Seed seed, String categoryId) =>
-        categoryBar(seed.state, seed.state.category(categoryId)!, seed.month);
+        categoryBar(seed.state, categoryId, seed.month);
 
     Finder part(String categoryId, String key) => find.descendant(
       of: find.byKey(ValueKey('bar-$categoryId')),
@@ -584,6 +585,67 @@ void main() {
       expect(
         result.total - result.spent - result.funded,
         seed.state.underfunded(seed.dining, seed.month),
+      );
+    });
+
+    testWidgets('the Category screen shows the same bar and words', (
+      tester,
+    ) async {
+      // \$60 carried over toward a \$100 goal, \$10 of it spent. The
+      // Category screen used to count only this month's Assigned and drew
+      // this as an empty bar.
+      final seed = _Seed();
+      repeating(seed, seed.dining, 10000);
+      seed.assign(seed.dining, 6000, month: seed.month.previous);
+      seed.spend(seed.dining, 1000);
+      expect(bar(seed, seed.dining), (
+        spent: const Money(1000),
+        funded: const Money(5000),
+        total: const Money(10000),
+        over: false,
+      ));
+
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+      Size size(Finder bar, String key) => tester.getSize(
+        find.descendant(of: bar, matching: find.byKey(ValueKey(key))),
+      );
+      final row = find.byKey(ValueKey('bar-${seed.dining}'));
+      final rowWidth = tester.getSize(row).width;
+      final rowSpent = size(row, 'bar-spent').width / rowWidth;
+      final rowFunded = size(row, 'bar-funded').width / rowWidth;
+      expect(rowSpent, closeTo(0.1, 0.01));
+      expect(rowFunded, closeTo(0.5, 0.01));
+
+      await tester.tap(find.text('Dining out'));
+      await tester.pumpAndSettle();
+      final screen = find.byType(CategoryScreen);
+      final target = find.descendant(
+        of: screen,
+        matching: find.byKey(const ValueKey('target-bar')),
+      );
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      final width = tester.getSize(target).width;
+      expect(size(target, 'bar-spent').width / width, closeTo(rowSpent, 0.01));
+      expect(
+        size(target, 'bar-funded').width / width,
+        closeTo(rowFunded, 0.01),
+      );
+      expect(size(target, 'bar-funded').height, 6);
+      expect(
+        find.descendant(
+          of: screen,
+          matching: find.text('Spent \$10.00 of \$60.00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: screen,
+          matching: find.text('Month goal not met · 40.00 short this month'),
+        ),
+        findsOneWidget,
       );
     });
 

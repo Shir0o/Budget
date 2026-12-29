@@ -908,10 +908,6 @@ class _CategoryRow extends StatelessWidget {
     final amount = state.available(category.id, month);
     final outlook = _outlook(state, category, month);
     final isCardPayment = category.cardAccountId != null;
-    final spent = _spent(state, category, month);
-    // What the Category had to spend this month: what's gone plus what's
-    // left.
-    final had = spent + (amount.isPositive ? amount : Money.zero);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final caption = TextStyle(fontSize: 12, color: palette.muted);
     final name = Text(
@@ -921,19 +917,11 @@ class _CategoryRow extends StatelessWidget {
       style: const TextStyle(fontSize: 15),
     );
     final available = AvailablePill(amount);
-    final bar = categoryBar(state, category, month);
+    final bar = categoryBar(state, category.id, month);
     final status = <Widget>[
       if (!isCardPayment)
         Text(
-          spent.isPositive && had.isPositive
-              ? 'Spent ${spent.formatDollars()} of ${had.formatDollars()}'
-              : spent.isPositive
-              ? 'Spent ${spent.formatDollars()}'
-              : had.isPositive
-              ? '${had.formatDollars()} funded, nothing spent yet'
-              : outlook?.state == TargetGoalState.monthShort
-              ? 'Nothing funded yet'
-              : 'Nothing spent yet',
+          spentLine(state, category.id, month, outlook: outlook),
           key: ValueKey('spent-${category.id}'),
           style: caption,
         ),
@@ -979,7 +967,7 @@ class _CategoryRow extends StatelessWidget {
                 ],
               ),
             if (bar != null)
-              _MoneyBar(key: ValueKey('bar-${category.id}'), bar: bar),
+              MoneyBar(key: ValueKey('bar-${category.id}'), bar: bar),
             if (status.isNotEmpty)
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -1014,105 +1002,6 @@ class _CategoryRow extends StatelessWidget {
                 style: TextStyle(fontSize: 12, color: palette.problemText),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// What a Category's bar on the Budget month shows, in money: [spent] this
-/// month, [funded] still there to spend, and the [total] the bar stands for.
-/// Whatever [total] has beyond the two is what the goal still lacks, drawn
-/// empty. [over] is an overspent Category, drawn whole in problem orange.
-typedef CategoryBar = ({Money spent, Money funded, Money total, bool over});
-
-/// The bar for [category] in [month], or null when it has none: a Card
-/// Payment Category, or one with nothing spent, funded or asked for.
-///
-/// Without a goal the bar is what the Category had: spent, then what's left.
-/// A goal adds what it still lacks this month, the same Underfunded the
-/// "short this month" line and the Assign screen use, so the empty part and
-/// that line always agree. A By-date goal that isn't complete stands for its
-/// whole amount instead, matching its "of" line, so a goal saved for over
-/// many months fills up over those months.
-@visibleForTesting
-CategoryBar? categoryBar(
-  BudgetState state,
-  Category category,
-  CalendarMonth month,
-) {
-  if (category.cardAccountId != null) return null;
-  final available = state.available(category.id, month);
-  final spent = _spent(state, category, month);
-  if (available.isNegative) {
-    return (spent: spent, funded: Money.zero, total: spent, over: true);
-  }
-  var total = spent + available;
-  final target = state.target(category.id);
-  if (target is ByDateTarget && !target.isCompleteIn(month)) {
-    if (total.compareTo(target.amount) < 0) total = target.amount;
-  } else if (target != null) {
-    total = total + state.underfunded(category.id, month);
-  }
-  if (!total.isPositive) return null;
-  return (spent: spent, funded: available, total: total, over: false);
-}
-
-/// A Category's bar: what's been spent in the accent colour, what's funded
-/// but not yet spent in a light tint of it, and what the goal still lacks
-/// left empty. The words on the row say the same, so the colours are never
-/// the only way to tell.
-class _MoneyBar extends StatelessWidget {
-  const _MoneyBar({super.key, required this.bar});
-
-  final CategoryBar bar;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final total = bar.total.cents;
-    double part(Money amount) =>
-        total <= 0 ? 0 : (amount.cents / total).clamp(0, 1).toDouble();
-    final spent = bar.over ? 1.0 : part(bar.spent);
-    final funded = bar.over
-        ? 0.0
-        : part(bar.funded).clamp(0, 1 - spent).toDouble();
-    // Whole thousandths of the bar, so each part's flex is a positive whole
-    // number and a sliver too thin to see is left out.
-    final spentFlex = (spent * 1000).round();
-    final fundedFlex = (funded * 1000).round();
-    final emptyFlex = 1000 - spentFlex - fundedFlex;
-    return ExcludeSemantics(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(2),
-        child: SizedBox(
-          height: 4,
-          child: ColoredBox(
-            color: palette.zeroPill,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (spentFlex > 0)
-                  Expanded(
-                    flex: spentFlex,
-                    child: ColoredBox(
-                      key: const ValueKey('bar-spent'),
-                      color: bar.over ? palette.problemFill : palette.accent,
-                    ),
-                  ),
-                if (fundedFlex > 0)
-                  Expanded(
-                    flex: fundedFlex,
-                    child: ColoredBox(
-                      key: const ValueKey('bar-funded'),
-                      color: palette.accent.withValues(alpha: 0.4),
-                    ),
-                  ),
-                if (emptyFlex > 0)
-                  Expanded(flex: emptyFlex, child: const SizedBox.shrink()),
-              ],
-            ),
-          ),
         ),
       ),
     );
