@@ -110,7 +110,13 @@ Future<void> _lookAtPottery(WidgetTester tester) async {
   // The Assignment is there to read, but doesn't open the Assign sheet.
   await _tap(tester, find.text('Assigned').first);
   expect(find.text('+ 60.00'), findsOneWidget);
-  expect(find.byIcon(Icons.chevron_right), findsNothing);
+  expect(
+    find.descendant(
+      of: find.byType(CategoryHistoryScreen),
+      matching: find.byIcon(Icons.chevron_right),
+    ),
+    findsNothing,
+  );
 
   await _tap(tester, find.text('Spending'));
   await _tap(tester, find.text('Clay Studio'));
