@@ -129,7 +129,11 @@ void main() {
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    expect(find.text('\$100.00 of \$600.00'), findsOneWidget);
+    // Due in 7 months, this one included: \$85.72 of it now.
+    final due = CivilDate(seed.month.year, seed.month.month, 1).addMonths(6);
+    final by = due.year == seed.month.year ? formatDay(due) : formatDate(due);
+    expect(find.text('\$100.00 of \$85.72 this month'), findsOneWidget);
+    expect(find.text('\$100.00 of \$600.00 by $by'), findsOneWidget);
     expect(find.text('On track'), findsOneWidget);
   });
 
