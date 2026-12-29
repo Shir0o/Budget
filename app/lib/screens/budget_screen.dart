@@ -5,19 +5,19 @@ import '../flows.dart';
 import '../services.dart';
 import '../theme.dart';
 import '../widgets.dart';
-import 'add_account_screen.dart';
 import 'add_category_screen.dart';
 import 'assign_screen.dart';
 import 'budget_desktop.dart';
 import 'category_screen.dart';
+import 'goal_sheets.dart';
 import 'new_transaction_screen.dart';
 import 'search_screen.dart';
 import 'settings_screen.dart';
 import 'target_parts.dart';
 
 /// The Budget month (canvas: Main): Ready to Assign with the Assign
-/// button, then each category group's Categories with their Assigned and
-/// Available for the month.
+/// button, a tile each for goals that are short and overfunded, then each
+/// category group's Categories with what they spent and have Available.
 ///
 /// The first time a budget opens in a month, an automation run starts for
 /// that month (ticket 08).
@@ -32,10 +32,6 @@ class BudgetScreen extends StatefulWidget {
 
 class _BudgetScreenState extends State<BudgetScreen> {
   var _month = thisMonth();
-
-  /// Whether the list shows only the Categories short of their goal, after
-  /// a tap on the short line.
-  var _onlyShort = false;
 
   @override
   void initState() {
@@ -74,47 +70,34 @@ class _BudgetScreenState extends State<BudgetScreen> {
     );
   }
 
-  /// Fills every underfunded Target, in priority order, from Ready to
-  /// Assign. The person pressed this, so it doesn't skip Off Categories.
-  void _assignAll() {
-    final result = widget.engine.execute(AssignAllUnderfunded(month: _month));
-    setState(() {});
-    if (result is Rejected && result.reason == Rejection.noChange) {
-      _say(
-        widget.engine.state.readyToAssign(_month).isPositive
-            ? 'Nothing is underfunded.'
-            : 'Nothing in Ready to Assign.',
-      );
-    }
-  }
-
-  /// Returns anything above a Target's holding to Ready to Assign.
-  void _reduceOverfunding() {
-    final result = widget.engine.execute(ReduceOverfunding(month: _month));
-    setState(() {});
-    if (result is Rejected && result.reason == Rejection.noChange) {
-      _say('Nothing is overfunded.');
-    }
-  }
-
-  /// Shows what each Category holds beyond its Target, or all of its
-  /// Available when it has no Target, and returns the ticked ones to Ready
-  /// to Assign once the person confirms. Card Payment Categories and
-  /// overspent ones never appear.
-  Future<void> _returnExtra() async {
-    final extra = returnableExtra(widget.engine.state, _month);
-    if (extra.isEmpty) {
-      _say('Nothing extra to return.');
-      return;
-    }
-    final chosen = await showDialog<Set<String>>(
-      context: context,
-      builder: (_) => _ReturnExtraDialog(
-        extra: extra,
-        hasTarget: (id) => widget.engine.state.target(id) != null,
-      ),
+  /// Shows what each short goal still needs, and fills the ticked ones from
+  /// Ready to Assign once the person confirms. They pressed this, so it
+  /// doesn't skip Off Categories.
+  Future<void> _fundShort(Map<String, Money> short) async {
+    final chosen = await showFundShortSheet(
+      context,
+      state: widget.engine.state,
+      month: _month,
+      short: short,
     );
-    if (chosen == null || chosen.isEmpty || !mounted) return;
+    if (chosen == null || !mounted) return;
+    widget.engine.execute(
+      AssignAllUnderfunded(month: _month, categoryIds: chosen),
+    );
+    setState(() {});
+  }
+
+  /// Shows what each Category holds above its goal, and what sits in the ones
+  /// without a goal, and returns the ticked ones to Ready to Assign once the
+  /// person confirms.
+  Future<void> _reduce(List<(Category, Money)> extra) async {
+    final chosen = await showReduceSheet(
+      context,
+      state: widget.engine.state,
+      month: _month,
+      extra: extra,
+    );
+    if (chosen == null || !mounted) return;
     widget.engine.execute(ReturnExtra(month: _month, categoryIds: chosen));
     setState(() {});
   }
@@ -127,11 +110,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
       builder: (_) => _MonthPicker(month: month),
     );
     if (picked != null && mounted) setState(() => _month = picked);
-  }
-
-  void _say(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _open(Widget screen) async {
@@ -173,17 +151,21 @@ class _BudgetScreenState extends State<BudgetScreen> {
               when gap.isPositive)
             category.id: gap,
     };
-    final onlyShort = _onlyShort && short.isNotEmpty;
+    // What could go back to Ready to Assign. Only what is above a goal counts
+    // as overfunded; money without a goal is there because the person put it
+    // there, so it is offered in the list and never counted.
+    final extra = returnableExtra(state, month);
+    final over = {
+      for (final (category, amount) in extra)
+        if (hasGoal(state, category)) category.id: amount,
+    };
     final groups = [
       for (final group in state.categoryGroups)
         (
           group,
           [
             for (final category in state.categories)
-              if (category.groupId == group.id &&
-                  !category.archived &&
-                  (!onlyShort || short.containsKey(category.id)))
-                category,
+              if (category.groupId == group.id && !category.archived) category,
           ],
         ),
     ].where((entry) => entry.$2.isNotEmpty).toList();
@@ -207,6 +189,18 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         child: _MonthTitle(
                           month: month,
                           onTap: () => _pickMonth(month),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () =>
+                            _openFlow(NewTransactionScreen(engine: engine)),
+                        tooltip: 'New transaction',
+                        icon: const Icon(Icons.add),
+                        color: context.palette.accent,
+                        iconSize: 24,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 44,
+                          height: 44,
                         ),
                       ),
                       IconButton(
@@ -243,7 +237,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
                     onAssign: _assign,
                     unaccounted: state.unaccounted(thisMonth()),
                   ),
-                  _MonthSummary(state: state, month: month),
                 ],
               ),
             ),
@@ -260,17 +253,22 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                   children: [
-                    // It scrolls with the list, so a short window still has room for
-                    // the Categories.
-                    if (short.isNotEmpty)
+                    // They scroll with the list, so a short window still has
+                    // room for the Categories.
+                    if (short.isNotEmpty || over.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-                        child: _ShortLine(
-                          count: short.length,
-                          total: short.values.fold(Money.zero, (a, b) => a + b),
-                          filtering: onlyShort,
-                          onTap: () => setState(() => _onlyShort = !onlyShort),
+                        child: _GoalTiles(
+                          short: short,
+                          over: over,
+                          onShort: () => _fundShort(short),
+                          onOver: () => _reduce(extra),
                         ),
+                      ),
+                    if (groups.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 13, 10),
+                        child: _MonthSummary(state: state, month: month),
                       ),
                     for (final (group, categories) in groups) ...[
                       _GroupCard(
@@ -281,6 +279,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                               state: state,
                               category: category,
                               month: month,
+                              over: over[category.id],
                               onTap: () => _open(
                                 CategoryScreen(
                                   engine: engine,
@@ -301,98 +300,25 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           'money a job.',
                         ),
                       ),
-                    // Off the top of the month, so the Categories start higher.
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 2),
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 4,
-                        children: [
-                          TextButton.icon(
-                            key: const ValueKey('assign-all'),
-                            onPressed: _assignAll,
-                            icon: const Icon(
-                              Icons.playlist_add_check,
-                              size: 16,
-                            ),
-                            label: const Text('Assign all'),
-                          ),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        TextButton.icon(
+                          onPressed: () =>
+                              _openFlow(AddCategoryScreen(engine: engine)),
+                          icon: const Icon(Icons.add, size: 16),
+                          label: const Text('Add category'),
+                        ),
+                        // The overfunded tile opens the same list. Without it,
+                        // money that has no goal can still go back.
+                        if (over.isEmpty && extra.isNotEmpty)
                           TextButton.icon(
                             key: const ValueKey('return-extra'),
-                            onPressed: _returnExtra,
+                            onPressed: () => _reduce(extra),
                             icon: const Icon(Icons.undo, size: 16),
                             label: const Text('Return extra'),
                           ),
-                          TextButton.icon(
-                            key: const ValueKey('reduce-overfunding'),
-                            onPressed: _reduceOverfunding,
-                            icon: const Icon(Icons.unfold_less, size: 16),
-                            label: const Text('Reduce overfunding'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final stacked =
-                            MediaQuery.textScalerOf(context).scale(1) >
-                                _largeText ||
-                            constraints.maxWidth < 300;
-                        final pairedStyle = OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 48),
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                        );
-                        final addCategory = OutlinedButton(
-                          onPressed: () =>
-                              _openFlow(AddCategoryScreen(engine: engine)),
-                          style: stacked ? null : pairedStyle,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Add category',
-                              maxLines: 1,
-                              softWrap: false,
-                            ),
-                          ),
-                        );
-                        final addAccount = OutlinedButton(
-                          onPressed: () =>
-                              _openFlow(AddAccountScreen(engine: engine)),
-                          style: stacked ? null : pairedStyle,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Add account',
-                              maxLines: 1,
-                              softWrap: false,
-                            ),
-                          ),
-                        );
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 8,
-                          children: [
-                            OutlinedButton(
-                              onPressed: () => _openFlow(
-                                NewTransactionScreen(engine: engine),
-                              ),
-                              child: const Text('New transaction'),
-                            ),
-                            if (stacked) ...[
-                              addCategory,
-                              addAccount,
-                            ] else
-                              Row(
-                                spacing: 8,
-                                children: [
-                                  Expanded(child: addCategory),
-                                  Expanded(child: addAccount),
-                                ],
-                              ),
-                          ],
-                        );
-                      },
+                      ],
                     ),
                   ],
                 ),
@@ -698,8 +624,9 @@ class _MonthPickerState extends State<_MonthPicker> {
   }
 }
 
-/// One line under Ready to Assign: what the month's Categories spent, and
-/// how many Targets are met, on track and short.
+/// The line that heads the Categories: what they spent, how many Targets are
+/// met and on track, and the name of the one money column the rows show. The
+/// short ones have their own tile.
 class _MonthSummary extends StatelessWidget {
   const _MonthSummary({required this.state, required this.month});
 
@@ -710,7 +637,7 @@ class _MonthSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     var spent = Money.zero;
-    var met = 0, onTrack = 0, short = 0;
+    var met = 0, onTrack = 0;
     for (final category in state.categories) {
       if (category.archived) continue;
       spent = spent + _spent(state, category, month);
@@ -719,26 +646,22 @@ class _MonthSummary extends StatelessWidget {
           met++;
         case TargetGoalState.onTrack:
           onTrack++;
-        case TargetGoalState.monthShort:
-          short++;
-        case TargetGoalState.none || null:
+        case TargetGoalState.monthShort || TargetGoalState.none || null:
           break;
       }
     }
     final goals = [
       if (met > 0)
         TextSpan(
-          text: '$met met',
-          style: TextStyle(color: palette.positiveText),
+          text: met == 1 ? '1 goal met' : '$met goals met',
+          style: TextStyle(
+            color: palette.positiveText,
+            fontWeight: FontWeight.w500,
+          ),
         ),
       if (onTrack > 0) TextSpan(text: '$onTrack on track'),
-      if (short > 0)
-        TextSpan(
-          text: '$short short',
-          style: TextStyle(color: palette.problemText),
-        ),
     ];
-    return Text.rich(
+    final summary = Text.rich(
       key: const ValueKey('month-summary'),
       TextSpan(
         style: TextStyle(fontSize: 12, color: palette.inkSoft),
@@ -748,88 +671,190 @@ class _MonthSummary extends StatelessWidget {
             text: spent.formatDollars(),
             style: amountStyle(fontSize: 12, color: palette.inkSoft),
           ),
-          if (goals.isNotEmpty) ...[
-            const TextSpan(text: ' · Goals: '),
-            for (final (index, goal) in goals.indexed) ...[
-              if (index > 0) const TextSpan(text: ', '),
-              goal,
-            ],
+          for (final (index, goal) in goals.indexed) ...[
+            TextSpan(text: index == 0 ? ' · ' : ', '),
+            goal,
           ],
         ],
       ),
     );
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(child: summary),
+        Text(
+          'AVAILABLE',
+          style: TextStyle(
+            fontSize: 11,
+            letterSpacing: 0.88,
+            color: palette.muted,
+          ),
+        ),
+      ],
+    );
   }
 }
 
-/// A line under the month's summary when Categories are short of their goal
-/// this month: how many and what they still need. A tap shows only those
-/// Categories, and another shows them all again. Hidden when none is short.
-class _ShortLine extends StatelessWidget {
-  const _ShortLine({
-    required this.count,
-    required this.total,
-    required this.filtering,
-    required this.onTap,
+/// What needs a look this month, side by side: goals that are short, and
+/// Categories holding more than their goal. Each says how many and how much,
+/// and opens the list to act on. One with nothing to show isn't there.
+class _GoalTiles extends StatelessWidget {
+  const _GoalTiles({
+    required this.short,
+    required this.over,
+    required this.onShort,
+    required this.onOver,
   });
 
-  final int count;
-  final Money total;
-  final bool filtering;
-  final VoidCallback onTap;
+  final Map<String, Money> short;
+  final Map<String, Money> over;
+  final VoidCallback onShort;
+  final VoidCallback onOver;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final what = count == 1 ? '1 Category short' : '$count Categories short';
-    return Semantics(
-      button: true,
-      child: Material(
-        key: const ValueKey('short-line'),
-        color: palette.problemPill,
+    String total(Map<String, Money> amounts) =>
+        amounts.values.fold(Money.zero, (a, b) => a + b).formatDollars();
+    final tiles = [
+      if (short.isNotEmpty)
+        _GoalTile(
+          key: const ValueKey('short-tile'),
+          icon: Icons.error_outline,
+          iconColor: palette.problemText,
+          title: '${short.length} short',
+          amount: total(short),
+          what: 'to fund',
+          background: palette.problemPill,
+          border: palette.problemBorder,
+          titleColor: palette.problemText,
+          detailColor: palette.problemText,
+          onTap: onShort,
+        ),
+      if (over.isNotEmpty)
+        _GoalTile(
+          key: const ValueKey('overfunded-tile'),
+          icon: Icons.vertical_align_bottom,
+          iconColor: palette.accent,
+          title: '${over.length} overfunded',
+          amount: total(over),
+          what: 'extra',
+          background: palette.card,
+          border: palette.outline,
+          titleColor: palette.ink,
+          detailColor: palette.muted,
+          onTap: onOver,
+        ),
+    ];
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked =
+            MediaQuery.textScalerOf(context).scale(1) > _largeText ||
+            constraints.maxWidth < 300;
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: tiles,
+          );
+        }
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [for (final tile in tiles) Expanded(child: tile)],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _GoalTile extends StatelessWidget {
+  const _GoalTile({
+    super.key,
+    required this.icon,
+    required this.iconColor,
+    required this.title,
+    required this.amount,
+    required this.what,
+    required this.background,
+    required this.border,
+    required this.titleColor,
+    required this.detailColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String title;
+  final String amount;
+  final String what;
+  final Color background;
+  final Color border;
+  final Color titleColor;
+  final Color detailColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: Material(
+      color: background,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: border),
         borderRadius: BorderRadius.circular(12),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                spacing: 8,
-                children: [
-                  Icon(
-                    Icons.error_outline,
-                    size: 18,
-                    color: palette.problemText,
-                  ),
-                  Expanded(
-                    child: Text(
-                      '$what · ${total.formatDollars()} to fund',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: palette.problemText,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+            child: Row(
+              spacing: 9,
+              children: [
+                Icon(icon, size: 18, color: iconColor),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: titleColor,
+                        ),
                       ),
-                    ),
+                      Text.rich(
+                        TextSpan(
+                          style: TextStyle(fontSize: 12, color: detailColor),
+                          children: [
+                            TextSpan(
+                              text: amount,
+                              style: amountStyle(
+                                fontSize: 12,
+                                color: detailColor,
+                              ),
+                            ),
+                            TextSpan(text: ' $what'),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                  Text(
-                    filtering ? 'Show all' : 'Show',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: palette.problemText,
-                      decoration: TextDecoration.underline,
-                      decorationColor: palette.problemText,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+                Icon(Icons.chevron_right, size: 18, color: detailColor),
+              ],
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _GroupCard extends StatelessWidget {
@@ -853,29 +878,13 @@ class _GroupCard extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-            child: Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: context.palette.muted,
-                    ),
-                  ),
-                ),
-                // The one money column the rows show, named once per group.
-                Text(
-                  'AVAILABLE',
-                  style: TextStyle(
-                    fontSize: 11,
-                    letterSpacing: 0.88,
-                    color: context.palette.muted,
-                  ),
-                ),
-              ],
+            child: Text(
+              name,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: context.palette.muted,
+              ),
             ),
           ),
           ...children,
@@ -894,13 +903,43 @@ class _CategoryRow extends StatelessWidget {
     required this.state,
     required this.category,
     required this.month,
+    required this.over,
     required this.onTap,
   });
 
   final BudgetState state;
   final Category category;
   final CalendarMonth month;
+
+  /// What it holds above its goal, or null when it isn't overfunded.
+  final Money? over;
   final VoidCallback onTap;
+
+  /// The Target's state in a few words, so the row's line fits beside what
+  /// was spent. The Category screen says it in full.
+  String _status(TargetOutlook outlook) {
+    if (outlook.isProblem) {
+      return '${state.underfunded(category.id, month).formatDollars()} short';
+    }
+    if (over case final over?) return '${over.formatDollars()} over goal';
+    return outlook.state == TargetGoalState.onTrack
+        ? 'On track'
+        : outlook.label;
+  }
+
+  /// What was spent of what the Category had. A By-date goal still filling up
+  /// says how far along it is instead, until something is spent.
+  String _spentLine(TargetOutlook? outlook) {
+    if (outlook?.state == TargetGoalState.onTrack &&
+        !_spent(state, category, month).isPositive) {
+      final held = state.available(category.id, month);
+      final goal = state.targetHolding(category.id, month);
+      if (goal != null) {
+        return '${held.formatDollars()} of ${goal.formatDollars()}';
+      }
+    }
+    return spentLine(state, category.id, month, outlook: outlook);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -921,13 +960,19 @@ class _CategoryRow extends StatelessWidget {
     final status = <Widget>[
       if (!isCardPayment)
         Text(
-          spentLine(state, category.id, month, outlook: outlook),
+          _spentLine(outlook),
           key: ValueKey('spent-${category.id}'),
           style: caption,
         ),
-      if (outlook != null)
+      if (over case final over? when isCardPayment)
         Text(
-          outlook.label,
+          '${over.formatDollars()} more than the card owes',
+          key: ValueKey('over-${category.id}'),
+          style: caption,
+        )
+      else if (outlook != null)
+        Text(
+          _status(outlook),
           key: ValueKey('target-${category.id}'),
           style: TextStyle(
             fontSize: 12,
@@ -1004,78 +1049,6 @@ class _CategoryRow extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// The list "Return extra" asks about: each Category and what would go back
-/// to Ready to Assign, ticked, so the person can keep one before confirming.
-class _ReturnExtraDialog extends StatefulWidget {
-  const _ReturnExtraDialog({required this.extra, required this.hasTarget});
-
-  final List<(Category, Money)> extra;
-  final bool Function(String categoryId) hasTarget;
-
-  @override
-  State<_ReturnExtraDialog> createState() => _ReturnExtraDialogState();
-}
-
-class _ReturnExtraDialogState extends State<_ReturnExtraDialog> {
-  late final _chosen = {for (final (category, _) in widget.extra) category.id};
-
-  @override
-  Widget build(BuildContext context) {
-    var total = Money.zero;
-    for (final (category, amount) in widget.extra) {
-      if (_chosen.contains(category.id)) total = total + amount;
-    }
-    return AlertDialog(
-      title: const Text('Return extra to Ready to Assign?'),
-      content: SizedBox(
-        width: double.maxFinite,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Text(
-              'Above its goal, or everything in a Category without a goal.',
-              style: TextStyle(fontSize: 13, color: context.palette.muted),
-            ),
-            const SizedBox(height: 8),
-            for (final (category, amount) in widget.extra)
-              CheckboxListTile(
-                key: ValueKey('return-${category.id}'),
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                value: _chosen.contains(category.id),
-                onChanged: (checked) => setState(
-                  () => checked == true
-                      ? _chosen.add(category.id)
-                      : _chosen.remove(category.id),
-                ),
-                title: Text(category.name),
-                subtitle: Text(
-                  widget.hasTarget(category.id) ? 'Above its goal' : 'No goal',
-                ),
-                secondary: Text(
-                  amount.formatDollars(),
-                  style: amountStyle(fontSize: 13),
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: _chosen.isEmpty
-              ? null
-              : () => Navigator.of(context).pop(Set.of(_chosen)),
-          child: Text('Return ${total.formatDollars()}'),
-        ),
-      ],
     );
   }
 }

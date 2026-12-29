@@ -554,27 +554,21 @@ CommandResult _decide(Command command, BudgetState state, _Stamp stamp) {
         stamp.event(EventType.categoryArchived, {'categoryId': categoryId}),
       ]);
 
-    case AssignAllUnderfunded(:final month):
-      var remaining = state.readyToAssign(month);
-      final events = <Event>[];
-      if (remaining.isPositive) {
-        for (final category in state.priority) {
-          if (!remaining.isPositive) break;
-          final gap = state.underfunded(category.id, month);
-          if (!gap.isPositive) continue;
-          final amount = gap.compareTo(remaining) < 0 ? gap : remaining;
-          remaining -= amount;
-          events.add(
-            _assignment(
-              stamp,
-              category.id,
-              month,
-              amount,
-              note: 'assigned all underfunded',
-            ),
-          );
-        }
-      }
+    case AssignAllUnderfunded(:final month, :final categoryIds):
+      final events = <Event>[
+        for (final (category, amount) in underfundedFill(
+          state,
+          month,
+          categoryIds: categoryIds,
+        ))
+          _assignment(
+            stamp,
+            category.id,
+            month,
+            amount,
+            note: 'assigned all underfunded',
+          ),
+      ];
       if (events.isEmpty) return const Rejected(Rejection.noChange);
       return Accepted(events);
 
@@ -949,23 +943,44 @@ bool _wouldMakeLaterAvailableNegative(
   return false;
 }
 
-/// Caps [excess] so reducing [categoryId] in [month] never drives its
-/// Available negative in [month] or any later month that inherits the change.
+/// What [AssignAllUnderfunded] would assign in [month], Category by Category
+/// in priority order: each one's Underfunded until Ready to Assign reaches
+/// 0.00, so the last may get only part of what it lacks. Only the Categories
+/// in [categoryIds] when it is given.
+List<(Category, Money)> underfundedFill(
+  BudgetState state,
+  CalendarMonth month, {
+  Set<String>? categoryIds,
+}) {
+  final fill = <(Category, Money)>[];
+  var remaining = state.readyToAssign(month);
+  for (final category in state.priority) {
+    if (!remaining.isPositive) break;
+    if (categoryIds != null && !categoryIds.contains(category.id)) continue;
+    final gap = state.underfunded(category.id, month);
+    if (!gap.isPositive) continue;
+    final amount = gap.compareTo(remaining) < 0 ? gap : remaining;
+    remaining -= amount;
+    fill.add((category, amount));
+  }
+  return fill;
+}
+
 /// What [ReturnExtra] would take back in [month], Category by Category in
-/// priority order: the Available above what a Target holds, or all of the
-/// Available when there is no Target. Card Payment Categories are left out,
-/// and so is a Target with no fixed amount to hold (a passed By-date, a
-/// Driven-by-schedule). Each amount is capped so no later month of the
-/// Category goes below zero.
+/// priority order: the Available above what a Target holds, above what the
+/// card owes for a Card Payment Category, or all of the Available when there
+/// is no Target. The ones with a Target or a card are what
+/// [ReduceOverfunding] takes. A Target with no fixed amount to hold (a passed
+/// By-date, a Driven-by-schedule) is left out. Each amount is capped so no
+/// later month of the Category goes below zero.
 List<(Category, Money)> returnableExtra(
   BudgetState state,
   CalendarMonth month,
 ) {
   final extra = <(Category, Money)>[];
   for (final category in state.priority) {
-    if (category.cardAccountId != null) continue;
     final Money holding;
-    if (state.target(category.id) == null) {
+    if (category.cardAccountId == null && state.target(category.id) == null) {
       holding = Money.zero;
     } else if (state.targetHolding(category.id, month) case final held?) {
       holding = held;
@@ -979,6 +994,8 @@ List<(Category, Money)> returnableExtra(
   return extra;
 }
 
+/// Caps [excess] so reducing [categoryId] in [month] never drives its
+/// Available negative in [month] or any later month that inherits the change.
 Money _maxSafeReduction(
   BudgetState state,
   String categoryId,

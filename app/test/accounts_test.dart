@@ -132,7 +132,7 @@ void main() {
     );
     await _pump(tester, seed.app());
 
-    await _tap(tester, find.text('New transaction'));
+    await _tap(tester, find.byTooltip('New transaction'));
     await _tap(tester, find.text('Transfer'));
     await tester.enterText(
       find.byKey(const ValueKey('transaction-amount')),

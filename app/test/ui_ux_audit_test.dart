@@ -80,6 +80,13 @@ BudgetEngine _seed() {
       target: const KeepAtLeastTarget(amount: Money(10000)),
     ),
   );
+  // $1.50 above its goal once the cafe is paid, so both tiles show.
+  engine.execute(
+    SetTarget(
+      categoryId: dining,
+      target: const KeepAtLeastTarget(amount: Money(1000)),
+    ),
+  );
   engine.execute(
     SetAssignment(categoryId: groceries, month: month, amount: Money(6000)),
   );
@@ -307,38 +314,27 @@ void _expectReadyToAssignFits(WidgetTester tester, String view) {
   );
 }
 
-/// Fails if the Budget footer buttons are clipped by the bottom navigation or
-/// if Add category and Add account are not paired side by side.
-void _expectBudgetFooterLayout(WidgetTester tester, String view) {
-  Rect buttonRect(String label) => tester.getRect(
-    find.ancestor(
-      of: find.descendant(
-        of: find.byType(BudgetScreen),
-        matching: find.text(label),
-      ),
-      matching: find.byType(OutlinedButton),
-    ),
-  );
-  final nav = tester.getRect(find.byType(MainNav));
-  final newTransaction = buttonRect('New transaction');
-  final addCategory = buttonRect('Add category');
-  final addAccount = buttonRect('Add account');
-  for (final (label, rect) in [
-    ('New transaction', newTransaction),
-    ('Add category', addCategory),
-    ('Add account', addAccount),
-  ]) {
-    expect(
-      rect.bottom,
-      lessThanOrEqualTo(nav.top + 0.01),
-      reason: '$label on $view is clipped by MainNav',
-    );
-  }
-  expect(
-    (addCategory.top - addAccount.top).abs(),
-    lessThan(1.0),
-    reason: 'Add category and Add account on $view are not side by side',
-  );
+/// Opens the list behind the tile with [key] from the Budget month, checks it,
+/// then backs out so nothing moves.
+Future<void> _openTile(
+  WidgetTester tester,
+  String view, {
+  required String key,
+  required String title,
+  required String capture,
+}) async {
+  final tile = find.byKey(ValueKey(key));
+  await tester.ensureVisible(tile);
+  await tester.pumpAndSettle();
+  await tester.tap(tile);
+  await tester.pumpAndSettle();
+  expect(find.text(title), findsOneWidget);
+  _expectNoOverflow(tester, '$view: $title');
+  await _expectGuidelines(tester, '$view: $title');
+  await _capture(tester, capture);
+  await tester.tap(find.text('Cancel'));
+  await tester.pumpAndSettle();
+  expect(find.text(title), findsNothing);
 }
 
 /// Opens the month picker by tapping the month title, checks it, then taps
@@ -454,14 +450,28 @@ Future<void> _capturePrimaryViews(
   expect(find.text('READY TO ASSIGN'), findsOneWidget);
   _expectMonthTitleFits(tester, view);
   _expectReadyToAssignFits(tester, view);
-  if (prefix == 'light' || prefix == 'dark') {
-    _expectBudgetFooterLayout(tester, view);
-  }
   await _capture(tester, home);
 
   // The month picker, opened from the title and closed on the same month.
   await _openMonthPicker(tester, view);
   _expectNoOverflow(tester, '$view after the month picker');
+
+  // The lists behind the two tiles, opened and cancelled.
+  await _openTile(
+    tester,
+    view,
+    key: 'short-tile',
+    title: 'Fund short goals',
+    capture: '${prefix}_fund_short',
+  );
+  await _openTile(
+    tester,
+    view,
+    key: 'overfunded-tile',
+    title: 'Reduce overfunded',
+    capture: '${prefix}_reduce',
+  );
+  _expectNoOverflow(tester, '$view after the tiles');
 
   // Settings, opened from the header and closed with its Back arrow.
   await _openSettings(tester, view, capture: '${prefix}_settings');

@@ -946,14 +946,7 @@ void main() {
     final seed = _MonthSeed();
     await _pumpAt(tester, const Size(915, 412), seed.engine);
 
-    final button = find.widgetWithText(OutlinedButton, 'New transaction');
-    // A 412 px-tall landscape phone puts the action stack below the fold, so
-    // scroll the month's list until the flow button is built and visible.
-    await tester.scrollUntilVisible(
-      button,
-      200,
-      scrollable: find.byType(Scrollable).first,
-    );
+    final button = find.byTooltip('New transaction');
     await tester.tap(button);
     await tester.pumpAndSettle();
 
@@ -1379,16 +1372,7 @@ void main() {
     final seed = _MonthSeed();
     await _pumpAt(tester, const Size(390, 844), seed.engine);
 
-    final button = find.widgetWithText(OutlinedButton, 'New transaction');
-    // The month's rows can run past the screen, so scroll to the end, where
-    // the footer sits clear of the bottom navigation.
-    await tester.ensureVisible(button);
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
-    await tester.pumpAndSettle();
-    expect(
-      tester.getRect(button).bottom,
-      lessThanOrEqualTo(tester.getRect(find.byType(MainNav)).top + 0.01),
-    );
+    final button = find.byTooltip('New transaction');
     await tester.tap(button);
     await tester.pumpAndSettle();
 

@@ -129,7 +129,8 @@ void main() {
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    expect(find.text('On track to goal · 100.00 of 600.00'), findsOneWidget);
+    expect(find.text('\$100.00 of \$600.00'), findsOneWidget);
+    expect(find.text('On track'), findsOneWidget);
   });
 
   testWidgets('Assign accepts the checked lines of the Suggestion Batch as '

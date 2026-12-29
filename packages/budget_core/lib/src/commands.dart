@@ -547,11 +547,13 @@ const acceptedSuggestionNote = 'accepted automation suggestion';
 /// Fills every active Category that has a Target and is short in [month],
 /// in priority order, from Ready to Assign until it reaches 0.00. This is
 /// the person's own one-tap action, so it fills a Category whatever its
-/// Automation Mode says.
+/// Automation Mode says. `underfundedFill` lists what that is for [month];
+/// [categoryIds] fills only the Categories it names.
 final class AssignAllUnderfunded extends Command {
-  const AssignAllUnderfunded({required this.month});
+  const AssignAllUnderfunded({required this.month, this.categoryIds});
 
   final CalendarMonth month;
+  final Set<String>? categoryIds;
 }
 
 /// Takes the amount above what its Target needs in [month] out of each
@@ -564,10 +566,11 @@ final class ReduceOverfunding extends Command {
 }
 
 /// Returns the extra in each Category named in [categoryIds] to Ready to
-/// Assign: what it holds above its Target, or all of its Available when it
-/// has no Target. `returnableExtra` lists what that is for [month]; a named
-/// Category with nothing extra, a Card Payment Category or one with a
-/// Target but no fixed amount to hold is left alone.
+/// Assign: what it holds above its Target, above what the card owes for a
+/// Card Payment Category, or all of its Available when it has no Target.
+/// `returnableExtra` lists what that is for [month]; a named Category with
+/// nothing extra, or one with a Target but no fixed amount to hold, is left
+/// alone.
 final class ReturnExtra extends Command {
   const ReturnExtra({required this.month, required this.categoryIds});
 

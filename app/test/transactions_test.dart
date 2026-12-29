@@ -119,7 +119,7 @@ void main() {
     final seed = _Seed();
     await _pump(tester, seed.app());
 
-    await _tap(tester, find.text('New transaction'));
+    await _tap(tester, find.byTooltip('New transaction'));
     await _enter(tester, 'transaction-amount', '120');
     await _enter(tester, 'transaction-payee', 'Target');
     await _tap(tester, find.text('Choose'));
@@ -168,7 +168,7 @@ void main() {
     await _pump(tester, seed.app());
     final before = seed.log.readAll().length;
 
-    await _tap(tester, find.text('New transaction'));
+    await _tap(tester, find.byTooltip('New transaction'));
     await _enter(tester, 'transaction-amount', '9.75');
     await _enter(tester, 'transaction-payee', 'Corner Store');
     await _enter(tester, 'transaction-memo', 'card 4111 1111 1111 1111');
@@ -195,7 +195,7 @@ void main() {
     await _pump(tester, seed.app());
     expect(find.text('\$500.00'), findsOneWidget);
 
-    await _tap(tester, find.text('New transaction'));
+    await _tap(tester, find.byTooltip('New transaction'));
     await _enter(tester, 'transaction-amount', '9.75');
     await _tap(tester, find.text('Save'));
 

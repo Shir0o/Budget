@@ -119,6 +119,16 @@ Future<void> _goToMonth(
   );
 }
 
+RepeatingTarget _monthly(_Seed seed, int cents) => RepeatingTarget(
+  amount: Money(cents),
+  every: 1,
+  interval: TargetInterval.months,
+  nextDue: CivilDate(seed.month.year, seed.month.month, 1),
+);
+
+Finder _in(Finder of, Finder matching, {bool self = false}) =>
+    find.descendant(of: of, matching: matching, matchRoot: self);
+
 Future<void> _assign(WidgetTester tester, String amount) async {
   await _tap(tester, find.text('Assign'));
   await tester.enterText(find.byKey(const ValueKey('assign-amount')), amount);
@@ -365,7 +375,7 @@ void main() {
     seed.engine.execute(
       SetTarget(
         categoryId: seed.groceries,
-        target: KeepAtLeastTarget(amount: const Money(4000)),
+        target: KeepAtLeastTarget(amount: const Money(5000)),
       ),
     );
     seed.assign(seed.groceries, 6000);
@@ -380,40 +390,80 @@ void main() {
     expect(find.text('ASSIGNED'), findsNothing);
     expect(find.text('Nothing spent yet'), findsOneWidget); // Dining out
     expect(find.byKey(const ValueKey('month-summary')), findsOneWidget);
-    // Nothing is short, so there is no short line.
-    expect(find.byKey(const ValueKey('short-line')), findsNothing);
+    // Nothing is short or overfunded, so there are no tiles.
+    expect(find.byKey(const ValueKey('short-tile')), findsNothing);
+    expect(find.byKey(const ValueKey('overfunded-tile')), findsNothing);
   });
 
-  testWidgets('the short line counts short Categories and shows only them', (
+  testWidgets('the short tile counts short goals and funds the ticked ones', (
     tester,
   ) async {
     final seed = _Seed();
-    final due = CivilDate(seed.month.year, seed.month.month, 1);
-    seed.engine.execute(
-      SetTarget(
-        categoryId: seed.dining,
-        target: RepeatingTarget(
-          amount: const Money(10000),
-          every: 1,
-          interval: TargetInterval.months,
-          nextDue: due,
-        ),
-      ),
-    );
+    for (final categoryId in [seed.groceries, seed.dining]) {
+      seed.engine.execute(
+        SetTarget(categoryId: categoryId, target: _monthly(seed, 10000)),
+      );
+    }
+    seed.assign(seed.groceries, 7500); // $25.00 short
     seed.assign(seed.dining, 6000); // $40.00 short
     await tester.pumpWidget(seed.app());
     await tester.pumpAndSettle();
 
-    expect(find.text('1 Category short · \$40.00 to fund'), findsOneWidget);
-    expect(find.text('Groceries'), findsOneWidget);
+    final tile = find.byKey(const ValueKey('short-tile'));
+    expect(_in(tile, find.text('2 short')), findsOneWidget);
+    expect(_in(tile, find.text('\$65.00 to fund')), findsOneWidget);
+    expect(find.text('\$25.00 short'), findsOneWidget);
+    expect(find.text('\$40.00 short'), findsOneWidget);
 
-    await _tap(tester, find.byKey(const ValueKey('short-line')));
-    expect(find.text('Groceries'), findsNothing);
-    expect(find.text('Dining out'), findsOneWidget);
-    expect(find.text('Show all'), findsOneWidget);
+    // Cancel changes nothing.
+    await _tap(tester, tile);
+    expect(find.text('Assign \$65.00'), findsOneWidget);
+    expect(find.text('\$365.00 → \$300.00'), findsOneWidget);
+    await _tap(tester, find.text('Cancel'));
+    expect(seed.state.assigned(seed.dining, seed.month), const Money(6000));
 
-    await _tap(tester, find.byKey(const ValueKey('short-line')));
-    expect(find.text('Groceries'), findsOneWidget);
+    await _tap(tester, tile);
+    await _tap(tester, find.byKey(ValueKey('tick-${seed.groceries}')));
+    await _tap(tester, find.text('Assign \$40.00'));
+
+    final state = seed.state;
+    expect(state.assigned(seed.groceries, seed.month), const Money(7500));
+    expect(state.assigned(seed.dining, seed.month), const Money(10000));
+    expect(_in(tile, find.text('1 short')), findsOneWidget);
+  });
+
+  testWidgets('funding short goals never takes Ready to Assign below zero', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    seed.engine.execute(
+      SetTarget(categoryId: seed.dining, target: _monthly(seed, 30000)),
+    );
+    seed.assign(seed.groceries, 40000); // leaves \$100.00
+    await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
+
+    await _tap(tester, find.byKey(const ValueKey('short-tile')));
+    expect(
+      find.text('Covers \$100.00 of \$300.00, in priority order.'),
+      findsOneWidget,
+    );
+    await _tap(tester, find.text('Assign \$100.00'));
+    expect(seed.state.assigned(seed.dining, seed.month), const Money(10000));
+    expect(seed.state.readyToAssign(seed.month), Money.zero);
+
+    // With nothing left the list still opens, but there is nothing to do.
+    await _tap(tester, find.byKey(const ValueKey('short-tile')));
+    expect(
+      find.text('Nothing in Ready to Assign to fund these.'),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<FilledButton>(find.byKey(const ValueKey('sheet-confirm')))
+          .onPressed,
+      isNull,
+    );
   });
 
   testWidgets('the Categories start right under Ready to Assign', (
@@ -437,71 +487,75 @@ void main() {
     expect(first.top - bar.bottom, lessThan(160));
   });
 
-  testWidgets('Return extra asks first, then returns only the ticked '
-      'Categories', (tester) async {
+  testWidgets('the overfunded tile counts only what is above a goal, and '
+      'returns the ticked ones', (tester) async {
     final seed = _Seed();
     seed.engine.execute(
       SetTarget(
         categoryId: seed.groceries,
-        target: KeepAtLeastTarget(amount: const Money(4000)),
+        target: const KeepAtLeastTarget(amount: Money(4000)),
       ),
     );
     seed.assign(seed.groceries, 6000); // $20.00 above its goal
-    seed.assign(seed.dining, 3000); // no goal: all $30.00
+    seed.assign(seed.dining, 3000); // no goal: offered, never counted
     await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
 
-    await _tap(tester, find.byKey(const ValueKey('return-extra')));
-    expect(find.text('Return extra to Ready to Assign?'), findsOneWidget);
-    expect(find.text('\$20.00'), findsOneWidget);
-    expect(find.text('\$30.00'), findsOneWidget);
-    expect(find.text('Return \$50.00'), findsOneWidget);
+    final tile = find.byKey(const ValueKey('overfunded-tile'));
+    expect(_in(tile, find.text('1 overfunded')), findsOneWidget);
+    expect(_in(tile, find.text('\$20.00 extra')), findsOneWidget);
+    expect(find.text('\$20.00 over goal'), findsOneWidget);
+    // The tile opens the list, so there is no second way in.
+    expect(find.byKey(const ValueKey('return-extra')), findsNothing);
 
-    // Cancel changes nothing.
+    // Only the goal starts ticked. Cancel changes nothing.
+    await _tap(tester, tile);
+    expect(find.text('Goal \$40.00 · holds \$60.00'), findsOneWidget);
+    expect(find.text('Holds \$30.00'), findsOneWidget);
+    expect(find.text('Move \$20.00'), findsOneWidget);
+    expect(find.text('\$410.00 → \$430.00'), findsOneWidget);
     await _tap(tester, find.text('Cancel'));
-    expect(seed.state.assigned(seed.dining, seed.month), const Money(3000));
+    expect(seed.state.assigned(seed.groceries, seed.month), const Money(6000));
 
-    await _tap(tester, find.byKey(const ValueKey('return-extra')));
-    await _tap(tester, find.byKey(ValueKey('return-${seed.dining}')));
-    await _tap(tester, find.text('Return \$20.00'));
-
-    final state = seed.state;
+    await _tap(tester, tile);
+    await _tap(tester, find.text('Move \$20.00'));
+    var state = seed.state;
     expect(state.available(seed.groceries, seed.month), const Money(4000));
     expect(state.assigned(seed.dining, seed.month), const Money(3000));
     expect(state.readyToAssign(seed.month), const Money(43000));
+
+    // Nothing is above a goal now, so the tile is gone. Money without a goal
+    // can still go back, once the person ticks it.
+    expect(tile, findsNothing);
+    await _tap(tester, find.byKey(const ValueKey('return-extra')));
+    expect(find.text('Above their goal'), findsNothing);
+    await _tap(tester, find.byKey(ValueKey('tick-${seed.dining}')));
+    await _tap(tester, find.text('Move \$30.00'));
+    state = seed.state;
+    expect(state.available(seed.dining, seed.month), Money.zero);
+    expect(find.byKey(const ValueKey('return-extra')), findsNothing);
   });
 
-  testWidgets('Assign all fills Targets, and Reduce overfunding returns the '
-      'extra', (tester) async {
+  testWidgets('a By-date goal filling up says how far along it is', (
+    tester,
+  ) async {
     final seed = _Seed();
-    final due = CivilDate(seed.month.year, seed.month.month, 1);
-    for (final categoryId in [seed.groceries, seed.dining]) {
-      seed.engine.execute(
-        SetTarget(
-          categoryId: categoryId,
-          target: RepeatingTarget(
-            amount: const Money(30000),
-            every: 1,
-            interval: TargetInterval.months,
-            nextDue: due,
-          ),
+    final due = seed.month.next.next;
+    seed.engine.execute(
+      SetTarget(
+        categoryId: seed.dining,
+        target: ByDateTarget(
+          amount: const Money(30000),
+          date: CivilDate(due.year, due.month, 1),
         ),
-      );
-    }
-    // Groceries is funded past its Target, so Dining gets what is left.
-    seed.assign(seed.groceries, 40000);
+      ),
+    );
+    seed.assign(seed.dining, 10000);
     await tester.pumpWidget(seed.app());
+    await tester.pumpAndSettle();
 
-    await _tap(tester, find.byKey(const ValueKey('assign-all')));
-    var state = seed.state;
-    expect(state.assigned(seed.groceries, seed.month), const Money(40000));
-    expect(state.assigned(seed.dining, seed.month), const Money(10000));
-    expect(state.readyToAssign(seed.month), Money.zero);
-
-    await _tap(tester, find.byKey(const ValueKey('reduce-overfunding')));
-    state = seed.state;
-    expect(state.assigned(seed.groceries, seed.month), const Money(30000));
-    expect(state.assigned(seed.dining, seed.month), const Money(10000));
-    expect(state.readyToAssign(seed.month), const Money(10000));
+    expect(find.text('\$100.00 of \$300.00'), findsOneWidget);
+    expect(find.text('On track'), findsOneWidget);
   });
 
   group('each row\'s bar shows spent, funded and what the goal lacks', () {
@@ -541,7 +595,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('\$40.00 funded, nothing spent yet'), findsOneWidget);
       expect(
-        find.text('Month goal not met · 60.00 short this month'),
+        _in(
+          find.byKey(ValueKey('target-${seed.dining}')),
+          find.text('\$60.00 short'),
+          self: true,
+        ),
         findsOneWidget,
       );
       expect(part(seed.dining, 'bar-funded'), findsOneWidget);
