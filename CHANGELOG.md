@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.35.1](https://github.com/Shir0o/Budget/compare/v1.35.0...v1.35.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* attach the Mac build when its release job is retried ([#175](https://github.com/Shir0o/Budget/issues/175)) ([cd84539](https://github.com/Shir0o/Budget/commit/cd8453991fc6e7eb48be56b6b0b1fbd63add89b1))
+
 ## [1.35.0](https://github.com/Shir0o/Budget/compare/v1.34.0...v1.35.0) (2026-12-29)
 
 
