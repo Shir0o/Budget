@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.36.0](https://github.com/Shir0o/Budget/compare/v1.35.1...v1.36.0) (2026-12-29)
+
+
+### Features
+
+* **categories:** add Undo snackbar after archiving a category ([#181](https://github.com/Shir0o/Budget/issues/181)) ([4d5adf1](https://github.com/Shir0o/Budget/commit/4d5adf1ce7ba03e483b10fba617838455d2dc6d0))
+* open archived Categories from the Budget month ([#177](https://github.com/Shir0o/Budget/issues/177)) ([842ffb8](https://github.com/Shir0o/Budget/commit/842ffb808eac65e59ec63a2ede234b298e1e263d))
+* show this month's share and the total for goals with a later date ([#178](https://github.com/Shir0o/Budget/issues/178)) ([31b982e](https://github.com/Shir0o/Budget/commit/31b982e25ba6d7f6ad36fb113967b1e88b85e2ee))
+
 ## [1.35.1](https://github.com/Shir0o/Budget/compare/v1.35.0...v1.35.1) (2026-12-29)
 
 
