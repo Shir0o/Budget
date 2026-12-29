@@ -1,4 +1,5 @@
 import 'package:budget/app.dart';
+import 'package:budget/screens/budget_screen.dart';
 import 'package:budget/widgets.dart';
 import 'package:budget_core/budget_core.dart';
 import 'package:flutter/material.dart';
@@ -500,5 +501,149 @@ void main() {
     expect(state.assigned(seed.groceries, seed.month), const Money(30000));
     expect(state.assigned(seed.dining, seed.month), const Money(10000));
     expect(state.readyToAssign(seed.month), const Money(10000));
+  });
+
+  group('each row\'s bar shows spent, funded and what the goal lacks', () {
+    void repeating(_Seed seed, String categoryId, int cents) =>
+        seed.engine.execute(
+          SetTarget(
+            categoryId: categoryId,
+            target: RepeatingTarget(
+              amount: Money(cents),
+              every: 1,
+              interval: TargetInterval.months,
+              nextDue: CivilDate(seed.month.year, seed.month.month, 1),
+            ),
+          ),
+        );
+
+    CategoryBar? bar(_Seed seed, String categoryId) =>
+        categoryBar(seed.state, seed.state.category(categoryId)!, seed.month);
+
+    Finder part(String categoryId, String key) => find.descendant(
+      of: find.byKey(ValueKey('bar-$categoryId')),
+      matching: find.byKey(ValueKey(key)),
+    );
+
+    testWidgets('partly funded and nothing spent', (tester) async {
+      final seed = _Seed();
+      repeating(seed, seed.dining, 10000);
+      seed.assign(seed.dining, 4000);
+
+      expect(bar(seed, seed.dining), (
+        spent: Money.zero,
+        funded: const Money(4000),
+        total: const Money(10000),
+        over: false,
+      ));
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+      expect(find.text('\$40.00 funded, nothing spent yet'), findsOneWidget);
+      expect(
+        find.text('Month goal not met · 60.00 short this month'),
+        findsOneWidget,
+      );
+      expect(part(seed.dining, 'bar-funded'), findsOneWidget);
+      expect(part(seed.dining, 'bar-spent'), findsNothing);
+      // The funded part is 40% of the bar, not an empty bar.
+      final whole = tester.getSize(find.byKey(ValueKey('bar-${seed.dining}')));
+      final funded = tester.getSize(part(seed.dining, 'bar-funded'));
+      expect(funded.width / whole.width, closeTo(0.4, 0.01));
+    });
+
+    testWidgets('partly funded and partly spent', (tester) async {
+      final seed = _Seed();
+      repeating(seed, seed.dining, 10000);
+      seed.assign(seed.dining, 4000);
+      seed.spend(seed.dining, 1000);
+
+      expect(bar(seed, seed.dining), (
+        spent: const Money(1000),
+        funded: const Money(3000),
+        total: const Money(10000),
+        over: false,
+      ));
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+      expect(find.text('Spent \$10.00 of \$40.00'), findsOneWidget);
+      expect(part(seed.dining, 'bar-spent'), findsOneWidget);
+      expect(part(seed.dining, 'bar-funded'), findsOneWidget);
+    });
+
+    test('money carried over counts as funded', () {
+      final seed = _Seed();
+      repeating(seed, seed.dining, 10000);
+      seed.assign(seed.dining, 6000, month: seed.month.previous);
+
+      final result = bar(seed, seed.dining)!;
+      expect(result.funded, const Money(6000));
+      // The empty part is exactly what the row says is short.
+      expect(
+        result.total - result.spent - result.funded,
+        seed.state.underfunded(seed.dining, seed.month),
+      );
+    });
+
+    test('fully funded', () {
+      final seed = _Seed();
+      repeating(seed, seed.dining, 10000);
+      seed.assign(seed.dining, 10000);
+      seed.spend(seed.dining, 2500);
+
+      expect(bar(seed, seed.dining), (
+        spent: const Money(2500),
+        funded: const Money(7500),
+        total: const Money(10000),
+        over: false,
+      ));
+    });
+
+    testWidgets('overspent', (tester) async {
+      final seed = _Seed();
+      seed.assign(seed.dining, 1000);
+      seed.spend(seed.dining, 3000);
+
+      expect(bar(seed, seed.dining)!.over, isTrue);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+      expect(part(seed.dining, 'bar-spent'), findsOneWidget);
+      expect(part(seed.dining, 'bar-funded'), findsNothing);
+    });
+
+    test('no goal', () {
+      final seed = _Seed();
+      seed.assign(seed.dining, 5000);
+      seed.spend(seed.dining, 2000);
+
+      expect(bar(seed, seed.dining), (
+        spent: const Money(2000),
+        funded: const Money(3000),
+        total: const Money(5000),
+        over: false,
+      ));
+      // No goal, nothing funded, nothing spent: no bar at all.
+      expect(bar(seed, seed.groceries), isNull);
+    });
+
+    test('a save-by-date goal fills toward its whole amount', () {
+      final seed = _Seed();
+      seed.engine.execute(
+        SetTarget(
+          categoryId: seed.dining,
+          target: ByDateTarget(
+            amount: const Money(60000),
+            date: CivilDate(seed.month.year, seed.month.month, 1).addMonths(6),
+          ),
+        ),
+      );
+      seed.assign(seed.dining, 10000);
+
+      expect(bar(seed, seed.dining), (
+        spent: Money.zero,
+        funded: const Money(10000),
+        total: const Money(60000),
+        over: false,
+      ));
+    });
   });
 }
