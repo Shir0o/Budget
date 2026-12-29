@@ -1090,6 +1090,7 @@ class _MoneyBar extends StatelessWidget {
           child: ColoredBox(
             color: palette.zeroPill,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (spentFlex > 0)
                   Expanded(

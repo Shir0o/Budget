@@ -549,6 +549,9 @@ void main() {
       final whole = tester.getSize(find.byKey(ValueKey('bar-${seed.dining}')));
       final funded = tester.getSize(part(seed.dining, 'bar-funded'));
       expect(funded.width / whole.width, closeTo(0.4, 0.01));
+      // The tint fills the bar's full height, so it can actually be seen.
+      expect(funded.height, whole.height);
+      expect(whole.height, greaterThan(0));
     });
 
     testWidgets('partly funded and partly spent', (tester) async {
