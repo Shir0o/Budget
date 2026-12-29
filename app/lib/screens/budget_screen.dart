@@ -6,6 +6,7 @@ import '../services.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'add_category_screen.dart';
+import 'archived_categories_screen.dart';
 import 'assign_screen.dart';
 import 'budget_desktop.dart';
 import 'category_screen.dart';
@@ -169,6 +170,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
           ],
         ),
     ].where((entry) => entry.$2.isNotEmpty).toList();
+    final archived = state.categories.where((c) => c.archived).length;
 
     return Scaffold(
       bottomNavigationBar: MainNav(engine: engine, current: Section.budget),
@@ -317,6 +319,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             onPressed: () => _reduce(extra),
                             icon: const Icon(Icons.undo, size: 16),
                             label: const Text('Return extra'),
+                          ),
+                        if (archived > 0)
+                          TextButton.icon(
+                            key: const ValueKey('archived-categories'),
+                            onPressed: () =>
+                                _open(ArchivedCategoriesScreen(engine: engine)),
+                            icon: const Icon(Icons.archive_outlined, size: 16),
+                            label: Text('Archived ($archived)'),
                           ),
                       ],
                     ),

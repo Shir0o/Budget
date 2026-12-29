@@ -49,6 +49,7 @@ class _CategoryHistoryScreenState extends State<CategoryHistoryScreen> {
   Widget build(BuildContext context) {
     final engine = widget.engine;
     final state = engine.state;
+    final category = state.category(widget.categoryId);
     final history = CategoryHistory.of(
       state,
       engine.history,
@@ -84,7 +85,10 @@ class _CategoryHistoryScreenState extends State<CategoryHistoryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          state.category(widget.categoryId)?.name ?? '',
+                          [
+                            category?.name ?? '',
+                            if (category?.archived ?? false) 'Archived',
+                          ].join(' · '),
                           style: TextStyle(
                             fontSize: 12,
                             color: context.palette.muted,
@@ -255,6 +259,8 @@ class _HistoryRow extends StatelessWidget {
           ),
         );
       case CategoryHistoryKind.assignment:
+        // Nothing can be assigned to an archived Category.
+        if (engine.state.category(categoryId)?.archived ?? true) return null;
         return () => showAssignSheet(
           context,
           engine: engine,
