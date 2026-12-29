@@ -5,6 +5,7 @@ import '../flows.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'category_history_screen.dart';
+import 'category_picker.dart';
 import 'history_screen.dart';
 import 'move_money_screen.dart';
 import 'set_target_screen.dart';
@@ -504,7 +505,9 @@ Future<void> showAssignSheet(
   ),
 );
 
-/// Changes the Category's Assignment for the month.
+/// Changes the Category's Assignment for the month. More than Ready to
+/// Assign holds isn't assigned until the person picks the Category the rest
+/// comes from.
 class _AssignSheet extends StatefulWidget {
   const _AssignSheet({
     required this.engine,
@@ -531,19 +534,89 @@ class _AssignSheetState extends State<_AssignSheet> {
   );
   String? _error;
 
+  /// The Category picked for [_rest].
+  String? _source;
+
+  BudgetState get _state => widget.engine.state;
+
   @override
   void dispose() {
     _amount.dispose();
     super.dispose();
   }
 
-  void _save() {
-    final amount = _amount.text.trim().isEmpty
-        ? Money.zero
-        : Money.tryParse(_amount.text);
+  /// The amount typed, or null while it isn't one.
+  Money? get _typed =>
+      _amount.text.trim().isEmpty ? Money.zero : Money.tryParse(_amount.text);
+
+  /// What can be assigned: a month ahead may hold less than this month, when
+  /// this month's overspending comes out of it.
+  Money get _readyToAssign {
+    final now = _state.readyToAssign(thisMonth());
+    if (widget.month.compareTo(thisMonth()) <= 0) return now;
+    final ahead = _state.readyToAssign(widget.month);
+    return ahead.compareTo(now) < 0 ? ahead : now;
+  }
+
+  /// The part of the change to [amount] that Ready to Assign doesn't hold.
+  /// Zero when the Assignment goes down, even if Ready to Assign is negative.
+  Money _rest(Money amount) {
+    final added = amount - _state.assigned(widget.categoryId, widget.month);
+    if (!added.isPositive) return Money.zero;
+    final ready = _readyToAssign;
+    final rest = ready.isPositive ? added - ready : added;
+    return rest.isPositive ? rest : Money.zero;
+  }
+
+  /// [_source], while it holds [rest].
+  String? _sourceFor(Money rest) => switch (_source) {
+    final id? when _state.available(id, widget.month).compareTo(rest) >= 0 =>
+      id,
+    _ => null,
+  };
+
+  Future<void> _pickSource(Money rest) async {
+    final picked = await showCategoryPicker(
+      context,
+      state: _state,
+      month: widget.month,
+      title: 'Take ${rest.formatDollars()} from',
+      excluding: widget.categoryId,
+      holding: rest,
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _source = picked;
+      _error = null;
+    });
+  }
+
+  Future<void> _save() async {
+    final amount = _typed;
     if (amount == null) {
       setState(() => _error = 'Enter an amount like 1,234.56');
       return;
+    }
+    final rest = _rest(amount);
+    if (rest.isPositive) {
+      final source = _sourceFor(rest);
+      if (source == null) return _pickSource(rest);
+      final moved = widget.engine.execute(
+        MoveMoney(
+          fromCategoryId: source,
+          toCategoryId: widget.categoryId,
+          month: widget.month,
+          amount: rest,
+        ),
+      );
+      if (moved is Rejected) {
+        setState(
+          () => _error =
+              '${_state.category(source)!.name} needs that money in a later '
+              'month. Pick another Category.',
+        );
+        return;
+      }
     }
     final result = widget.engine.execute(
       SetAssignment(
@@ -565,9 +638,10 @@ class _AssignSheetState extends State<_AssignSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final state = widget.engine.state;
-    final name = state.category(widget.categoryId)!.name;
-    return Padding(
+    final name = _state.category(widget.categoryId)!.name;
+    final typed = _typed;
+    final rest = typed == null ? Money.zero : _rest(typed);
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         18,
         18,
@@ -595,16 +669,83 @@ class _AssignSheetState extends State<_AssignSheet> {
               ),
               style: amountStyle(fontSize: 22, fontWeight: FontWeight.w600),
               decoration: InputDecoration(errorText: _error),
+              onChanged: (_) => setState(() => _error = null),
               onSubmitted: (_) => _save(),
             ),
           ),
-          Hint(
-            'Ready to Assign: '
-            '${state.readyToAssign(thisMonth()).formatDollars()}',
-          ),
+          Hint('Ready to Assign: ${_readyToAssign.formatDollars()}'),
+          if (rest.isPositive)
+            _RestFrom(
+              rest: rest,
+              source: switch (_sourceFor(rest)) {
+                final id? => _state.category(id),
+                null => null,
+              },
+              onTap: () => _pickSource(rest),
+            ),
           FilledButton(onPressed: _save, child: const Text('Save')),
         ],
       ),
     );
   }
+}
+
+/// Says how far the amount goes past Ready to Assign, and picks the Category
+/// that gives the rest.
+class _RestFrom extends StatelessWidget {
+  const _RestFrom({
+    required this.rest,
+    required this.source,
+    required this.onTap,
+  });
+
+  final Money rest;
+  final Category? source;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+    decoration: BoxDecoration(
+      color: context.palette.problemPill,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        Text(
+          'That’s ${rest.formatDollars()} more than Ready to Assign has.',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: context.palette.problemText,
+          ),
+        ),
+        LabeledField(
+          label: 'Take the rest from',
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: const ValueKey('assign-source'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: onTap,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    suffixIcon: Icon(Icons.expand_more, size: 20),
+                  ),
+                  child: Text(
+                    source?.name ?? 'Choose a Category',
+                    style: const TextStyle(fontSize: 15),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
