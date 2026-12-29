@@ -122,7 +122,33 @@ class _CategoryScreenState extends State<CategoryScreen> {
       ArchiveCategory(categoryId: widget.categoryId, month: widget.month),
     );
     if (result is Accepted) {
+      final engine = widget.engine;
+      final groupId = result.events.first.groupId;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('Category archived.'),
+            duration: const Duration(seconds: 6),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () {
+                final undo = engine.execute(RevertGroup(groupId: groupId));
+                if (undo is Rejected) {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Could not undo the archive. Restore it from Change History.',
+                      ),
+                    ),
+                  );
+                }
+              },
+            ),
+          ),
+        );
       return;
     }
     await showDialog<void>(
