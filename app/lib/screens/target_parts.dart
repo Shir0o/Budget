@@ -275,12 +275,9 @@ class _Progress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final target = state.target(categoryId)!;
-    final needed = state.needed(categoryId, month);
     final underfunded = state.underfunded(categoryId, month);
-    final assigned = state.assigned(categoryId, month).cents;
-    final fraction = !needed.isPositive || !underfunded.isPositive
-        ? 1.0
-        : (assigned <= 0 ? 0.0 : assigned / needed.cents);
+    // The same bar and words as this Category's row on the Budget month.
+    final bar = categoryBar(state, categoryId, month);
     final outlook = targetOutlook(
       target: target,
       month: month,
@@ -298,14 +295,12 @@ class _Progress extends StatelessWidget {
           ),
           style: const TextStyle(fontSize: 14),
         ),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(3),
-          child: LinearProgressIndicator(
-            value: fraction,
-            minHeight: 6,
-            backgroundColor: context.palette.divider,
-            color: context.palette.accent,
-          ),
+        if (bar != null)
+          MoneyBar(key: const ValueKey('target-bar'), bar: bar, height: 6),
+        Text(
+          spentLine(state, categoryId, month, outlook: outlook),
+          key: const ValueKey('target-spent'),
+          style: TextStyle(fontSize: 12, color: context.palette.muted),
         ),
         Text(
           outlook.label,
@@ -321,4 +316,138 @@ class _Progress extends StatelessWidget {
       ],
     );
   }
+}
+
+/// What a Category's bar shows, on the Budget month and its own screen, in
+/// money: [spent] this
+/// month, [funded] still there to spend, and the [total] the bar stands for.
+/// Whatever [total] has beyond the two is what the goal still lacks, drawn
+/// empty. [over] is an overspent Category, drawn whole in problem orange.
+typedef CategoryBar = ({Money spent, Money funded, Money total, bool over});
+
+/// The bar for [category] in [month], or null when it has none: a Card
+/// Payment Category, or one with nothing spent, funded or asked for.
+///
+/// Without a goal the bar is what the Category had: spent, then what's left.
+/// A goal adds what it still lacks this month, the same Underfunded the
+/// "short this month" line and the Assign screen use, so the empty part and
+/// that line always agree. A By-date goal that isn't complete stands for its
+/// whole amount instead, matching its "of" line, so a goal saved for over
+/// many months fills up over those months.
+CategoryBar? categoryBar(
+  BudgetState state,
+  String categoryId,
+  CalendarMonth month,
+) {
+  final category = state.category(categoryId);
+  if (category == null || category.cardAccountId != null) return null;
+  final available = state.available(categoryId, month);
+  final spent = _spentIn(state, categoryId, month);
+  if (available.isNegative) {
+    return (spent: spent, funded: Money.zero, total: spent, over: true);
+  }
+  var total = spent + available;
+  final target = state.target(categoryId);
+  if (target is ByDateTarget && !target.isCompleteIn(month)) {
+    if (total.compareTo(target.amount) < 0) total = target.amount;
+  } else if (target != null) {
+    total = total + state.underfunded(categoryId, month);
+  }
+  if (!total.isPositive) return null;
+  return (spent: spent, funded: available, total: total, over: false);
+}
+
+/// A Category's bar: what's been spent in the accent colour, what's funded
+/// but not yet spent in a light tint of it, and what the goal still lacks
+/// left empty. The words on the row say the same, so the colours are never
+/// the only way to tell.
+class MoneyBar extends StatelessWidget {
+  const MoneyBar({super.key, required this.bar, this.height = 4});
+
+  final CategoryBar bar;
+
+  /// 4 px in a row on the Budget month, 6 px on the Category screen.
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final total = bar.total.cents;
+    double part(Money amount) =>
+        total <= 0 ? 0 : (amount.cents / total).clamp(0, 1).toDouble();
+    final spent = bar.over ? 1.0 : part(bar.spent);
+    final funded = bar.over
+        ? 0.0
+        : part(bar.funded).clamp(0, 1 - spent).toDouble();
+    // Whole thousandths of the bar, so each part's flex is a positive whole
+    // number and a sliver too thin to see is left out.
+    final spentFlex = (spent * 1000).round();
+    final fundedFlex = (funded * 1000).round();
+    final emptyFlex = 1000 - spentFlex - fundedFlex;
+    return ExcludeSemantics(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(height / 2),
+        child: SizedBox(
+          height: height,
+          child: ColoredBox(
+            color: palette.zeroPill,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (spentFlex > 0)
+                  Expanded(
+                    flex: spentFlex,
+                    child: ColoredBox(
+                      key: const ValueKey('bar-spent'),
+                      color: bar.over ? palette.problemFill : palette.accent,
+                    ),
+                  ),
+                if (fundedFlex > 0)
+                  Expanded(
+                    flex: fundedFlex,
+                    child: ColoredBox(
+                      key: const ValueKey('bar-funded'),
+                      color: palette.accent.withValues(alpha: 0.4),
+                    ),
+                  ),
+                if (emptyFlex > 0)
+                  Expanded(flex: emptyFlex, child: const SizedBox.shrink()),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What [categoryId] spent in [month]: its outflow, or nothing when money
+/// came in. A Card Payment Category spends nothing.
+Money _spentIn(BudgetState state, String categoryId, CalendarMonth month) {
+  final activity = state.activity(categoryId, month);
+  return activity.isNegative ? -activity : Money.zero;
+}
+
+/// The line under a Category's bar, in words that say what the bar shows:
+/// "Spent \$12.00 of \$60.00", "\$60.00 funded, nothing spent yet",
+/// "Nothing funded yet" for a goal that is short with nothing in it, or
+/// "Nothing spent yet".
+String spentLine(
+  BudgetState state,
+  String categoryId,
+  CalendarMonth month, {
+  TargetOutlook? outlook,
+}) {
+  final spent = _spentIn(state, categoryId, month);
+  final available = state.available(categoryId, month);
+  // What the Category had to spend this month: what's gone plus what's
+  // left.
+  final had = spent + (available.isPositive ? available : Money.zero);
+  if (spent.isPositive && had.isPositive) {
+    return 'Spent ${spent.formatDollars()} of ${had.formatDollars()}';
+  }
+  if (spent.isPositive) return 'Spent ${spent.formatDollars()}';
+  if (had.isPositive) return '${had.formatDollars()} funded, nothing spent yet';
+  if (outlook?.state == TargetGoalState.monthShort) return 'Nothing funded yet';
+  return 'Nothing spent yet';
 }

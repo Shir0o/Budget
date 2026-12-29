@@ -908,10 +908,6 @@ class _CategoryRow extends StatelessWidget {
     final amount = state.available(category.id, month);
     final outlook = _outlook(state, category, month);
     final isCardPayment = category.cardAccountId != null;
-    final spent = _spent(state, category, month);
-    // What the Category had to spend this month: what's gone plus what's
-    // left.
-    final had = spent + (amount.isPositive ? amount : Money.zero);
     final textScale = MediaQuery.textScalerOf(context).scale(1);
     final caption = TextStyle(fontSize: 12, color: palette.muted);
     final name = Text(
@@ -921,14 +917,11 @@ class _CategoryRow extends StatelessWidget {
       style: const TextStyle(fontSize: 15),
     );
     final available = AvailablePill(amount);
+    final bar = categoryBar(state, category.id, month);
     final status = <Widget>[
       if (!isCardPayment)
         Text(
-          spent.isPositive && had.isPositive
-              ? 'Spent ${spent.formatDollars()} of ${had.formatDollars()}'
-              : spent.isPositive
-              ? 'Spent ${spent.formatDollars()}'
-              : 'Nothing spent yet',
+          spentLine(state, category.id, month, outlook: outlook),
           key: ValueKey('spent-${category.id}'),
           style: caption,
         ),
@@ -973,11 +966,8 @@ class _CategoryRow extends StatelessWidget {
                   available,
                 ],
               ),
-            if (!isCardPayment && had.isPositive)
-              _SpentBar(
-                fraction: spent.cents / had.cents,
-                over: amount.isNegative,
-              ),
+            if (bar != null)
+              MoneyBar(key: ValueKey('bar-${category.id}'), bar: bar),
             if (status.isNotEmpty)
               Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -1016,40 +1006,6 @@ class _CategoryRow extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A thin bar of what's been spent from what a Category had this month. It
-/// turns problem orange when the Category is overspent.
-class _SpentBar extends StatelessWidget {
-  const _SpentBar({required this.fraction, required this.over});
-
-  final double fraction;
-  final bool over;
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: SizedBox(
-        height: 4,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: context.palette.zeroPill),
-            FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: over ? 1 : fraction.clamp(0, 1).toDouble(),
-              child: ColoredBox(
-                color: over
-                    ? context.palette.problemFill
-                    : context.palette.accent,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
 }
 
 /// The list "Return extra" asks about: each Category and what would go back
