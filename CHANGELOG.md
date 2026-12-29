@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.34.0](https://github.com/Shir0o/Budget/compare/v1.33.1...v1.34.0) (2026-12-29)
+
+
+### Features
+
+* **app:** show funded as well as spent on each Budget bar ([#169](https://github.com/Shir0o/Budget/issues/169)) ([3a28131](https://github.com/Shir0o/Budget/commit/3a281315b750a31413466805864ff8d60f44b6ed))
+
 ## [1.33.1](https://github.com/Shir0o/Budget/compare/v1.33.0...v1.33.1) (2026-12-28)
 
 
