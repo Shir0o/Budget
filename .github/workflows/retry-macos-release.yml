@@ -1,13 +1,17 @@
 name: Retry macOS release
 
-# GitHub cancels a job that waits 15 minutes for a free Mac. Every hour, this
-# re-runs the macOS job of the newest release if that happened to it. It stops
-# once the Mac build is attached, or after 40 attempts. See RELEASING.md.
+# GitHub cancels a job that waits 15 minutes for a free Mac. When a release ends
+# that way, this re-runs its macOS job every half hour. It stops once the Mac
+# build is attached, or after 40 attempts. See RELEASING.md.
 # These runs are free because the repository is public. If it ever goes private,
 # turn this off or run it less often.
 on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  # A backup only, since GitHub can run schedules hours late or skip them.
   schedule:
-    - cron: '23 * * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -22,11 +26,11 @@ jobs:
   retry:
     name: Retry the macOS job if it never got a Mac
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 330
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Re-run the macOS job if needed
+      - name: Re-run the macOS job until it gets a Mac
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tool/ci/retry_macos_release.py
