@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.35.0](https://github.com/Shir0o/Budget/compare/v1.34.0...v1.35.0) (2026-12-29)
+
+
+### Features
+
+* **app:** put short and overfunded goals on tiles on the Budget month ([#172](https://github.com/Shir0o/Budget/issues/172)) ([b3382d3](https://github.com/Shir0o/Budget/commit/b3382d3e3b8a95911ffa3aa28aa35949aa3ebce6))
+* **app:** stop assigning past Ready to Assign ([#171](https://github.com/Shir0o/Budget/issues/171)) ([9d12c1f](https://github.com/Shir0o/Budget/commit/9d12c1fa4e6438e1677ab4f66a95d3124c888851))
+
 ## [1.34.0](https://github.com/Shir0o/Budget/compare/v1.33.1...v1.34.0) (2026-12-29)
 
 
