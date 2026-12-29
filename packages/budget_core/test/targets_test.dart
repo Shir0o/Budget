@@ -399,6 +399,126 @@ void main() {
     });
   });
 
+  group('Dated goal', () {
+    ByDateTarget trip(int cents, CivilDate date) =>
+        ByDateTarget(amount: Money(cents), date: date);
+
+    test('a By-date Target gives its month share and its total', () {
+      final budget = _Budget();
+      final id = budget.category(
+        'Trip',
+        target: trip(60000, CivilDate(2027, 4, 1)),
+      );
+      budget.assign(id, _nov, 10000);
+      budget.assign(id, _dec, 4000);
+
+      expect(budget.state.datedGoal(id, _dec), (
+        held: const Money(14000),
+        total: const Money(60000),
+        date: CivilDate(2027, 4, 1),
+        month: (assigned: const Money(4000), needed: const Money(10000)),
+      ));
+      // What the month lacks is what the app says is short.
+      expect(budget.state.underfunded(id, _dec), const Money(6000));
+    });
+
+    test('money moved out is asked for again, like Underfunded', () {
+      final budget = _Budget();
+      final id = budget.category(
+        'Trip',
+        target: trip(60000, CivilDate(2027, 4, 1)),
+      );
+      budget.assign(id, _nov, 10000);
+      budget.assign(id, _dec, -5000);
+
+      final goal = budget.state.datedGoal(id, _dec)!;
+      expect(goal.held, const Money(5000));
+      expect(goal.month, (
+        assigned: Money.zero,
+        needed: budget.state.underfunded(id, _dec),
+      ));
+    });
+
+    test('spending from a By-date Target lowers what it holds', () {
+      final budget = _Budget();
+      final id = budget.category(
+        'Trip',
+        target: trip(60000, CivilDate(2027, 4, 1)),
+      );
+      budget.assign(id, _nov, 10000);
+      budget.spend(id, CivilDate(2026, 11, 3), 4000);
+
+      expect(budget.state.datedGoal(id, _nov)!.held, const Money(6000));
+    });
+
+    test('has no month share when due this month or already full', () {
+      final budget = _Budget();
+      final id = budget.category(
+        'Trip',
+        target: trip(30000, CivilDate(2027, 1, 20)),
+      );
+      budget.assign(id, _nov, 30000);
+      expect(budget.state.datedGoal(id, _nov)!.month, isNotNull);
+      expect(budget.state.datedGoal(id, _dec)!.month, isNull);
+
+      final soon = budget.category(
+        'Gift',
+        target: trip(5000, CivilDate(2026, 11, 20)),
+      );
+      expect(budget.state.datedGoal(soon, _nov)!.month, isNull);
+      expect(budget.state.datedGoal(soon, _nov)!.total, const Money(5000));
+      // Its date has passed.
+      expect(budget.state.datedGoal(soon, _dec), isNull);
+    });
+
+    test('a Repeating Target has one until the month it is due', () {
+      final budget = _Budget();
+      final car = budget.category(
+        'Car insurance',
+        target: _monthly(60000, CivilDate(2027, 4, 1), every: 6),
+      );
+      budget.assign(car, _nov, 10000);
+
+      expect(budget.state.datedGoal(car, _nov), (
+        held: const Money(10000),
+        total: const Money(60000),
+        date: CivilDate(2027, 4, 1),
+        month: (assigned: const Money(10000), needed: const Money(10000)),
+      ));
+      expect(budget.state.datedGoal(car, _apr), isNull);
+      expect(budget.state.datedGoal(car, _may)!.date, CivilDate(2027, 10, 1));
+
+      // Paying from it this month still counts toward it, as in Needed.
+      budget.spend(car, CivilDate(2026, 11, 3), 2500);
+      expect(budget.state.datedGoal(car, _nov)!.held, const Money(10000));
+    });
+
+    test('is null for a Target that is only about the month', () {
+      final budget = _Budget();
+      final ids = [
+        budget.category('Misc'),
+        budget.category('Rent', target: _monthly(9000, CivilDate(2026, 11, 1))),
+        budget.category(
+          'Buffer',
+          target: const KeepAtLeastTarget(amount: Money(5000)),
+        ),
+        budget.category('Food', target: const AverageSpendingTarget()),
+        budget.category(
+          'Coffee',
+          target: RepeatingTarget(
+            amount: const Money(1000),
+            every: 1,
+            interval: TargetInterval.weeks,
+            nextDue: CivilDate(2026, 11, 2),
+          ),
+        ),
+      ];
+      for (final id in ids) {
+        expect(budget.state.datedGoal(id, _nov), isNull);
+      }
+    });
+  });
+
   group('Targets', () {
     test('are set and cleared with TargetSet and TargetCleared', () {
       final budget = _Budget();

@@ -536,26 +536,203 @@ void main() {
     expect(find.byKey(const ValueKey('return-extra')), findsNothing);
   });
 
-  testWidgets('a By-date goal filling up says how far along it is', (
-    tester,
-  ) async {
-    final seed = _Seed();
-    final due = seed.month.next.next;
-    seed.engine.execute(
+  group('a goal with a later date shows the month and the total', () {
+    /// The first of the month after next, so a goal spreads over 3 months.
+    CivilDate due(_Seed seed) {
+      final month = seed.month.next.next;
+      return CivilDate(month.year, month.month, 1);
+    }
+
+    String by(_Seed seed, [CivilDate? date]) {
+      final day = date ?? due(seed);
+      return day.year == seed.month.year ? formatDay(day) : formatDate(day);
+    }
+
+    void saveBy(_Seed seed, int cents, CivilDate date) => seed.engine.execute(
       SetTarget(
         categoryId: seed.dining,
-        target: ByDateTarget(
-          amount: const Money(30000),
-          date: CivilDate(due.year, due.month, 1),
-        ),
+        target: ByDateTarget(amount: Money(cents), date: date),
       ),
     );
-    seed.assign(seed.dining, 10000);
-    await tester.pumpWidget(seed.app());
-    await tester.pumpAndSettle();
 
-    expect(find.text('\$100.00 of \$300.00'), findsOneWidget);
-    expect(find.text('On track'), findsOneWidget);
+    Finder dated(_Seed seed, Finder finder) => find.descendant(
+      of: find.byKey(ValueKey('dated-${seed.dining}')),
+      matching: finder,
+    );
+
+    /// How much of the bar called [key] is funded.
+    double filled(WidgetTester tester, _Seed seed, String key) {
+      final bar = dated(seed, find.byKey(ValueKey(key)));
+      final part = find.descendant(
+        of: bar,
+        matching: find.byKey(const ValueKey('bar-funded')),
+      );
+      return tester.getSize(part).width / tester.getSize(bar).width;
+    }
+
+    testWidgets('on track, with a bar for each', (tester) async {
+      final seed = _Seed();
+      saveBy(seed, 30000, due(seed));
+      seed.assign(seed.dining, 10000);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+
+      expect(find.text('\$100.00 of \$100.00 this month'), findsOneWidget);
+      expect(find.text('\$100.00 of \$300.00 by ${by(seed)}'), findsOneWidget);
+      expect(find.text('On track'), findsOneWidget);
+      expect(filled(tester, seed, 'month-bar'), closeTo(1, 0.01));
+      expect(filled(tester, seed, 'total-bar'), closeTo(1 / 3, 0.01));
+    });
+
+    testWidgets('short this month, said beside the month', (tester) async {
+      final seed = _Seed();
+      saveBy(seed, 30000, due(seed));
+      seed.assign(seed.dining, 4000);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+
+      final month = find.text('\$40.00 of \$100.00 this month');
+      final total = find.text('\$40.00 of \$300.00 by ${by(seed)}');
+      final short = dated(seed, find.text('\$60.00 short'));
+      expect(month, findsOneWidget);
+      expect(total, findsOneWidget);
+      expect(tester.getCenter(short).dy, tester.getCenter(month).dy);
+      expect(filled(tester, seed, 'month-bar'), closeTo(0.4, 0.01));
+    });
+
+    testWidgets('what was spent keeps its own line and colour', (tester) async {
+      final seed = _Seed();
+      saveBy(seed, 30000, due(seed));
+      seed.assign(seed.dining, 10000);
+      seed.spend(seed.dining, 2500);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Spent \$25.00 this month'), findsOneWidget);
+      expect(find.text('\$75.00 of \$300.00 by ${by(seed)}'), findsOneWidget);
+      // The empty part is what the total still lacks.
+      final bar = categoryBar(seed.state, seed.dining, seed.month)!;
+      expect(bar.spent, const Money(2500));
+      expect(bar.funded, const Money(7500));
+      expect(bar.total - bar.spent - bar.funded, const Money(22500));
+    });
+
+    testWidgets('a goal due this month has one bar and one line', (
+      tester,
+    ) async {
+      final seed = _Seed();
+      final last = CivilDate(seed.month.year, seed.month.month, 28);
+      saveBy(seed, 30000, last);
+      seed.assign(seed.dining, 10000);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('this month'), findsNothing);
+      expect(
+        find.text('\$100.00 of \$300.00 by ${by(seed, last)}'),
+        findsOneWidget,
+      );
+      expect(dated(seed, find.text('\$200.00 short')), findsOneWidget);
+      expect(dated(seed, find.byType(MoneyBar)), findsOneWidget);
+    });
+
+    testWidgets('a repeating goal due in a later month shows both too', (
+      tester,
+    ) async {
+      final seed = _Seed();
+      seed.engine.execute(
+        SetTarget(
+          categoryId: seed.dining,
+          target: RepeatingTarget(
+            amount: const Money(30000),
+            every: 6,
+            interval: TargetInterval.months,
+            nextDue: due(seed),
+          ),
+        ),
+      );
+      seed.assign(seed.dining, 10000);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+
+      expect(find.text('\$100.00 of \$100.00 this month'), findsOneWidget);
+      expect(find.text('\$100.00 of \$300.00 by ${by(seed)}'), findsOneWidget);
+      // It used to say "Goal met" with a third of the money there.
+      expect(find.text('On track'), findsOneWidget);
+      expect(find.text('Goal met'), findsNothing);
+    });
+
+    testWidgets('a full goal is met and asks for nothing this month', (
+      tester,
+    ) async {
+      final seed = _Seed();
+      saveBy(seed, 30000, due(seed));
+      seed.assign(seed.dining, 32000, month: seed.month.previous);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('this month'), findsNothing);
+      expect(find.text('\$320.00 of \$300.00 by ${by(seed)}'), findsOneWidget);
+      expect(dated(seed, find.text('\$20.00 over goal')), findsOneWidget);
+    });
+
+    testWidgets('the Category screen shows the same two', (tester) async {
+      final seed = _Seed();
+      saveBy(seed, 30000, due(seed));
+      seed.assign(seed.dining, 4000);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Dining out'));
+      await tester.pumpAndSettle();
+
+      Finder on(Finder finder) =>
+          find.descendant(of: find.byType(CategoryScreen), matching: finder);
+      final progress = on(find.byType(DatedGoalProgress));
+      await tester.ensureVisible(progress);
+      await tester.pumpAndSettle();
+      expect(on(find.text('\$40.00 of \$100.00 this month')), findsOneWidget);
+      expect(
+        on(find.text('\$40.00 of \$300.00 by ${by(seed)}')),
+        findsOneWidget,
+      );
+      expect(
+        on(find.text('Month goal not met · 60.00 short this month')),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .getSize(
+              find.descendant(
+                of: progress,
+                matching: find.byKey(const ValueKey('month-bar')),
+              ),
+            )
+            .height,
+        6,
+      );
+    });
+
+    testWidgets('fits a small phone at large text', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final seed = _Seed();
+      saveBy(seed, 1234567, due(seed));
+      seed.assign(seed.dining, 4000);
+      await tester.pumpWidget(seed.app());
+      await tester.pumpAndSettle();
+
+      final progress = find.byKey(ValueKey('dated-${seed.dining}'));
+      await tester.scrollUntilVisible(
+        progress,
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(progress, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('each row\'s bar shows spent, funded and what the goal lacks', () {

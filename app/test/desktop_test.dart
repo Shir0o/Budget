@@ -1033,6 +1033,32 @@ void main() {
     );
   });
 
+  testWidgets('a goal with a later date shows the month and the total in the '
+      'table', (tester) async {
+    final seed = _MonthSeed();
+    final due = CivilDate(seed.month.year, seed.month.month, 1).addMonths(3);
+    seed.engine.execute(
+      SetTarget(
+        categoryId: seed.groceries,
+        target: ByDateTarget(amount: const Money(40000), date: due),
+      ),
+    );
+    await _pumpAppAt(tester, const Size(1280, 820), seed.app());
+
+    String? text(String key) =>
+        tester.widget<Text>(find.byKey(ValueKey(key))).data;
+    final by = due.year == seed.month.year ? formatDay(due) : formatDate(due);
+    expect(
+      text('status-${seed.groceries}'),
+      'Month goal not met · 40.00 short this month',
+    );
+    expect(
+      text('dated-${seed.groceries}'),
+      '\$60.00 of \$100.00 this month · \$60.00 of \$400.00 by $by',
+    );
+    expect(find.byKey(ValueKey('dated-${seed.dining}')), findsNothing);
+  });
+
   testWidgets('selecting a Category shows its panel beside the table', (
     tester,
   ) async {
