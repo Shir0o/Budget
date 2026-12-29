@@ -37,8 +37,7 @@ void main() {
     expect(find.text('READY TO ASSIGN'), findsOneWidget);
     expect(find.text('\$4,210.55'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('New transaction'));
-    await tester.tap(find.text('New transaction'));
+    await tester.tap(find.byTooltip('New transaction'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Inflow'));
     await tester.enterText(

@@ -140,6 +140,39 @@ void main() {
     });
   });
 
+  group('AssignAllUnderfunded for named Categories', () {
+    test('fills only those, up to Ready to Assign', () {
+      final seed = _Seed({
+        'Rent': const Money(10000),
+        'Groceries': const Money(20000),
+        'Gas': const Money(9000),
+      });
+      final ids = {seed.id('Groceries'), seed.id('Gas')};
+
+      expect(
+        [
+          for (final (category, amount) in underfundedFill(
+            seed.state,
+            _nov,
+            categoryIds: ids,
+          ))
+            (category.name, amount),
+        ],
+        [('Groceries', const Money(20000)), ('Gas', const Money(5000))],
+      );
+
+      _accepted(
+        seed.engine.execute(
+          AssignAllUnderfunded(month: _nov, categoryIds: ids),
+        ),
+      );
+      expect(seed.assigned('Rent'), Money.zero);
+      expect(seed.assigned('Groceries'), const Money(20000));
+      expect(seed.assigned('Gas'), const Money(5000));
+      expect(seed.state.readyToAssign(_nov), Money.zero);
+    });
+  });
+
   group('ReturnExtra', () {
     String noGoal(_Seed seed, String name, int cents) {
       final group = seed.state.categoryGroups
@@ -197,6 +230,55 @@ void main() {
         Rejection.noChange,
       );
     });
+  });
+
+  test('ReturnExtra lists the same card extra ReduceOverfunding takes', () {
+    BudgetState reduced(Command Function(BudgetState state) command) {
+      final seed = _Seed({'Rent': const Money(10000)});
+      final card =
+          _accepted(
+                seed.engine.execute(
+                  AddAccount(
+                    name: 'Visa',
+                    type: AccountType.creditCard,
+                    startingBalance: const Money(-3000),
+                    asOf: _nov1,
+                  ),
+                ),
+              ).first.payload['accountId']
+              as String;
+      final payment = seed.state.cardPaymentCategory(card)!;
+      _accepted(
+        seed.engine.execute(
+          SetAssignment(
+            categoryId: payment.id,
+            month: _nov,
+            amount: const Money(4500),
+          ),
+        ),
+      );
+      expect(
+        [
+          for (final (category, amount) in returnableExtra(seed.state, _nov))
+            (category.id, amount),
+        ],
+        [(payment.id, const Money(1500))],
+      );
+      _accepted(seed.engine.execute(command(seed.state)));
+      expect(seed.state.available(payment.id, _nov), const Money(3000));
+      return seed.state;
+    }
+
+    final byList = reduced(
+      (state) => ReturnExtra(
+        month: _nov,
+        categoryIds: {
+          for (final (category, _) in returnableExtra(state, _nov)) category.id,
+        },
+      ),
+    );
+    final byReduce = reduced((_) => ReduceOverfunding(month: _nov));
+    expect(byList.readyToAssign(_nov), byReduce.readyToAssign(_nov));
   });
 
   group('ReduceOverfunding', () {
