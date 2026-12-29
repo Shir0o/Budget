@@ -6,6 +6,9 @@ import '../widgets.dart';
 
 /// Picks a Category or Ready to Assign (canvas: CategoryPicker). Returns a
 /// Category id, [readyToAssignCategory], or null when dismissed.
+///
+/// With [holding], lists only the Categories whose Available is at least that
+/// much, and not Ready to Assign.
 Future<String?> showCategoryPicker(
   BuildContext context, {
   required BudgetState state,
@@ -13,6 +16,7 @@ Future<String?> showCategoryPicker(
   required String title,
   String readyToAssignLabel = 'Ready to Assign',
   String? excluding,
+  Money? holding,
   List<String> recent = const [],
 }) => showModalBottomSheet<String>(
   context: context,
@@ -24,6 +28,7 @@ Future<String?> showCategoryPicker(
     title: title,
     readyToAssignLabel: readyToAssignLabel,
     excluding: excluding,
+    holding: holding,
     recent: recent,
   ),
 );
@@ -37,6 +42,7 @@ class _CategoryPicker extends StatefulWidget {
     required this.title,
     required this.readyToAssignLabel,
     required this.excluding,
+    required this.holding,
     required this.recent,
   });
 
@@ -45,6 +51,7 @@ class _CategoryPicker extends StatefulWidget {
   final String title;
   final String readyToAssignLabel;
   final String? excluding;
+  final Money? holding;
   final List<String> recent;
 
   @override
@@ -62,8 +69,13 @@ class _CategoryPickerState extends State<_CategoryPicker> {
     final state = widget.state;
     final month = widget.month;
     final searching = _query.trim().isNotEmpty;
-    bool shown(Category c) =>
-        !c.archived && c.id != widget.excluding && _matches(c.name);
+    final holding = widget.holding;
+    bool offered(Category c) =>
+        !c.archived &&
+        c.id != widget.excluding &&
+        (holding == null ||
+            state.available(c.id, month).compareTo(holding) >= 0);
+    bool shown(Category c) => offered(c) && _matches(c.name);
 
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.only(top: 12),
@@ -149,7 +161,7 @@ class _CategoryPickerState extends State<_CategoryPicker> {
               ),
             ),
             const SizedBox(height: 6),
-            if (_matches(widget.readyToAssignLabel))
+            if (holding == null && _matches(widget.readyToAssignLabel))
               option(
                 readyToAssignCategory,
                 widget.readyToAssignLabel,
@@ -175,7 +187,15 @@ class _CategoryPickerState extends State<_CategoryPicker> {
               ],
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Hint('Numbers are ${monthName(month)} Available.'),
+              child: Hint(switch (holding) {
+                null => 'Numbers are ${monthName(month)} Available.',
+                _ when !state.categories.any(offered) =>
+                  'No other Category has ${holding.formatDollars()} '
+                      'Available. Go back and assign less.',
+                _ =>
+                  'Categories with ${holding.formatDollars()} or more. '
+                      'Numbers are ${monthName(month)} Available.',
+              }),
             ),
           ],
         ),
