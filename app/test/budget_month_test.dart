@@ -368,6 +368,26 @@ void main() {
     expect(seed.state.category(seed.dining)?.archived, isTrue);
   });
 
+  testWidgets('archiving a category can be undone from the snackbar', (
+    tester,
+  ) async {
+    final seed = _Seed();
+    await tester.pumpWidget(seed.app());
+
+    await _tap(tester, find.text('Dining out'));
+    await _tap(tester, find.byTooltip('Category options'));
+    await _tap(tester, find.text('Archive category'));
+
+    expect(seed.state.category(seed.dining)?.archived, isTrue);
+    expect(find.text('Category archived.'), findsOneWidget);
+
+    await _tap(tester, find.text('Undo'));
+    await tester.pumpAndSettle();
+
+    expect(seed.state.category(seed.dining)?.archived, isFalse);
+    expect(find.text('Dining out'), findsOneWidget);
+  });
+
   testWidgets('a row shows spent, Available and its goal, not Assigned', (
     tester,
   ) async {
