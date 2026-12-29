@@ -543,16 +543,20 @@ jobs:
           rm -rf "$tools" "$archive"
           echo "Wrote appcast.xml for ${VERSION_NAME} (${VERSION_CODE})."
 
+      # Only uploads files. action-gh-release also edits the release, which
+      # GitHub refuses once main's workflow files differ from the tag's, as they
+      # can when this job is retried later.
       - name: Attach macOS artifacts to the GitHub Release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
-        with:
-          tag_name: ${{ github.ref_name }}
-          token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=(budget-macos.dmg budget-macos.zip)
           # appcast.xml exists only when in-app updates are set up.
-          files: |
-            budget-macos.dmg
-            budget-macos.zip
-            appcast.xml
+          if [ -f appcast.xml ]; then
+            files+=(appcast.xml)
+          fi
+          gh release upload "$TAG" "${files[@]}" --clobber
 
       - name: Remove the signing keychain
         if: always()
