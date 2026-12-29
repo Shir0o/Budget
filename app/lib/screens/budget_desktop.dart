@@ -5,6 +5,7 @@ import '../flows.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'add_category_screen.dart';
+import 'archived_categories_screen.dart';
 import 'category_history_screen.dart';
 import 'move_money_screen.dart';
 import 'set_target_screen.dart';
@@ -249,6 +250,15 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _openArchived() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ArchivedCategoriesScreen(engine: widget.engine),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   void _assignAll() {
     final result = widget.engine.execute(
       AssignAllUnderfunded(month: widget.month),
@@ -335,6 +345,7 @@ class _DesktopBudgetMonthState extends State<DesktopBudgetMonth> {
                     onMoveMoney: selected == null
                         ? null
                         : () => _moveMoney(selected.id),
+                    onArchived: _openArchived,
                   );
                   final panel = selected == null
                       ? null
@@ -434,6 +445,7 @@ class _CategoryTable extends StatelessWidget {
     required this.onSelect,
     required this.onAddCategory,
     required this.onMoveMoney,
+    required this.onArchived,
   });
 
   final BudgetState state;
@@ -446,6 +458,9 @@ class _CategoryTable extends StatelessWidget {
   /// Null until a Category is selected: money moves from a Category.
   final VoidCallback? onMoveMoney;
 
+  /// Opens the archived Categories, which the table leaves out.
+  final VoidCallback onArchived;
+
   @override
   Widget build(BuildContext context) {
     final label = TextStyle(
@@ -453,6 +468,7 @@ class _CategoryTable extends StatelessWidget {
       letterSpacing: 0.88,
       color: context.palette.muted,
     );
+    final archived = state.categories.where((c) => c.archived).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -565,6 +581,14 @@ class _CategoryTable extends StatelessWidget {
                 child: const Text('Move money'),
               ),
             ),
+            if (archived > 0)
+              Expanded(
+                child: OutlinedButton(
+                  key: const ValueKey('archived-categories'),
+                  onPressed: onArchived,
+                  child: Text('Archived ($archived)'),
+                ),
+              ),
           ],
         ),
       ],

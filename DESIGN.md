@@ -380,6 +380,8 @@ At 900 px wide and 600 px tall the layout switches to the Mac window: a 60 px to
 
 Short flows are routes on a phone and top-anchored sheets on a Mac, capped at 720 px wide, with the sidebar still visible. The Mac flow sheet's bottom corners are rounded at 18 px; a phone bottom sheet that shows a drag handle is rounded at 24 px on top.
 
+Archived Categories stay off the month, its totals and every picker. Once there is one, **Archived (n)** sits after the last group, beside Add category, on the phone and the Mac, and opens the list; the Archived row in Categories & priority opens the same one. A row is the name over a 12 px muted line with its group and the month it was last used. It opens All months with "Archived" after the Category's name: every past month and transaction to read, with transactions still opening, and nothing to assign.
+
 Density is deliberate. The month is meant to fit on screen; rows are compact, metadata is a second smaller line, and whitespace separates groups rather than padding every element. Large text is a first-class case: headers stack, the money line grows with the text, and the Ready to Assign button moves below its amount rather than clipping.
 
 ### Named Rules

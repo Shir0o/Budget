@@ -5,6 +5,7 @@ import '../flows.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'add_category_screen.dart';
+import 'archived_categories_screen.dart';
 import 'category_screen.dart';
 
 /// Categories & priority (canvas: Categories): drag to set the order
@@ -150,6 +151,13 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
                           label: 'Archived',
                           value: '$archived',
                           divided: true,
+                          onTap: archived == 0
+                              ? null
+                              : () => _open(
+                                  ArchivedCategoriesScreen(
+                                    engine: widget.engine,
+                                  ),
+                                ),
                         ),
                       ],
                     ),
@@ -240,14 +248,27 @@ class _InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.divided = false,
+    this.onTap,
   });
 
   final String label;
   final String value;
   final bool divided;
 
+  /// Null for a row that only says something.
+  final VoidCallback? onTap;
+
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final row = _row(context);
+    if (onTap == null) return row;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(onTap: onTap, child: row),
+    );
+  }
+
+  Widget _row(BuildContext context) => Container(
     constraints: const BoxConstraints(minHeight: 52),
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     decoration: BoxDecoration(
@@ -267,6 +288,8 @@ class _InfoRow extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: context.palette.muted),
           ),
         ),
+        if (onTap != null)
+          Icon(Icons.chevron_right, size: 18, color: context.palette.muted),
       ],
     ),
   );
