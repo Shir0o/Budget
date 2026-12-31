@@ -16,8 +16,8 @@ import 'recovery_phrase_screen.dart';
 /// offers Turn on sync; once on it shows the devices and syncs by hand.
 ///
 /// Everything it writes goes to Google Drive's hidden app data folder and is
-/// sealed with the Budget Key, so Google sees random file names, sizes and
-/// timing only (ADR 0002). There is no server of ours.
+/// sealed with the Budget Key, so Google sees encrypted files with structured
+/// file names, sizes and timing only (ADR 0002). There is no server of ours.
 class EncryptedSyncScreen extends StatefulWidget {
   const EncryptedSyncScreen({
     super.key,
@@ -292,8 +292,9 @@ class _EncryptedSyncScreenState extends State<EncryptedSyncScreen> {
                       ],
                       const SizedBox(height: 12),
                       const InfoNote(
-                        'Google sees random file names, sizes and timing, '
-                        'never a payee, an amount or a Category. The Budget '
+                        'Google sees encrypted files with structured file names, '
+                        'sizes and timing, never a payee, an amount or a '
+                        'Category. The Budget '
                         'Key stays on your devices unless you configure Cloud '
                         'MCP: then the pairing code containing the Budget Key '
                         'is stored in your Cloudflare Worker secrets so the '

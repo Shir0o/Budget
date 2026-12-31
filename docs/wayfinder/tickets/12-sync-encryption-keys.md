@@ -27,7 +27,7 @@ appDataFolder/<budgetId>/
 ```
 
 - **Writes:** each device writes **only its own** folder, so no file is ever written by two devices. Devices download each other's segments and merge them (ticket 06).
-- **Encryption:** every file is sealed with **XChaCha20-Poly1305** using the **Budget Key** (random 256-bit, one per budget). File names reveal only random ids.
+- **Encryption:** every file is sealed with **XChaCha20-Poly1305** using the **Budget Key** (random 256-bit, one per budget). File names reveal only the layout's ids, sequence numbers, dates and tool names, not payees, amounts or Categories.
 - **When it syncs:** on app open, after local changes (with a 30 s delay to batch them), and every 6 hours in the background. It works offline and catches up later.
 
 ### Keys
