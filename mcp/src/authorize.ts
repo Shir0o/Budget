@@ -71,7 +71,7 @@ function page(details: ConsentDescription, handle: string, env: Env): string {
     ? `Published by <strong>${escape(details.clientDomain)}</strong>.`
     : "This app registered itself; its name is not verified.";
   const write = writesAllowed(env)
-    ? `<p><label><input type="checkbox" name="write"${details.scope.includes(WRITE_SCOPE) ? " checked" : ""}>
+    ? `<p><label><input type="checkbox" name="write">
        Also let it make changes: create, edit or delete transactions and schedules; split lines;
        assign Categories and budgets; rename accounts, Categories and groups; change account types;
        reconcile accounts; retag lines; mark old imported lines Reviewed; and revert history changes.

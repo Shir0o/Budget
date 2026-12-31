@@ -19,7 +19,8 @@ ALLOWLIST_PATH = os.path.join(os.path.dirname(__file__), "no_real_data_allowlist
 _RUN = re.compile(r"(?<![0-9A-Za-z])\d+(?:[ -]\d+)*(?![0-9A-Za-z])")
 _GROUP = re.compile(r"\d+")
 _CREDENTIALED_SIMPLEFIN_URL = re.compile(
-    r"://[^\s/@:]+:[^\s/@]+@[A-Za-z0-9.-]*simplefin\.org", re.IGNORECASE
+    r"([A-Za-z][A-Za-z0-9+.-]*)://[^\s/@:]+:[^\s/@]+@([A-Za-z0-9.-]*simplefin\.org)",
+    re.IGNORECASE,
 )
 
 
@@ -56,7 +57,7 @@ def find_issues(text: str, allowlist: set[str]) -> list[str]:
             if card_end is not None:
                 digits = "".join(groups[i:card_end])
                 if digits not in allowlist:
-                    found.append(f"card-like number {digits}")
+                    found.append(f"card-like number ending in {digits[-4:]}")
                 i = card_end
                 continue
             routing_end = None
@@ -70,12 +71,12 @@ def find_issues(text: str, allowlist: set[str]) -> list[str]:
                     break
             if routing_end is not None:
                 if digits not in allowlist:
-                    found.append(f"ABA routing number {digits}")
+                    found.append(f"ABA routing number ending in {digits[-4:]}")
                 i = routing_end
                 continue
             i += 1
     for match in _CREDENTIALED_SIMPLEFIN_URL.finditer(text):
-        found.append(f"credentialed SimpleFIN URL {match.group(0)}")
+        found.append(f"credentialed SimpleFIN URL {match.group(1)}://{match.group(2)}")
     return found
 
 
