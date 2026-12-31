@@ -12,7 +12,7 @@ Each device appends only its own encrypted event segments to the Drive **`appDat
 
 ## Consequences
 
-- Google sees only random file names, sizes, and timing.
+- Google sees encrypted file contents, plus structured file and folder names, sizes, and timing.
 - No server to run, and no account with us.
 - If you lose every device *and* the recovery phrase, synced data cannot be recovered. That's intentional, and the UI says so.
 - Narrowest scope: the app cannot read the user's other Drive files.

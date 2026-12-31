@@ -10,12 +10,14 @@
   "vars": {
     // The Worker's address comes from each request. To pin it, for example
     // to a custom domain, add "PUBLIC_URL": "https://<your address>" here.
-    // read-only or read-write.
-    "MCP_MODE": "read-write",
+    // read-only (the shipped default) or read-write. Writes are opt-in.
+    "MCP_MODE": "read-only",
     // In read-write mode, which write tools to offer: a comma-separated
     // list, or "all" for every one, including any the app adds later (it
-    // lists them in its summary, so they need no redeploy here).
-    "MCP_WRITE_TOOLS": "all"
+    // lists them in its summary, so they need no redeploy here). Empty
+    // offers the default three: suggest_review, update_transaction and
+    // revert_change.
+    "MCP_WRITE_TOOLS": ""
   },
   // Once a day at 15:00 UTC: read new order emails (only once GMAIL_REFRESH_TOKEN is set).
   "triggers": { "crons": ["0 15 * * *"] },
