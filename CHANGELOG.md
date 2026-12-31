@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.1](https://github.com/Shir0o/Budget/compare/v1.36.0...v1.36.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **privacy:** redact CI guard output and uncheck MCP write scope ([#183](https://github.com/Shir0o/Budget/issues/183)) ([f91616a](https://github.com/Shir0o/Budget/commit/f91616a46ca421ceae0bca84d9367390bfc014df))
+
 ## [1.36.0](https://github.com/Shir0o/Budget/compare/v1.35.1...v1.36.0) (2026-12-29)
 
 
