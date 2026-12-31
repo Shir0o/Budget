@@ -110,6 +110,9 @@ void main() {
     await _tap(tester, find.byKey(const ValueKey('turn-on-sync')));
     await tester.pageBack();
     await tester.pumpAndSettle();
+    // The list stays scrolled below the account card after turning sync on.
+    await tester.drag(find.byType(ListView), const Offset(0, 600));
+    await tester.pumpAndSettle();
     final drive = services.drive as InMemoryDrive;
     final uploaded = drive.uploads.length;
     expect(uploaded, greaterThan(0));
