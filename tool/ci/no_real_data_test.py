@@ -26,17 +26,21 @@ class NoRealDataTest(unittest.TestCase):
             issues = no_real_data.find_issues(f"routing {text}", set())
             self.assertEqual(len(issues), 1, text)
             self.assertIn("ABA", issues[0])
+            self.assertNotIn(ROUTING, issues[0])
 
     def test_flags_card_after_grouped_order_id(self):
         text = "1234" + " 5678 " + CARD
         issues = no_real_data.find_issues(text, set())
-        self.assertEqual(issues, [f"card-like number {CARD}"])
+        self.assertEqual(issues, [f"card-like number ending in {CARD[-4:]}"])
+        self.assertNotIn(CARD, issues[0])
 
     def test_flags_credentialed_simplefin_url(self):
         url = "https://user:pass@" + "beta-bridge.simplefin.org/access/xyz"
         issues = no_real_data.find_issues(url, set())
         self.assertEqual(len(issues), 1)
         self.assertIn("SimpleFIN", issues[0])
+        self.assertNotIn("user:pass", issues[0])
+        self.assertIn("https://beta-bridge.simplefin.org", issues[0])
 
     def test_allows_plain_simplefin_url_without_credentials(self):
         url = "https://beta-bridge.simplefin.org/"
