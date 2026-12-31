@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.2](https://github.com/Shir0o/Budget/compare/v1.36.1...v1.36.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* **privacy:** default MCP Worker to read-only and align Drive metadata disclosure ([#185](https://github.com/Shir0o/Budget/issues/185)) ([4d44852](https://github.com/Shir0o/Budget/commit/4d44852fbe3590ec3c47dd3e4b549c4f442a38ed))
+
 ## [1.36.1](https://github.com/Shir0o/Budget/compare/v1.36.0...v1.36.1) (2026-12-31)
 
 
