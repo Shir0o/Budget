@@ -97,12 +97,20 @@ Future<void> _open(WidgetTester tester, String row) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _pickYear(WidgetTester tester, int year) async {
+  await tester.tap(find.byKey(const ValueKey('business-year')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('$year').last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   group('Business tags', () {
     testWidgets('set a business-use % for the tax year', (tester) async {
       final engine = _studio();
       await tester.pumpWidget(BudgetApp(engine: engine));
       await _open(tester, 'Business tags');
+      await _pickYear(tester, 2026);
 
       expect(find.text('Business tags'), findsOneWidget);
       expect(find.text('Car & truck'), findsOneWidget);
@@ -159,6 +167,7 @@ void main() {
       final services = AppServices.inMemory();
       await tester.pumpWidget(BudgetApp(engine: engine, services: services));
       await _open(tester, 'Business report');
+      await _pickYear(tester, 2026);
 
       expect(find.text('Business report'), findsOneWidget);
       expect(find.textContaining('1 Unreviewed line in 2026'), findsOneWidget);
@@ -225,6 +234,7 @@ void main() {
       );
       await tester.pumpWidget(BudgetApp(engine: engine));
       await _open(tester, 'Business report');
+      await _pickYear(tester, 2026);
 
       expect(find.textContaining('has no recipient'), findsOneWidget);
       expect(find.textContaining('(Plush toy)'), findsOneWidget);
@@ -279,6 +289,7 @@ void main() {
       );
       await tester.pumpWidget(BudgetApp(engine: engine));
       await _open(tester, 'Business report');
+      await _pickYear(tester, 2026);
 
       await tester.tap(find.byKey(ValueKey('gift-recipient-${line.id}')));
       await tester.pumpAndSettle();
@@ -301,6 +312,7 @@ void main() {
       final engine = _studio();
       await tester.pumpWidget(BudgetApp(engine: engine));
       await _open(tester, 'Business tags');
+      await _pickYear(tester, 2026);
 
       await tester.scrollUntilVisible(find.text('Car & truck'), 200);
       await tester.tap(find.text('Car & truck'));
@@ -317,6 +329,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Business report'), 200);
       await tester.tap(find.text('Business report'));
       await tester.pumpAndSettle();
+      await _pickYear(tester, 2026);
 
       expect(engine.state.businessReport(2026).warnings, hasLength(1));
       expect(
