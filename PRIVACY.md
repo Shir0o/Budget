@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: 2026-12-28_
+_Last updated: 2027-01-01_
 
 Budget is built so that we never receive your data.
 
@@ -22,7 +22,7 @@ The optional features below send data only to services that you set up and contr
 | Service | When | What it receives |
 |---|---|---|
 | SimpleFIN Bridge | You turn on bank sync | Requests made with your SimpleFIN access token, sent from your device. Governed by SimpleFIN's own privacy policy and fees. |
-| Google Drive | You turn on device sync | Encrypted files only |
+| Google Drive | You turn on device sync | Encrypted files with structured file names (budget ID, device ID, platform, sequence/counts), sizes, and timing; never payees, amounts, or Categories |
 | MCP clients (e.g. AI assistants) | You turn on the MCP server on macOS | Budget data you allow, with card and account numbers redacted. What the client does with it is governed by that client's policy. |
 | Cloud MCP Worker (your own Cloudflare account) | You deploy it and connect an AI assistant | See "Cloud MCP Worker" below. |
 | Gmail (read-only order check) | You add a Gmail token to your own Worker | See "Order emails" below. |
