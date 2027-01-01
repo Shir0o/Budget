@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.36.4](https://github.com/Shir0o/Budget/compare/v1.36.3...v1.36.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* **privacy:** align Drive metadata disclosure in PRIVACY.md ([#190](https://github.com/Shir0o/Budget/issues/190)) ([fd936ff](https://github.com/Shir0o/Budget/commit/fd936ff5c2f26f5338ac615f39177bab9f49e0aa))
+* **ui:** stack goal sheet actions on narrow viewports ([#189](https://github.com/Shir0o/Budget/issues/189)) ([2749f74](https://github.com/Shir0o/Budget/commit/2749f749c5c486c28c1a9416ed0bb87e915dc1b4))
+
 ## [1.36.3](https://github.com/Shir0o/Budget/compare/v1.36.2...v1.36.3) (2027-01-01)
 
 
