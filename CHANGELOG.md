@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.36.3](https://github.com/Shir0o/Budget/compare/v1.36.2...v1.36.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* **mcp:** override ws to ^8.23.4 (alerts [#3](https://github.com/Shir0o/Budget/issues/3), [#4](https://github.com/Shir0o/Budget/issues/4)) ([#187](https://github.com/Shir0o/Budget/issues/187)) ([f3fd27f](https://github.com/Shir0o/Budget/commit/f3fd27fd16b49da66aed040feb658acbb7f1bd60))
+
 ## [1.36.2](https://github.com/Shir0o/Budget/compare/v1.36.1...v1.36.2) (2026-12-31)
 
 
