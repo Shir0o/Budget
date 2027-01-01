@@ -334,27 +334,54 @@ class _MoveSheetState extends State<_MoveSheet> {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-            child: Row(
-              spacing: 8,
-              children: [
-                OutlinedButton(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final stacked =
+                    constraints.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(15) / 15 > 1.2;
+                final confirm = FilledButton(
+                  key: const ValueKey('sheet-confirm'),
+                  onPressed: total.isPositive
+                      ? () => Navigator.of(context).pop(Set.of(_ticked))
+                      : null,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
+                  ),
+                  child: Text(
+                    '${widget.action} ${total.formatDollars()}',
+                    textAlign: TextAlign.center,
+                  ),
+                );
+                final cancel = OutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
+                    minimumSize: stacked
+                        ? const Size.fromHeight(48)
+                        : const Size(0, 48),
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                   ),
                   child: const Text('Cancel'),
-                ),
-                Expanded(
-                  child: FilledButton(
-                    key: const ValueKey('sheet-confirm'),
-                    onPressed: total.isPositive
-                        ? () => Navigator.of(context).pop(Set.of(_ticked))
-                        : null,
-                    child: Text('${widget.action} ${total.formatDollars()}'),
-                  ),
-                ),
-              ],
+                );
+                if (stacked) {
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [confirm, cancel],
+                  );
+                }
+                return Row(
+                  spacing: 8,
+                  children: [
+                    cancel,
+                    Expanded(child: confirm),
+                  ],
+                );
+              },
             ),
           ),
         ),
