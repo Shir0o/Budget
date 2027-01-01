@@ -314,6 +314,44 @@ void _expectReadyToAssignFits(WidgetTester tester, String view) {
   );
 }
 
+/// Checks the goal sheet footer stacks the confirm button above Cancel on
+/// narrow or large-text layouts, and otherwise keeps the two side by side.
+void _expectSheetFooterLayout(
+  WidgetTester tester,
+  String view, {
+  required bool stacked,
+}) {
+  final confirm = find.byKey(const ValueKey('sheet-confirm'));
+  final cancel = find.widgetWithText(OutlinedButton, 'Cancel');
+  expect(confirm, findsOneWidget);
+  expect(cancel, findsOneWidget);
+  final confirmRect = tester.getRect(confirm);
+  final cancelRect = tester.getRect(cancel);
+  if (stacked) {
+    expect(
+      confirmRect.bottom,
+      lessThanOrEqualTo(cancelRect.top),
+      reason: 'On $view, sheet-confirm should sit above Cancel',
+    );
+    expect(
+      confirmRect.width,
+      closeTo(cancelRect.width, 0.5),
+      reason: 'On $view, stacked sheet-confirm and Cancel should match width',
+    );
+  } else {
+    expect(
+      confirmRect.top,
+      closeTo(cancelRect.top, 0.5),
+      reason: 'On $view, sheet-confirm should sit beside Cancel',
+    );
+    expect(
+      confirmRect.left,
+      greaterThanOrEqualTo(cancelRect.right),
+      reason: 'On $view, sheet-confirm should be to the right of Cancel',
+    );
+  }
+}
+
 /// Opens the list behind the tile with [key] from the Budget month, checks it,
 /// then backs out so nothing moves.
 Future<void> _openTile(
@@ -331,6 +369,11 @@ Future<void> _openTile(
   expect(find.text(title), findsOneWidget);
   _expectNoOverflow(tester, '$view: $title');
   await _expectGuidelines(tester, '$view: $title');
+  _expectSheetFooterLayout(
+    tester,
+    '$view: $title',
+    stacked: view.startsWith('small_scale'),
+  );
   await _capture(tester, capture);
   await tester.tap(find.text('Cancel'));
   await tester.pumpAndSettle();
